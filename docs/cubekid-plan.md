@@ -1,0 +1,290 @@
+# CubeKid — plan de réalisation de la V1
+
+Ce document traduit le cahier des charges (<https://claude.ai/artifact/9CGASW6XVtH5n3gTQNaB8c>, qui fait foi)
+en plan de code ancré dans ce dépôt. Les règles produit sont résumées dans [`CLAUDE.md`](../CLAUDE.md).
+Les points marqués **(à vérifier)** n'ont pas été testés sur le matériel et doivent être confirmés au moment de l'étape.
+
+## 1. Vue d'ensemble
+
+Trois logiciels, tous sous ton contrôle :
+
+| Composant | Où | Langage | Rôle |
+|---|---|---|---|
+| Firmware CubeKid | `main/boards/m5stack/cubekid/` (+ petits ajouts génériques dans `main/`) | C++ / ESP-IDF 6.x | Boutons, cartes NFC, LEDs, écran, voix appuie-pour-parler |
+| xiaozhi-server | Image Docker de [xinnan-tech/xiaozhi-esp32-server](https://github.com/xinnan-tech/xiaozhi-esp32-server), config et greffon dans `cubekid/xiaozhi-server/` | Python | Connexion de la boîte, STT → LLM → TTS, appel des outils MCP de la boîte |
+| cubekid-service | `cubekid/service/` | Python (FastAPI, SQLite, WeasyPrint) | Profils, catalogue de cartes, moteur de missions, PDF A4, impression, app parent |
+
+Le tout tourne à la maison (mini-PC ou NAS, `docker compose`). Seuls les appels STT, LLM et TTS sortent vers
+le fournisseur d'IA choisi (question ouverte du cahier des charges).
+
+### Deux chemins d'interaction
+
+**Chemin « manipulation » (principal)** : bouton Histoire/Jeu/Créer ou carte posée.
+
+1. Le firmware envoie un événement `cubekid` au serveur, **sans ouvrir le micro**.
+2. Le greffon CubeKid de xiaozhi-server transmet l'événement à cubekid-service.
+3. Le moteur de missions choisit l'activité (profil, niveau, carte, saison, quotas), génère le PDF et l'envoie
+   à l'imprimante.
+4. Il renvoie une réponse courte : phrase à dire (≤ 3 phrases), émotion, motif de LEDs.
+5. Le greffon fait dire la phrase par le TTS et appelle l'outil MCP `self.cubekid.set_leds`. La boîte se tait.
+
+**Chemin « voix » (bonus)** : bouton Parle maintenu.
+
+1. Le firmware écoute en mode manuel (`kListeningModeManualStop`) tant que le bouton est appuyé.
+2. xiaozhi-server fait STT → LLM (consigne système stricte, profil injecté par le greffon) → filtre → TTS.
+3. Après la réponse, la boîte revient à l'état `Idle` (comportement actuel du mode manuel, voir
+   `main/application.cc`, traitement de `tts`/`stop`).
+
+## 2. Ce que le dépôt fournit déjà
+
+| Besoin | Existant dans le dépôt | Fichier |
+|---|---|---|
+| Board CoreS3 (audio AW88298 + ES7210, écran ILI9342, tactile, AXP2101, AW9523) | Board complète | `main/boards/m5stack/core-s3/` |
+| Board dérivée de la CoreS3 | StackChan réutilise le codec de la CoreS3 sans le copier | `main/boards/m5stack/stackchan/`, `main/CMakeLists.txt` |
+| Outils exposés au serveur | `McpServer::AddTool` / `AddUserOnlyTool` | `main/mcp_server.*`, `docs/mcp-usage.md` |
+| Boutons GPIO | Classe `Button` (iot_button) | `main/boards/common/button.*` |
+| LEDs | `CircularStrip`, `SingleLed` (GPIO direct, pas via PbHub) | `main/led/` |
+| Appuie-pour-parler | `Application::StartListening()` / `StopListening()` | `main/application.h`, exemples dans `bread-compact-esp32-lcd` |
+| Texte envoyé au serveur | `listen` + `state:"detect"` + `text` (`Protocol::SendWakeWordDetected`) — **mais ouvre ensuite le micro** | `main/protocols/protocol.cc`, `main/application.cc` |
+| Message audio poussé par le serveur à l'arrêt | `notify` (URL Ogg Opus + sous-titres), micro jamais ouvert | `docs/notify.md` |
+| Messages serveur → appareil | `tts`, `stt`, `llm` (émotion), `mcp`, `alert`, `custom` | `docs/websocket.md` |
+| Adresse du serveur | `CONFIG_OTA_URL` (défaut : `https://api.tenclass.net/xiaozhi/ota/`), modifiable aussi par la page de configuration Wi-Fi | `main/Kconfig.projbuild` |
+| Mot d'éveil | `CONFIG_WAKE_WORD_DISABLED` disponible | `main/Kconfig.projbuild` |
+| Langue | `CONFIG_LANGUAGE_FR_FR` | `main/Kconfig.projbuild` |
+
+Côté serveur xinnan-tech : `config.yaml` propose `delete_audio: true`, un choix de module mémoire
+(il faut `nomem`), une `prompt` système, et un gestionnaire `listen`/`detect` qui envoie au LLM tout texte reçu
+(`core/handle/textHandler/listenMessageHandler.py`). Les types de messages texte acceptés sont listés dans
+`core/handle/textMessageType.py` : un type `cubekid` devra y être ajouté par le greffon.
+
+## 3. Matériel et câblage
+
+```
+CoreS3 K128 ── Port A (rouge, I2C : SDA G2 / SCL G1, à vérifier)
+                 └── Hub Grove 1→3
+                       ├── Unit RFID2 U031-B (WS1850S, I2C 0x28)
+                       └── Unit PbHub (I2C 0x61)
+                             ├── canal 0 : bouton Histoire
+                             ├── canal 1 : bouton Jeu
+                             ├── canal 2 : bouton Créer
+                             ├── canal 3 : bouton Parle
+                             └── canal 4 : bande LED SK6812 (A093)
+```
+
+Points à vérifier pendant l'étape 3 :
+
+- Le port A est un **second bus I2C** (port `I2C_NUM_0`), séparé du bus interne (port 1, GPIO 12/11).
+- La sortie 5 V du port A doit être active sur batterie (BUS_OUT_EN via l'AW9523 et la config de l'AXP2101,
+  initialisés dans `m5stack_core_s3.cc`) **(à vérifier)**.
+- Le PbHub doit être en version v1.1 (U041-B) pour piloter une bande RGB sur un canal **(à vérifier)**.
+  Sinon, brancher la bande sur un GPIO libre et utiliser `main/led/circular_strip.*`.
+- Le PbHub n'a pas d'interruption : les boutons sont lus par scrutation I2C (toutes les 20–30 ms).
+- Le RFID2 ne lit qu'à moins de 2 cm : prévoir une zone de pose marquée sur la coque.
+
+## 4. Firmware
+
+### 4.1 Nouvelle board `m5stack/cubekid`
+
+Suivre `docs/custom-board.md` et la chaîne de AGENTS.md :
+`config.json` → `scripts/build.py` → `main/Kconfig.projbuild` → `main/CMakeLists.txt` → sources et `config.h`.
+
+- Dossier `main/boards/m5stack/cubekid/` avec `config.h`, `config.json`, `cubekid_board.cc`, `README.md`.
+- `config.json` : `"type": "m5stack-cubekid"`, `"target": "esp32s3"`, build `m5stack-cubekid`, et dans
+  `sdkconfig_append` au minimum :
+  `CONFIG_SPIRAM_MODE_QUAD=y`, `CONFIG_WAKE_WORD_DISABLED=y`, `CONFIG_LANGUAGE_FR_FR=y`.
+  Pas d'options caméra.
+- `Kconfig.projbuild` : `config BOARD_TYPE_M5STACK_CUBEKID`, `depends on IDF_TARGET_ESP32S3`.
+- `CMakeLists.txt` : bloc `elseif(CONFIG_BOARD_TYPE_M5STACK_CUBEKID)` calqué sur `STACKCHAN`, qui ajoute
+  `boards/m5stack/core-s3/cores3_audio_codec.cc` aux sources.
+- Classe `CubeKidBoard : public WifiBoard` reprenant l'init de `M5StackCoreS3Board`
+  (PMIC, AW9523, écran, tactile, codec), **sans caméra** (`GetCamera()` renvoie `nullptr`).
+- Un seul `DECLARE_BOARD(CubeKidBoard)`.
+
+Garde-fous à coder dans la board :
+
+- **Serveur** : au démarrage, si l'URL OTA contient `tenclass.net`, ne pas lancer de conversation et afficher
+  « Serveur de la maison non configuré ». L'URL du serveur maison se règle par menuconfig ou par la page
+  de configuration Wi-Fi (option avancée).
+- **Volume plafonné** : valeur maximale lue dans les réglages NVS (clé nouvelle, par exemple
+  `cubekid.max_vol`), appliquée en surchargeant le réglage du volume dans la board. L'outil commun
+  `self.audio_speaker.set_volume` ne doit jamais dépasser ce plafond.
+- **Pas d'outils de recherche web** : ne pas renseigner de clé Tavily/Firecrawl.
+
+### 4.2 Bus du port A, PbHub et boutons
+
+- Fichiers : `pbhub.h/.cc` (pilote I2C), `cubekid_inputs.h/.cc` (tâche de scrutation).
+- Pilote PbHub : porter en C++ le protocole de registres de la bibliothèque officielle M5Stack
+  (M5Unit-PbHub / M5Unit-HUB) : lecture numérique par canal, réglage du nombre de LEDs et de leur couleur.
+- Tâche FreeRTOS dédiée, scrutation toutes les 20–30 ms, anti-rebond logiciel (~30 ms), détection
+  appui/relâchement.
+- Actions :
+  - **Parle** appuyé → `Application::GetInstance().StartListening()` ; relâché → `StopListening()`.
+  - **Histoire / Jeu / Créer** relâché → événement `button` (voir 4.4).
+- Ne jamais appeler l'application directement depuis la tâche sans passer par `Schedule()` si la méthode
+  ne le fait pas déjà.
+
+### 4.3 Lecteur NFC RFID2
+
+- Fichiers : `rfid2.h/.cc`. Le WS1850S se pilote comme un MFRC522 en I2C (adresse `0x28`).
+  Partir d'une implémentation MFRC522 existante (par exemple le composant ESP-IDF `abobija/rc522`,
+  si sa version courante gère l'I2C et ESP-IDF 6 **(à vérifier)**), sinon porter le minimum :
+  REQA/WUPA, anticollision cascade 1 et 2, lecture de l'UID 7 octets des NTAG215.
+- Scrutation toutes les 150–250 ms dans la même tâche que les boutons ou une tâche voisine.
+- Événement `card` à la **pose** d'une carte (UID nouveau ou carte reposée après retrait), pas en continu.
+- La boîte n'envoie que l'UID en hexadécimal. La correspondance UID → carte (lion, 7, +, hiver…) vit dans
+  cubekid-service, éditable dans l'app parent, sans reflasher.
+
+### 4.4 Événements boîte → serveur
+
+Le message existant `listen`/`detect` ne convient pas : après l'envoi, `ContinueWakeWordInvoke()` passe en
+écoute et ouvre le micro, ce qui contredit la règle « micro seulement sur Parle ». Il faut un petit ajout
+générique dans le cœur :
+
+- `Protocol::SendDeviceEvent(const std::string& json_fields)` dans `main/protocols/protocol.*`, qui envoie
+  `{"session_id":"…","type":"cubekid", …}` par `SendText` (valable pour WebSocket et MQTT/UDP).
+- `Application::SendDeviceEvent(...)` qui, depuis `Idle`, ouvre le canal si besoin (état `Connecting`),
+  fixe le mode d'écoute à `kListeningModeManualStop`, envoie l'événement et revient à `Idle`
+  **sans** démarrer l'écoute. Le `tts`/`start` du serveur fera passer la boîte en `Speaking`, puis
+  `tts`/`stop` la ramènera à `Idle`.
+- Construire le JSON avec cJSON, pas par concaténation.
+
+Format des messages :
+
+```json
+{"session_id":"…","type":"cubekid","event":"button","button":"histoire"}
+{"session_id":"…","type":"cubekid","event":"button","button":"jeu"}
+{"session_id":"…","type":"cubekid","event":"button","button":"creer"}
+{"session_id":"…","type":"cubekid","event":"card","uid":"04A1B2C3D4E5F6"}
+```
+
+C'est l'étape la plus incertaine : la commencer par un essai minimal (étape 5) avant d'écrire le moteur.
+
+### 4.5 Outils MCP de la boîte
+
+Enregistrés dans la board avec `McpServer::AddTool` (voir `docs/mcp-usage.md`) :
+
+| Outil | Paramètres | Effet |
+|---|---|---|
+| `self.cubekid.set_leds` | `pattern` (string : `off`, `calme`, `mission`, `impression`, `erreur`, `veilleuse`), `r`, `g`, `b` (0–255) | Motif de la bande LED |
+| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
+
+Outils réservés à l'app parent (`AddUserOnlyTool`) :
+
+| Outil | Paramètres | Effet |
+|---|---|---|
+| `self.cubekid.set_max_volume` | `volume` (0–100) | Plafond de volume, stocké en NVS |
+| `self.cubekid.get_last_card` | — | Dernier UID lu, pour enregistrer une nouvelle carte |
+
+L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont
+à choisir parmi celles que l'écran gère déjà, puis remplacées plus tard par les dessins de l'enfant (assets).
+
+## 5. Serveur xiaozhi-server (auto-hébergé)
+
+- Déploiement « serveur seul » (sans manager-api ni base MySQL) avec Docker, à partir de la doc du dépôt
+  xinnan-tech. Fichier `cubekid/docker-compose.yml` qui lance xiaozhi-server et cubekid-service.
+- `cubekid/xiaozhi-server/config.yaml` (surcharge, jamais de clé d'API dans git : variables d'environnement
+  ou fichier `.env` ignoré) :
+  - `delete_audio: true` ;
+  - module mémoire `nomem` ;
+  - pas de plugins de recherche, météo, actualités ou musique ;
+  - `wakeup_words` vides, `enable_greeting: false` ;
+  - `prompt` : consigne système CubeKid (voir 7) ;
+  - STT, LLM et TTS : fournisseurs choisis selon la question ouverte, voix française naturelle.
+- Greffon CubeKid (`cubekid/xiaozhi-server/plugin/`), monté en volume dans le conteneur :
+  - un gestionnaire de message texte `cubekid` (classe dérivée de `TextMessageHandler`, type ajouté à
+    `TextMessageType`) qui appelle `POST http://cubekid-service/events` et fait dire la phrase reçue par le TTS
+    (même mécanisme que le chemin `[device_call]` de `listenMessageHandler.py`) ;
+  - l'injection du profil (prénom, niveau, goûts) dans la consigne système au début de chaque connexion ;
+  - un filtre de sortie appliqué au texte avant le TTS.
+  - Garder ce greffon **petit** et noter dans son README les fichiers amont qu'il touche, pour suivre les
+    mises à jour de xinnan-tech.
+- Vérifier qu'aucun rapport (ASR report, manager) n'est envoyé ailleurs et que les transcriptions ne sont
+  pas journalisées en clair.
+
+## 6. cubekid-service
+
+API locale (réseau de la maison uniquement) :
+
+| Route | Rôle |
+|---|---|
+| `POST /events` | Reçoit `{device_id, event, button?, uid?}`, renvoie `{say, emotion, leds, print_job_id?}` |
+| `GET/POST /parent/...` | Pages de l'app parent (HTML simple, protégées par un code parent) |
+| `GET /health` | Santé du service, de l'imprimante et du quota du jour |
+
+Données (SQLite, fichier local, effaçable depuis l'app parent) :
+
+- `child` : prénom, âge, niveau (CP/CE1/CE2), goûts, entourage (amis, maîtresse, peluches), peurs.
+- `card` : UID, type (animal, nombre, opération, saison), valeur, image.
+- `activity` : identifiant, catégorie (Histoire/Jeu/Créer/Maths), niveaux, modèle A4, phrases de lancement.
+- `print_log` : date et activité, **pour les quotas seulement** (jamais affiché comme un score à l'enfant).
+- `settings` : quota d'impressions par jour, plages horaires, volume max, histoires sensibles en attente
+  de validation.
+
+Moteur de missions :
+
+- Déterministe : règles simples (bouton × carte × niveau × saison) qui choisissent une activité du catalogue.
+  Le LLM ne sert qu'à rédiger une histoire ou varier une consigne, à partir d'un modèle et sous la consigne
+  stricte, jamais à décider de la mission.
+- Montée de niveau : seulement proposée au parent dans l'app, pas automatique et jamais annoncée comme
+  une note.
+- Impression : modèle HTML (Jinja2) → PDF A4 (WeasyPrint) → imprimante par IPP, via CUPS (`lp`) ou
+  directement (IPP Everywhere / AirPrint). Coloriages au trait, sans aplats.
+- Si l'impression échoue (imprimante éteinte, papier) ou si le quota est atteint : phrase courte d'excuse,
+  motif LED `erreur`, pas de nouvelle tentative en rafale.
+
+Activités V1 à livrer en premier (marquées V1 dans le cahier des charges) :
+
+| Activité | Déclencheur | Fiche imprimée |
+|---|---|---|
+| Compter jusqu'à 10 (« pose la carte 7, va chercher 7 objets ») | Bouton Jeu + carte nombre | Fiche à cocher |
+| Opérations en jouant (+ − × selon le niveau) | Bouton Jeu + carte opération | Mission de calcul illustrée |
+| Devine l'animal | Bouton Jeu, puis carte animal | — (indices dits, l'enfant pose la carte) |
+| Enquête à lire (CE1–CE2) | Bouton Jeu | Énigme + indices à cacher |
+| Mission maison / chasse au trésor | Bouton Jeu | Indices imprimés |
+| Défi autonomie | Bouton Créer + carte saison ou bouton seul | Check-list à cocher |
+| Coloriage personnalisé | Bouton Créer (+ carte animal ou saison) | Coloriage au trait |
+| Histoire du soir avec prénom, peluches, amis | Bouton Histoire + 2 cartes personnages | — (racontée, 3–12 min selon le niveau) |
+| Blague du jour | Bouton Histoire, appui court en journée | — |
+
+## 7. Consigne système et contenus
+
+La consigne système du LLM (fichier versionné `cubekid/content/prompt.fr.md`) impose :
+
+- l'âge et le niveau de l'enfant, un vocabulaire adapté ;
+- 3 phrases maximum par réponse, puis s'arrêter ;
+- encourager l'effort, jamais de note, de score, de comparaison ni de chrono ;
+- sujets interdits (violence, peur gratuite, contenus adultes, conseils médicaux, achats) et renvoi vers
+  un adulte en cas de question sensible ;
+- ne jamais demander d'informations personnelles et ne rien mémoriser de ce que dit l'enfant ;
+- ton sobre et chaleureux, pas « bébé ».
+
+Le filtre de sortie (dans le greffon) coupe au-delà de 3 phrases et bloque une liste de mots et de motifs
+(nombres présentés comme une note, « plus vite », « record »…). Les histoires sensibles sont générées à
+l'avance et mises en attente de validation dans l'app parent.
+
+## 8. Étapes de la V1, dans l'ordre
+
+Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
+
+| # | Étape | Où | Critère de fin |
+|---|---|---|---|
+| 0 | Poste de travail : ESP-IDF 6.x dans VS Code, build et flash de la board d'origine `m5stack/core-s3` | Machine de dev | La CoreS3 démarre avec le firmware compilé localement |
+| 1 | xiaozhi-server à la maison (Docker), config sobre (5), URL OTA de la boîte pointée dessus | `cubekid/xiaozhi-server/`, `cubekid/docker-compose.yml` | Conversation en français avec la board d'origine ; aucune connexion vers `tenclass.net` (vérifiée dans les journaux du routeur ou du serveur) |
+| 2 | Board `m5stack/cubekid` : copie de la CoreS3 sans caméra, sans mot d'éveil, français, garde-fou URL, volume plafonné | `main/boards/m5stack/cubekid/`, Kconfig, CMake | Build OK ; sur la boîte, la voix marche toujours (bouton tactile de l'écran en attendant les vrais boutons) |
+| 3 | Port A + PbHub : 4 boutons, bande LED, Parle en appuie-pour-parler | Board | Chaque bouton est vu une seule fois par appui ; Parle ouvre et ferme le micro ; la bande LED suit `set_leds` |
+| 4 | RFID2 : lecture des UID NTAG215 | Board | Les 30 cartes sont lues de façon fiable à travers la coque ; une seule détection par pose |
+| 5 | Essai du canal d'événements (4.4) + greffon minimal qui répond « carte reçue » | `main/` (petit ajout), greffon | Un appui sur Jeu ou une carte posée fait parler la boîte **sans** ouvrir le micro, en WebSocket (et MQTT si utilisé) |
+| 6 | cubekid-service : profils, catalogue de cartes, moteur de missions maths 3 niveaux | `cubekid/service/` | Tests pytest des règles ; `POST /events` renvoie la bonne mission pour chaque niveau |
+| 7 | PDF A4 et impression IPP, quotas et horaires | `cubekid/service/`, `cubekid/content/` | Une carte posée imprime la bonne fiche sur l'imprimante de la maison ; quota atteint → message poli, rien d'imprimé |
+| 8 | App parent : profil, niveau, cartes (via `get_last_card`), quotas, volume max, validation des histoires, effacement | `cubekid/service/` | Le parent configure tout sans toucher au code ; « tout effacer » vide la base |
+| 9 | Consigne système, filtre de sortie, histoires et blagues | `cubekid/content/`, greffon | Sur 20 essais, aucune réponse de plus de 3 phrases ni hors sujet ; histoires sensibles bloquées tant que non validées |
+| 10 | Écran : prénom + 6 émotions ; messages hors ligne (Wi-Fi ou serveur absent) | Board | L'enfant comprend l'état de la boîte sans lire de texte |
+| 11 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+
+## 9. Questions ouvertes
+
+- Fournisseur d'IA (STT, LLM, TTS) et garanties sur les données : à trancher avant l'étape 1.
+- Hébergement : mini-PC à la maison ou hébergeur européen.
+- Modèle exact de l'imprimante de la maison et prise en charge d'IPP Everywhere / AirPrint.
+- Version du PbHub reçue (v1.1 pour piloter la bande LED) et alimentation 5 V du port A sur batterie.
+- Qui écrit et valide les histoires et comptines de base.
