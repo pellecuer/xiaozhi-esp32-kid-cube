@@ -1,0 +1,117 @@
+# Tests matériels CubeKid : boutons arcade et lecteur RFID2
+
+Deux sketchs Arduino très courts pour vérifier le matériel **avant** d'écrire la board ESP-IDF
+`m5stack/cubekid` (étapes 3 et 4 de [`docs/cubekid-plan.md`](../../docs/cubekid-plan.md)).
+Ils ne font partie ni du firmware ni de la compilation ESP-IDF : ils servent seulement à savoir
+si le câblage marche, en une soirée.
+
+| Sketch | Ce qu'il vérifie |
+|---|---|
+| [`test_boutons/`](test_boutons/test_boutons.ino) | Les 4 boutons arcade : un appui = un seul événement (anti-rebond 30 ms) |
+| [`test_rfid/`](test_rfid/test_rfid.ino) | Le lecteur RFID2 sur le port A : UID des cartes NTAG215, une seule détection par pose |
+
+## 1. Ce qu'il faut acheter
+
+| Article | Pourquoi | Remarques |
+|---|---|---|
+| Câble **USB-C ↔ USB-A** (ou USB-C ↔ USB-C) | Programmer et alimenter la CoreS3 | Il doit transmettre les **données**. Un câble « charge seule » allume la carte mais le PC ne la voit pas. Aucun câble n'est fourni avec la K128. |
+| 2 câbles **Grove (HY2.0-4P) → Dupont mâle** | Relier les ports B et C aux boutons | Souvent vendus par lot de 5. |
+| 1 kit de **câbles pour boutons arcade « Raspberry Pi »** : cosse femelle → Dupont femelle, avec une **chaîne de masse** (plusieurs cosses sur un même fil) | Brancher les boutons sans souder | Prendre la taille de cosse de tes micro-interrupteurs : **4,8 mm** ou **2,8 mm** (mesure la largeur de la languette métallique). |
+| Câble Grove 4 broches | RFID2 → port A | Normalement fourni avec le RFID2. Ne l'achète que s'il manque. |
+
+Pas besoin du bloc d'alimentation : le PC alimente la CoreS3 par l'USB, et la batterie se recharge en même temps.
+L'entrée 9–24 V de la DinBase ne sert pas pour ces tests.
+
+À vérifier sur ce que tu as reçu :
+
+- **Le lecteur RFID** : l'étiquette doit indiquer **RFID 2 / U031-B** (ou RFID / U031).
+  La référence **U030** est l'unité de pesée HX711, pas un lecteur NFC.
+- **La DinBase** (le socle livré avec la K128) : garde-la vissée sous la CoreS3. C'est elle qui porte
+  les **ports B et C** et la batterie.
+- **Les boutons** : un bouton arcade a un micro-interrupteur à 3 languettes (COM, NO, NC).
+  Les boutons Picade à 1 € n'ont pas de LED d'après la fiche. S'il y a 2 languettes de plus
+  sur le côté du bouton, c'est une LED : on la laisse débranchée pour l'instant.
+
+## 2. Câblage
+
+```
+                 CoreS3 + DinBase
+  ┌──────────────────────────────────────────┐
+  │ Port A (rouge, I2C)  G2=SDA  G1=SCL       │──── câble Grove ────► Unit RFID2 (0x28)
+  │ Port B (noir)        G9  G8               │──── Grove→Dupont ──┐
+  │ Port C (bleu)        G17 G18              │──── Grove→Dupont ──┤
+  └──────────────────────────────────────────┘                    │
+                                                                   ▼
+   Fil Grove        Port B           Port C            Micro-interrupteur
+   ─────────        ──────           ──────            ──────────────────
+   jaune            G9  → Histoire   G17 → Créer        languette NO
+   blanc            G8  → Jeu        G18 → Parle        languette NO
+   noir   (GND)     → chaîne de masse sur les 4 COM    languette COM
+   rouge  (5 V)     NE PAS BRANCHER (isole-le avec du ruban adhésif)
+```
+
+- Sur chaque bouton : **COM** à la masse, **NO** (normalement ouvert) au fil du GPIO. La languette **NC** reste libre.
+  Sur le boîtier du micro-interrupteur, les languettes sont souvent marquées C, NO, NC.
+- Une seule chaîne de masse suffit pour les 4 boutons : branche-la sur le fil **noir du port B**.
+  Le fil noir du port C peut rester libre (isolé).
+- Le **fil rouge (5 V) ne va jamais sur un bouton**. Les GPIO de l'ESP32-S3 sont en 3,3 V ; le sketch active
+  la résistance de rappel interne, il n'y a rien d'autre à ajouter.
+- Selon le câble, le jaune et le blanc peuvent être inversés : ce n'est pas grave, l'écran du test affiche
+  le numéro de GPIO de chaque bouton, tu sauras lequel est lequel.
+- Le RFID2 se branche seul sur le **port A** (rouge, sur le côté de la CoreS3). Il ne lit qu'à moins de 2 cm.
+
+Broches choisies parce qu'elles sont libres sur la CoreS3 : G1/G2 (port A), G8/G9 (port B), G17/G18 (port C).
+Les autres sont prises : G0, G13, G14, G33, G34 (audio), G11/G12 (bus I2C interne), G3, G4, G35, G36, G37 (écran
+et carte SD), G38–G48 et G15/G16 (caméra). Source : [page CoreS3 de M5Stack](https://docs.m5stack.com/en/core/CoreS3).
+
+### Écart avec le plan
+
+Le plan prévoit les boutons sur un **PbHub** branché au port A avec un répartiteur Grove.
+Le câblage direct sur les ports B et C ne demande ni PbHub ni répartiteur, et les boutons sont lus
+directement par les GPIO (la classe `Button` du firmware s'en sert déjà). Le PbHub resterait utile
+pour piloter la bande de LEDs. Le choix final se fera à l'étape 3 ; ces tests valent pour les deux cas.
+
+## 3. Installer l'environnement (Arduino IDE)
+
+1. Installer **Arduino IDE 2** depuis <https://www.arduino.cc/en/software>.
+2. *Fichier → Préférences → URL de gestionnaire de cartes supplémentaires* : ajouter
+   `https://static-cdn.m5stack.com/resource/arduino/package_m5stack_index.json`
+3. *Outils → Carte → Gestionnaire de cartes* : chercher **M5Stack**, installer le paquet M5Stack.
+4. *Outils → Gérer les bibliothèques* : installer **M5Unified** (il installe aussi M5GFX).
+   Le test RFID n'a besoin d'aucune autre bibliothèque : le pilote MFRC522 est dans le sketch.
+5. Brancher la CoreS3 au PC avec le câble USB-C, puis *Outils → Carte → M5Stack → M5CoreS3* et choisir le port.
+   - Sous Windows, le port apparaît comme « COMx » ; sous macOS comme `/dev/cu.usbmodem…`.
+   - **Si aucun port n'apparaît** : maintenir le bouton reset de la CoreS3 environ 2 secondes, jusqu'à ce que
+     la petite LED verte s'allume, puis relâcher. La carte passe en mode téléchargement. Après le
+     téléversement, appuyer une fois sur reset pour lancer le programme.
+6. Ouvrir `test_boutons/test_boutons.ino` (ou `test_rfid/test_rfid.ino`), cliquer sur **Téléverser**,
+   puis ouvrir le *Moniteur série* à **115200 bauds**.
+
+Si le moniteur série reste vide alors que l'écran marche, vérifie *Outils → USB CDC On Boot → Enabled*.
+
+## 4. Ce qu'on doit voir
+
+**Boutons** : quatre cases à l'écran. Chaque case s'allume tant que son bouton est enfoncé, et le moniteur
+série affiche une ligne « appuyé » puis une ligne « relâché » par appui. Le compteur d'appuis doit monter
+de 1 exactement à chaque appui, même en tapant vite : sinon, il faut allonger l'anti-rebond.
+Si une case est allumée sans appui, le fil est sur la languette NC au lieu de NO.
+
+**RFID** : « Pose une carte » à l'écran. En posant une carte NTAG215, une seule ligne apparaît :
+
+```
+[12345 ms] carte posee : UID=04A1B2C3D4E580 (7 octets, SAK=0x00, NTAG/Ultralight)
+```
+
+Puis « carte retiree » quand on l'enlève. Rien ne se répète tant que la carte reste posée.
+Note l'UID de chaque carte : la correspondance UID → carte (lion, 7, +, hiver…) ira dans l'app parent.
+Si l'écran affiche « Lecteur absent », vérifie le câble sur le port A et l'étiquette du module.
+
+## 5. Ce qui reste à valider sur la vraie boîte
+
+Ces sketchs ont seulement été vérifiés à la syntaxe, sans carte branchée. Restent à tester :
+
+- que les 4 boutons donnent un seul événement par appui ;
+- que le RFID2 répond en `0x28` et lit les UID 7 octets des NTAG215 (le pilote suit le protocole
+  ISO 14443-3 du MFRC522, mais n'a pas encore tourné sur le WS1850S) ;
+- la distance de lecture à travers l'épaisseur prévue pour la coque ;
+- l'alimentation 5 V des ports sur batterie seule, câble USB débranché.
