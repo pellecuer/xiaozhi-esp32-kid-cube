@@ -64,6 +64,11 @@ Broches choisies parce qu'elles sont libres sur la CoreS3 : G1/G2 (port A), G8/G
 Les autres sont prises : G0, G13, G14, G33, G34 (audio), G11/G12 (bus I2C interne), G3, G4, G35, G36, G37 (écran
 et carte SD), G38–G48 et G15/G16 (caméra). Source : [page CoreS3 de M5Stack](https://docs.m5stack.com/en/core/CoreS3).
 
+**Sans DinBase** (si ton kit n'en a pas, ou si tu la retires) : les ports B et C disparaissent.
+Les boutons se branchent alors avec des fils Dupont **mâles** dans le connecteur femelle M-Bus sous la CoreS3,
+sur **G5, G6, G7 et G10** et une broche **GND** (repère les broches sur le schéma M-Bus de la page CoreS3).
+Dans `test_boutons.ino`, remplace alors 9, 8, 17, 18 par 5, 6, 7, 10.
+
 ### Écart avec le plan
 
 Le plan prévoit les boutons sur un **PbHub** branché au port A avec un répartiteur Grove.
