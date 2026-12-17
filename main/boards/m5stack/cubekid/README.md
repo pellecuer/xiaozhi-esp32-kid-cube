@@ -18,7 +18,8 @@ python3 $IDF_PATH/tools/idf.py -p /dev/ttyACM0 flash monitor
 |---|---|---|
 | Caméra | GC0308 | non initialisée |
 | Mot d'éveil | selon la langue | désactivé (`CONFIG_WAKE_WORD_DISABLED`) |
-| Écran tactile | un appui démarre ou arrête la conversation (écoute continue) | **appuyer pour parler** : le micro est ouvert tant que le doigt est posé |
+| Écran tactile | un appui démarre ou arrête la conversation (écoute continue) | en attendant les boutons, par tiers : gauche = Histoire, milieu = **appuyer pour parler** (micro ouvert tant que le doigt est posé), droite = Jeu |
+| Affichage | texte des échanges, émotions variées | prénom (outil `self.cubekid.show_name`) et 6 émotions ; seuls les messages système restent affichés |
 | Serveur | `api.tenclass.net` par défaut | adresse factice par défaut ; une URL OTA enregistrée qui contient `tenclass.net` est effacée au démarrage |
 | Volume | 0 à 100 | plafonné à la valeur NVS `cubekid`/`max_vol` (70 par défaut), y compris pour l'outil `self.audio_speaker.set_volume` |
 

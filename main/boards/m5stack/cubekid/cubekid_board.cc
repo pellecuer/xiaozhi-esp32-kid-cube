@@ -16,8 +16,12 @@
 #include "i2c_device.h"
 #include "axp2101.h"
 #include "settings.h"
+#include "mcp_server.h"
 
 #include <algorithm>
+#include <array>
+#include <cstring>
+#include <mutex>
 #include <string>
 
 #include <esp_log.h>
@@ -48,7 +52,58 @@ void DropPublicOtaUrl() {
     }
 }
 
+// The six faces of the V1 (CLAUDE.md rule 7). Anything else the server asks for shows as neutral.
+constexpr std::array<const char*, 6> kEmotions = {"neutral", "happy",   "thinking",
+                                                  "surprised", "relaxed", "confused"};
+
 }  // namespace
+
+// Screen of the box: one emotion and the child's first name, nothing else. Spoken text is not
+// shown; system messages (Wi-Fi setup, offline, errors) still are, so a grown-up can read them.
+class CubeKidDisplay : public SpiLcdDisplay {
+public:
+    using SpiLcdDisplay::SpiLcdDisplay;
+
+    bool SetEmotion(const char* emotion) override {
+        for (const char* allowed : kEmotions) {
+            if (emotion != nullptr && strcmp(emotion, allowed) == 0) {
+                return SpiLcdDisplay::SetEmotion(emotion);
+            }
+        }
+        return SpiLcdDisplay::SetEmotion("neutral");
+    }
+
+    void SetChatMessage(const char* role, const char* content) override {
+        if (role != nullptr && strcmp(role, "system") == 0) {
+            SpiLcdDisplay::SetChatMessage(role, content);
+        }
+    }
+
+    // The status line shows the first name instead of "Veille", "Écoute"... when one is set.
+    void SetStatus(const char* status) override {
+        std::string name;
+        {
+            std::lock_guard<std::mutex> lock(name_mutex_);
+            name = name_;
+        }
+        SpiLcdDisplay::SetStatus(name.empty() ? status : name.c_str());
+    }
+
+    // refresh is false before SetupUI(), when there is no status line to update yet.
+    void SetName(const std::string& name, bool refresh = true) {
+        {
+            std::lock_guard<std::mutex> lock(name_mutex_);
+            name_ = name;
+        }
+        if (refresh) {
+            SetStatus("");
+        }
+    }
+
+private:
+    std::mutex name_mutex_;
+    std::string name_;
+};
 
 class Pmic : public Axp2101 {
 public:
@@ -146,12 +201,12 @@ private:
     Pmic* pmic_ = nullptr;
     Aw9523* aw9523_ = nullptr;
     Ft6336* ft6336_ = nullptr;
-    LcdDisplay* display_ = nullptr;
+    CubeKidDisplay* display_ = nullptr;
     esp_timer_handle_t touchpad_timer_ = nullptr;
     PowerSaveTimer* power_save_timer_ = nullptr;
     bool touching_ = false;
     bool talking_ = false;
-    bool jeu_touch_ = false;
+    const char* button_touch_ = nullptr;  // "histoire" or "jeu" while that zone is held
 
     void InitializePowerSaveTimer() {
         power_save_timer_ = new PowerSaveTimer(-1, 60, 300);
@@ -185,9 +240,9 @@ private:
         ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_cfg, &i2c_bus_));
     }
 
-    // Stand-ins for the arcade buttons until they arrive (plan step 3):
-    // - the right third of the screen is the Jeu button: a tap sends the event on release;
-    // - anywhere else is push-to-talk: press opens the microphone, release closes it.
+    // Stand-ins for the arcade buttons until they arrive (plan step 3), by thirds of the screen:
+    // left = Histoire, middle = Parle (push-to-talk: press opens the microphone, release closes
+    // it), right = Jeu. Histoire and Jeu send their event on release.
     // A tap while starting opens Wi-Fi setup.
     void PollTouchpad() {
         int x = 0;
@@ -203,15 +258,20 @@ private:
                 EnterWifiConfigMode();
                 return;
             }
+            if (x < DISPLAY_WIDTH / 3) {
+                button_touch_ = "histoire";
+                return;
+            }
             if (x >= DISPLAY_WIDTH * 2 / 3) {
-                jeu_touch_ = true;
+                button_touch_ = "jeu";
                 return;
             }
             talking_ = true;
             app.StartListening();
-        } else if (jeu_touch_) {
-            jeu_touch_ = false;
-            app.SendDeviceEvent("cubekid", {{"event", "button"}, {"button", "jeu"}});
+        } else if (button_touch_ != nullptr) {
+            std::string button = button_touch_;
+            button_touch_ = nullptr;
+            app.SendDeviceEvent("cubekid", {{"event", "button"}, {"button", button}});
         } else if (talking_) {
             talking_ = false;
             app.StopListening();
@@ -270,8 +330,29 @@ private:
         esp_lcd_panel_swap_xy(panel, DISPLAY_SWAP_XY);
         esp_lcd_panel_mirror(panel, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);
 
-        display_ = new SpiLcdDisplay(panel_io, panel, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_OFFSET_X,
-                                     DISPLAY_OFFSET_Y, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y, DISPLAY_SWAP_XY);
+        display_ = new CubeKidDisplay(panel_io, panel, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_OFFSET_X,
+                                      DISPLAY_OFFSET_Y, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y, DISPLAY_SWAP_XY);
+        Settings settings("cubekid", false);
+        display_->SetName(settings.GetString("name"), false);
+    }
+
+    // Called by the home server (CubeKid greffon) with the name the parent typed in the parent app.
+    void InitializeTools() {
+        McpServer::GetInstance().AddTool(
+            "self.cubekid.show_name",
+            "Show the child's first name on the screen. Only the home server calls this, with the "
+            "name from the parent app; an empty name clears it.",
+            PropertyList({Property("name", kPropertyTypeString)}),
+            [this](const PropertyList& properties) -> ToolResult {
+                std::string name = properties["name"].value<std::string>();
+                if (name.size() > 60) {
+                    return std::unexpected("name too long");
+                }
+                Settings settings("cubekid", true);
+                settings.SetString("name", name);
+                display_->SetName(name);
+                return true;
+            });
     }
 
 public:
@@ -285,6 +366,7 @@ public:
         InitializeSpi();
         InitializeIli9342Display();
         InitializeFt6336TouchPad();
+        InitializeTools();
         GetBacklight()->RestoreBrightness();
     }
 

@@ -20,7 +20,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .catalog import Card
-from .store import LEVELS, Store
+from .stories import load_library, tell
+from .store import LEVELS, Child, Store
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 COOKIE = "cubekid_parent"
@@ -101,8 +102,15 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> A
     def dashboard(request: Request, error: str = "", status: int = 200) -> HTMLResponse:
         bindings = store.bindings()
         last_uid = state.last_uid if state.last_uid and state.last_uid not in bindings else None
+        stories, _ = load_library()
+        validated = store.validated_stories()
+        sensitive = [
+            {"id": s.id, "title": s.title, "theme": s.theme, "validated": s.id in validated,
+             "text": tell(s, store.get_child(), None)}
+            for s in stories if s.sensitive
+        ]
         return page(
-            request, "dashboard.html", status,
+            request, "dashboard.html", status, sensitive=sensitive,
             child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
             settings={k: store.get_setting(k) for k in
@@ -149,13 +157,13 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> A
         return response
 
     @router.post("/profile")
-    def profile(request: Request, name: str = Form(""), level: str = Form(...)):
+    def profile(request: Request, name: str = Form(""), level: str = Form(...), doudou: str = Form("")):
         if not logged_in(request):
             return back()
-        name = name.strip()
-        if (name and not _NAME.match(name)) or level not in LEVELS:
-            return dashboard(request, "Prénom : lettres seulement, 30 au maximum.", 400)
-        store.set_child(name, level)
+        name, doudou = name.strip(), doudou.strip()
+        if (name and not _NAME.match(name)) or (doudou and not _NAME.match(doudou)) or level not in LEVELS:
+            return dashboard(request, "Prénom et doudou : lettres seulement, 30 au maximum.", 400)
+        store.set_child(name, level, doudou)
         return back("profil")
 
     @router.post("/prints")
@@ -194,6 +202,21 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> A
             return back()
         store.unbind_uid(uid)
         return back("carte")
+
+    @router.post("/stories")
+    def validate_story(request: Request, story_id: str = Form(...), action: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        stories, _ = load_library()
+        if story_id not in {s.id for s in stories if s.sensitive} or action not in ("valider", "retirer"):
+            return dashboard(request, "Histoire inconnue.", 400)
+        validated = store.validated_stories()
+        if action == "valider":
+            validated.add(story_id)
+        else:
+            validated.discard(story_id)
+        store.set_setting("validated_stories", ",".join(sorted(validated)))
+        return back("histoire")
 
     @router.post("/erase")
     def erase(request: Request, confirm: str = Form("")):

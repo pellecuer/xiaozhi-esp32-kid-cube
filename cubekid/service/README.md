@@ -33,6 +33,11 @@ cartes (la dernière carte inconnue lue par la boîte est proposée à l'enregis
 (profil, cartes, réglages, journal des impressions et code). Session de 2 heures ; 5 codes faux bloquent une minute.
 Les pages passent en HTTP sur le réseau de la maison : ne pas ouvrir ce port vers Internet.
 
+## Histoires sensibles
+
+Une histoire marquée `sensitive` (peur, deuil, séparation…) n'est racontée qu'après validation dans l'app parent,
+qui en montre le texte complet.
+
 ## Impression
 
 L'imprimante de la maison (HP ENVY Photo 6200) n'accepte pas le PDF en IPP : elle ne lit que PCLm, PWG raster
@@ -68,7 +73,9 @@ une phrase d'excuse, LEDs `erreur`, pas de nouvel essai. `print_log` sert seulem
 | Carte × + Jeu | tas d'objets (addition répétée) | tables de 2 à 5 | tables de 2 à 9 |
 | Jeu seul | chasse aux objets avec un nombre de 3 à 10 | idem | idem |
 | Carte seule | la boîte nomme la carte et attend un bouton | | |
-| Histoire, Créer | « arrive bientôt » (hors étape 6) | | |
+| Histoire avant 18 h | une blague (`content/stories.json`) | | |
+| Histoire à partir de 18 h | une histoire originale avec le prénom et le doudou ; avec une carte animal, l'histoire de cet animal | | |
+| Créer | « arrive bientôt » | | |
 
 Une carte posée sert au prochain appui sur un bouton, dans les 2 minutes ; elle n'est gardée qu'en mémoire.
 Les tests vérifient les règles produit sur toutes les réponses : 3 phrases au plus, pas de question,

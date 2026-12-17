@@ -137,3 +137,16 @@ def test_names_are_escaped_in_the_page(ctx):
 def test_api_docs_are_not_exposed(ctx):
     client, _, _ = ctx
     assert client.get("/docs").status_code == 404
+
+
+def test_parent_validates_a_sensitive_story(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/parent/profile", data={"name": "Zoé", "level": "CE2", "doudou": "Pompon"})
+    page = client.get("/parent").text
+    assert "Le noir qui avait peur" in page and "en attente" in page
+    client.post("/parent/stories", data={"story_id": "noir", "action": "valider"})
+    assert store.validated_stories() == {"noir"}
+    client.post("/parent/stories", data={"story_id": "noir", "action": "retirer"})
+    assert store.validated_stories() == set()
+    assert client.post("/parent/stories", data={"story_id": "phare", "action": "valider"}).status_code == 400

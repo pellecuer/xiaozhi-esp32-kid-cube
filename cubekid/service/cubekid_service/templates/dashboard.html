@@ -12,12 +12,13 @@
   <form method="post" action="/parent/profile">
     <div class="row">
       <div><label for="name">Prénom</label><input id="name" name="name" value="{{ child.name }}" maxlength="30"></div>
+      <div><label for="doudou">Doudou</label><input id="doudou" name="doudou" value="{{ child.doudou }}" maxlength="30"></div>
       <div><label for="level">Niveau</label>
         <select id="level" name="level">
           {% for level in levels %}<option{% if level == child.level %} selected{% endif %}>{{ level }}</option>{% endfor %}
         </select></div>
     </div>
-    <p class="hint">Le niveau ne monte jamais tout seul : c'est toi qui le changes.</p>
+    <p class="hint">Le prénom et le doudou apparaissent dans les histoires du soir. Le niveau ne monte jamais tout seul : c'est toi qui le changes.</p>
     <button>Enregistrer le profil</button>
   </form>
 </section>
@@ -82,6 +83,22 @@
   </table>
   <p class="hint">{{ bindings | length }} carte(s) enregistrée(s) sur {{ catalog | length }}.</p>
   {% endif %}
+</section>
+
+<section>
+  <h2>Histoires sensibles</h2>
+  <p class="hint">Ces histoires parlent d'un sujet délicat. La boîte ne les raconte qu'après ton accord.</p>
+  {% for story in sensitive %}
+  <details>
+    <summary><b>{{ story.title }}</b> · {{ story.theme }} · {% if story.validated %}validée{% else %}en attente{% endif %}</summary>
+    <p>{{ story.text }}</p>
+  </details>
+  <form method="post" action="/parent/stories">
+    <input type="hidden" name="story_id" value="{{ story.id }}">
+    {% if story.validated %}<button name="action" value="retirer" class="link">Retirer l'accord</button>
+    {% else %}<button name="action" value="valider">Valider cette histoire</button>{% endif %}
+  </form>
+  {% endfor %}
 </section>
 
 <section>

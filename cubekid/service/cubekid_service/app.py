@@ -100,6 +100,7 @@ def create_app(
     store = Store(db_path)
     catalog = load_catalog(Path(catalog_path))
     pending = PendingCards(clock)
+    animals = [c for c in catalog.values() if c.type == "animal"]
     rng = rng or random.Random()
     printer = printer or default_printer()
 
@@ -125,8 +126,11 @@ def create_app(
             if event.button is None:
                 raise HTTPException(422, "button is required for a button event")
             card = pending.take(event.device_id)
-            reply = missions.on_button(event.button, card, child, rng)
-        return deliver(reply, store, printer, now(), render)
+            reply = missions.on_button(event.button, card, child, rng, hour=now().hour,
+                                       validated=store.validated_stories(), animals=animals)
+        response = deliver(reply, store, printer, now(), render)
+        response["name"] = child.name  # shown on the box's screen by the greffon
+        return response
 
     @app.get("/health")
     def health() -> dict:

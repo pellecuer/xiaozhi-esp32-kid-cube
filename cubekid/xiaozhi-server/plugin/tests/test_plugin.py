@@ -67,12 +67,54 @@ def test_install_registers_the_handler_once(monkeypatch):
             self._handlers[handler.message_type.value] = handler
 
     registry_module.TextMessageHandlerRegistry = Registry
-    for name in ("core", "core.handle"):
+
+    class LLMProvider:
+        def response(self, session_id, dialogue):
+            yield from ["Un. ", "Deux. Trois. ", "Quatre."]
+
+        def response_with_functions(self, session_id, dialogue, functions=None):
+            yield from [("Un. Deux. Trois. Quatre.", None)]
+
+    llm_module = types.ModuleType("core.providers.llm.openai.openai")
+    llm_module.LLMProvider = LLMProvider
+    for name in ("core", "core.handle", "core.providers", "core.providers.llm", "core.providers.llm.openai"):
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
     monkeypatch.setitem(sys.modules, "core.handle.textMessageHandlerRegistry", registry_module)
+    monkeypatch.setitem(sys.modules, "core.providers.llm.openai.openai", llm_module)
 
     plugin.install()
     plugin.install()
     handlers = Registry()._handlers
     assert set(handlers) == {"ping", "cubekid"}
     assert isinstance(handlers["cubekid"], plugin.CubekidMessageHandler)
+    assert "".join(LLMProvider().response("s", [])) == "Un. Deux. Trois."
+    assert list(LLMProvider().response_with_functions("s", [])) == [("Un. Deux. Trois.", None)]
+
+
+@pytest.mark.parametrize("chunks,expected", [
+    (["Bonjour", " ! Trois", " plus quatre", " font 7. ", "Bravo. Encore ?"], "Bonjour ! Trois plus quatre font 7. Bravo."),
+    (["Il fait 3.5 degrés. ", "Oui. ", "Non."], "Il fait 3.5 degrés. Oui. Non."),
+    (["Court."], "Court."),
+])
+def test_cap_sentences_on_plain_streams(chunks, expected):
+    assert "".join(plugin.cap_sentences(iter(chunks), with_tools=False)) == expected
+
+
+def test_cap_sentences_keeps_tool_calls_and_dict_chunks():
+    tool = [{"id": "1"}]
+    stream = iter([(None, tool), ({"content": "A. B. C. D."}), ("E.", None)])
+    out = list(plugin.cap_sentences(stream, with_tools=True))
+    assert out == [(None, tool), {"content": "A. B. C."}]
+
+
+def test_cap_closes_the_upstream_stream():
+    closed = []
+
+    def gen():
+        try:
+            yield from ["Un. Deux. Trois. Quatre. ", "Cinq."]
+        finally:
+            closed.append(True)
+
+    list(plugin.cap_sentences(gen(), with_tools=False))
+    assert closed == [True]

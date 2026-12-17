@@ -10,6 +10,8 @@ Upstream code this relies on (check after updating the image):
   (keyed by handler.message_type.value)
 - core/handle/textHandler/listenMessageHandler.py: the [device_call] path, copied below for TTS
 - conn.tts.tts_text_queue / tts_one_sentence / store_tts_text, conn.websocket, conn.device_id
+- core/providers/llm/openai/openai.py: LLMProvider.response (yields text) and
+  response_with_functions (yields (text, tool_calls)), wrapped by the 3-sentence cap
 """
 
 from __future__ import annotations
@@ -30,6 +32,49 @@ OFFLINE_SENTENCE = "Le service de la maison ne répond pas. Demande à un grand 
 BUTTONS = {"histoire", "jeu", "creer"}
 UID = re.compile(r"^[0-9A-Fa-f]{8,20}$")
 EMOTIONS = {"neutral", "happy", "thinking", "surprised", "relaxed", "confused"}
+MAX_SENTENCES = 3
+_SENTENCE_END = re.compile(r"[.!?…](?=\s)")
+
+
+def sentence_cut(text: str, limit: int = MAX_SENTENCES) -> int | None:
+    """Index just after the limit-th sentence end in text, or None if it has fewer.
+    A sentence ends with . ! ? or … followed by a space, so "3.5" does not count."""
+    for count, match in enumerate(_SENTENCE_END.finditer(text), start=1):
+        if count == limit:
+            return match.end()
+    return None
+
+
+def cap_sentences(chunks, with_tools: bool, limit: int = MAX_SENTENCES):
+    """Passes an LLM stream through, and stops it after `limit` sentences of text."""
+    seen = ""
+    try:
+        for chunk in chunks:
+            if isinstance(chunk, dict):  # some providers yield {"content": ...}
+                content, tools = chunk.get("content"), None
+            elif with_tools:
+                content, tools = chunk
+            else:
+                content, tools = chunk, None
+            if not isinstance(content, str) or not content:
+                yield chunk
+                continue
+            cut = sentence_cut(seen + content + " ", limit)
+            if cut is None:
+                seen += content
+                yield chunk
+                continue
+            kept = content[: max(0, cut - len(seen))].rstrip()
+            if kept:
+                if isinstance(chunk, dict):
+                    yield {**chunk, "content": kept}
+                else:
+                    yield (kept, tools) if with_tools else kept
+            return
+    finally:
+        close = getattr(chunks, "close", None)
+        if close:
+            close()
 
 
 def validate(msg: dict[str, Any]) -> dict[str, str] | None:
@@ -82,9 +127,25 @@ async def speak(conn, text: str, emotion: str) -> None:
     conn.tts.store_tts_text(conn.sentence_id, text)
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.FIRST,
                                               content_type=ContentType.ACTION))
-    conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=text)
+    # One sentence per TTS request: a story is long, and short requests start speaking sooner.
+    for sentence in re.split(r"(?<=[.!?…])\s+", text.strip()):
+        if sentence:
+            conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=sentence)
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.LAST,
                                               content_type=ContentType.ACTION))
+
+
+_mcp_ids = iter(range(900000, 10**9))
+
+
+async def show_name(conn, name: str) -> None:
+    """Asks the box to show the first name typed in the parent app (tool self.cubekid.show_name)."""
+    call = {"jsonrpc": "2.0", "id": next(_mcp_ids), "method": "tools/call",
+            "params": {"name": "self.cubekid.show_name", "arguments": {"name": name[:60]}}}
+    try:
+        await conn.websocket.send(json.dumps({"type": "mcp", "payload": call, "session_id": conn.session_id}))
+    except Exception as error:
+        conn.logger.warning(f"cubekid: name not sent: {error}")
 
 
 class CubekidMessageHandler:
@@ -100,10 +161,32 @@ class CubekidMessageHandler:
         reply = await ask_service(conn.device_id, event)
         if "error" in reply:
             conn.logger.error(f"cubekid: service error: {reply['error']}")
+        elif isinstance(reply.get("name"), str) and reply["name"] != getattr(conn, "cubekid_name", None):
+            conn.cubekid_name = reply["name"]
+            await show_name(conn, reply["name"])
         await speak(conn, reply["say"], reply.get("emotion", "neutral"))
 
 
+def install_sentence_cap() -> None:
+    from core.providers.llm.openai.openai import LLMProvider
+
+    if getattr(LLMProvider.response, "_cubekid", False):
+        return
+    response, with_functions = LLMProvider.response, LLMProvider.response_with_functions
+
+    def capped_response(self, *args, **kwargs):
+        return cap_sentences(response(self, *args, **kwargs), with_tools=False)
+
+    def capped_with_functions(self, *args, **kwargs):
+        return cap_sentences(with_functions(self, *args, **kwargs), with_tools=True)
+
+    capped_response._cubekid = capped_with_functions._cubekid = True
+    LLMProvider.response = capped_response
+    LLMProvider.response_with_functions = capped_with_functions
+
+
 def install() -> None:
+    install_sentence_cap()
     from core.handle.textMessageHandlerRegistry import TextMessageHandlerRegistry
 
     original = TextMessageHandlerRegistry._register_default_handlers

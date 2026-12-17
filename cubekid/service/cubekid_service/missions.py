@@ -50,6 +50,7 @@ class Reply:
     emotion: str = "neutral"
     leds: str = "calme"
     sheet: Sheet | None = None
+    long: bool = False  # a story or a joke: exempt from the 3-sentence cap, never a question to answer
 
 
 # Said instead of the mission sentence when nothing is printed.
@@ -194,10 +195,13 @@ def on_card(card: Card | None) -> Reply:
     return Reply(say=f"Carte {card.label}. Elle servira bientôt pour les histoires et les coloriages.")
 
 
-def on_button(button: str, card: Card | None, child: Child, rng: random.Random) -> Reply:
+def on_button(button: str, card: Card | None, child: Child, rng: random.Random, hour: int = 12,
+              validated: set[str] | None = None, animals: list[Card] | None = None) -> Reply:
     """A button was pressed, maybe after a card was placed."""
     if button == "histoire":
-        return Reply(say="Les histoires arrivent bientôt.")
+        from .stories import histoire
+
+        return histoire(card, child, rng, hour, validated or set(), animals or [])
     if button == "creer":
         return Reply(say="Les créations arrivent bientôt.")
     if button != "jeu":

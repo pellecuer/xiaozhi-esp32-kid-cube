@@ -15,6 +15,7 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS child (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL DEFAULT '',
+    doudou TEXT NOT NULL DEFAULT '',
     level TEXT NOT NULL DEFAULT 'CP' CHECK (level IN ('CP', 'CE1', 'CE2'))
 );
 CREATE TABLE IF NOT EXISTS card_uid (
@@ -39,6 +40,7 @@ DEFAULT_SETTINGS = {
     "print_until": "20:00",
     "max_volume": "70",
     "parent_pin": "",  # scrypt hash, see parent.py
+    "validated_stories": "",  # comma-separated ids of sensitive stories the parent approved
 }
 
 
@@ -46,12 +48,16 @@ DEFAULT_SETTINGS = {
 class Child:
     name: str
     level: str
+    doudou: str = ""
 
 
 class Store:
     def __init__(self, path: Path | str):
         self._db = sqlite3.connect(str(path), check_same_thread=False)
         self._db.executescript(_SCHEMA)
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(child)")}
+        if "doudou" not in columns:  # databases created before the doudou field
+            self._db.execute("ALTER TABLE child ADD COLUMN doudou TEXT NOT NULL DEFAULT ''")
         self._db.execute("INSERT OR IGNORE INTO child (id) VALUES (1)")
         self._db.commit()
 
@@ -59,14 +65,20 @@ class Store:
         self._db.close()
 
     def get_child(self) -> Child:
-        name, level = self._db.execute("SELECT name, level FROM child WHERE id = 1").fetchone()
-        return Child(name=name, level=level)
+        name, level, doudou = self._db.execute("SELECT name, level, doudou FROM child WHERE id = 1").fetchone()
+        return Child(name=name, level=level, doudou=doudou)
 
-    def set_child(self, name: str, level: str) -> None:
+    def set_child(self, name: str, level: str, doudou: str | None = None) -> None:
         if level not in LEVELS:
             raise ValueError(f"level must be one of {LEVELS}")
-        self._db.execute("UPDATE child SET name = ?, level = ? WHERE id = 1", (name.strip(), level))
+        if doudou is None:
+            doudou = self.get_child().doudou
+        self._db.execute("UPDATE child SET name = ?, level = ?, doudou = ? WHERE id = 1",
+                         (name.strip(), level, doudou.strip()))
         self._db.commit()
+
+    def validated_stories(self) -> set[str]:
+        return {s for s in self.get_setting("validated_stories").split(",") if s}
 
     def card_for_uid(self, uid: str) -> str | None:
         row = self._db.execute("SELECT card_id FROM card_uid WHERE uid = ?", (uid.upper(),)).fetchone()
