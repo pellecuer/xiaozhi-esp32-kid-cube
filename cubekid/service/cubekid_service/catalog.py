@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 CARD_TYPES = ("nombre", "operation", "saison", "animal")
-DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "content" / "cards.json"
+# cubekid/content: next to the package in the repository, or set by CUBEKID_CONTENT (Docker).
+CONTENT_DIR = Path(os.environ.get("CUBEKID_CONTENT", Path(__file__).resolve().parents[2] / "content"))
+DEFAULT_CATALOG = CONTENT_DIR / "cards.json"
 
 
 @dataclass(frozen=True)

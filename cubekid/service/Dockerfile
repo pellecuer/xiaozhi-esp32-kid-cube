@@ -13,6 +13,7 @@ COPY content content
 RUN pip install --no-cache-dir ./service
 
 ENV CUBEKID_DB=/data/cubekid.sqlite3 \
+    CUBEKID_CONTENT=/opt/cubekid/content \
     CUPS_SERVER=/run/cups/cups.sock
 VOLUME /data
 EXPOSE 8090

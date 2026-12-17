@@ -6,9 +6,10 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from .catalog import CONTENT_DIR
 from .missions import Sheet
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "content" / "templates"
+TEMPLATES = CONTENT_DIR / "templates"
 
 _env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
 
