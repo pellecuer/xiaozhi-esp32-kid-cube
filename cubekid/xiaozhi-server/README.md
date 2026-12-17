@@ -29,6 +29,10 @@ Fournisseur d'IA retenu le 17 décembre 2026 : **Mistral** (Voxtral pour la voix
    curl -s https://api.mistral.ai/v1/audio/voices -H "Authorization: Bearer $(grep -m1 'api_key:' .config.yaml | awk '{print $2}')"
    ```
 4. **Lancer** depuis `cubekid/` : `docker compose up -d`, puis `docker compose logs -f`.
+
+Après un `git pull`, relancer avec `docker compose up -d --build --force-recreate`. Un simple `restart` ne suffit pas :
+`cubekid-prompt.txt` et `providers/mistral_tts.py` sont montés fichier par fichier, et Docker garde l'ancienne
+version d'un fichier monté seul quand git le remplace.
    Le journal affiche l'adresse OTA, du type `http://<IP_DU_PC>:8003/xiaozhi/ota/`. Elle doit répondre dans un navigateur.
 5. **Brancher la boîte** : se connecter au Wi-Fi « Xiaozhi-XXXX » de la boîte, ouvrir `http://192.168.4.1`,
    choisir le Wi-Fi de la maison et, dans les **options avancées**, mettre l'adresse OTA du point 4.
