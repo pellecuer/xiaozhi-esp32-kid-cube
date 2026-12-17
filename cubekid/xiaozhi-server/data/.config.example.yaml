@@ -1,0 +1,66 @@
+# CubeKid override of xiaozhi-esp32-server's config.yaml.
+# Copy this file to `.config.yaml` in the same folder, then replace the
+# three <...> values. `.config.yaml` holds your API key: it is git-ignored.
+
+server:
+  # Address the box will use to reach this server, on the home network.
+  # <IP_DU_PC>: the PC's local address, e.g. 192.168.1.20 (command: hostname -I)
+  websocket: ws://<IP_DU_PC>:8000/xiaozhi/v1/
+  vision_explain: http://<IP_DU_PC>:8003/mcp/vision/explain
+  timezone_offset: +1
+
+# CubeKid privacy rules: no audio kept, no memory, no web tools.
+delete_audio: true
+close_connection_no_voice_time: 60
+enable_greeting: false
+enable_wakeup_words_response_cache: false
+enable_stop_tts_notify: false
+
+exit_commands:
+  - "au revoir"
+  - "stop"
+
+wakeup_words: []
+
+prompt: |
+  Tu t'appelles CubeKid. Tu es curieuse, calme et drôle quand il le faut.
+prompt_template: cubekid-prompt.txt
+system_error_response: "Je n'arrive pas à répondre pour l'instant. On réessaie tout à l'heure."
+end_prompt:
+  enable: false
+
+selected_module:
+  VAD: SileroVAD
+  ASR: MistralASR
+  LLM: MistralLLM
+  TTS: MistralTTS
+  Memory: nomem
+  Intent: function_call
+
+ASR:
+  MistralASR:
+    type: openai
+    api_key: <CLE_API_MISTRAL>
+    base_url: https://api.mistral.ai/v1/audio/transcriptions
+    model_name: voxtral-mini-latest
+    output_dir: tmp/
+
+LLM:
+  MistralLLM:
+    type: openai
+    base_url: https://api.mistral.ai/v1
+    model_name: mistral-small-latest
+    api_key: <CLE_API_MISTRAL>
+    temperature: 0.6
+    max_tokens: 300
+
+TTS:
+  MistralTTS:
+    type: mistral
+    api_key: <CLE_API_MISTRAL>
+    api_url: https://api.mistral.ai/v1/audio/speech
+    model: voxtral-mini-tts-latest
+    # French preset voice: list them with the command given in README.md
+    voice_id: <VOIX_FRANCAISE>
+    format: wav
+    output_dir: tmp/

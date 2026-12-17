@@ -1,0 +1,21 @@
+# CubeKid: home server (xiaozhi-esp32-server) for the CubeKid box.
+# Usage: see cubekid/xiaozhi-server/README.md
+services:
+  xiaozhi-server:
+    image: ghcr.io/xinnan-tech/xiaozhi-esp32-server:server_latest
+    container_name: cubekid-xiaozhi-server
+    restart: unless-stopped
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      - TZ=Europe/Paris
+    ports:
+      - "8000:8000" # WebSocket for the box
+      - "8003:8003" # HTTP: OTA endpoint the box asks for its server address
+    volumes:
+      # data/.config.yaml overrides the upstream config.yaml (holds the API key, never committed)
+      - ./xiaozhi-server/data:/opt/xiaozhi-esp32-server/data
+      # CubeKid system prompt template
+      - ./xiaozhi-server/cubekid-prompt.txt:/opt/xiaozhi-esp32-server/cubekid-prompt.txt:ro
+      # Mistral Voxtral TTS provider (JSON + base64 answer, not OpenAI-compatible)
+      - ./xiaozhi-server/providers/mistral_tts.py:/opt/xiaozhi-esp32-server/core/providers/tts/mistral.py:ro
