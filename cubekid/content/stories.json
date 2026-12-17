@@ -1,5 +1,5 @@
 {
-  "_comment": "Histoires et blagues originales de CubeKid. {prenom} et {doudou} viennent du profil saisi par le parent. Une histoire sensitive n'est racontée qu'après validation dans l'app parent.",
+  "_comment": "Histoires et blagues originales de CubeKid. {prenom} et {doudou} viennent du profil saisi par le parent. Une histoire sensitive n'est racontée qu'après validation dans l'app parent. Les comptines (rhymes) sont traditionnelles, du domaine public.",
   "stories": [
     {
       "id": "phare",
@@ -49,5 +49,12 @@
     "Comment appelle-t-on un chat tombé dans un pot de peinture le jour de Noël ? Un chat-peint de Noël.",
     "Pourquoi les girafes ont un long cou ? Parce que leurs pieds sentent mauvais.",
     "Quel est le sport préféré des insectes ? Le cricket."
+  ],
+  "rhymes": [
+    "Une comptine. Un, deux, trois, nous irons au bois. Quatre, cinq, six, cueillir des cerises. Sept, huit, neuf, dans mon panier neuf. Dix, onze, douze, elles seront toutes rouges.",
+    "Une comptine. Une souris verte, qui courait dans l'herbe. Je l'attrape par la queue, je la montre à ces messieurs. Ces messieurs me disent : trempez-la dans l'huile, trempez-la dans l'eau, ça fera un escargot tout chaud.",
+    "Une comptine. Pomme de reinette et pomme d'api, tapis, tapis rouge. Pomme de reinette et pomme d'api, tapis, tapis gris.",
+    "Une comptine. Petit escargot porte sur son dos sa maisonnette. Aussitôt qu'il pleut, il est tout heureux, il sort sa tête.",
+    "Une comptine pour choisir qui commence. Am stram gram, pic et pic et colégram, bour et bour et ratatam, am stram gram, pic dame !"
   ]
 }

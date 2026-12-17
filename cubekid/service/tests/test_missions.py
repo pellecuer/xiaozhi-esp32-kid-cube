@@ -39,7 +39,8 @@ def test_catalog_has_the_30_v1_cards():
 
 @pytest.mark.parametrize("reply", list(all_replies()))
 def test_every_reply_follows_the_product_rules(reply):
-    assert 1 <= len(sentences(reply.say)) <= 3
+    # Stories, jokes and rhymes (long) are told whole; everything else is at most 3 sentences.
+    assert 1 <= len(sentences(reply.say)) <= (12 if reply.long else 3)
     assert not reply.say.rstrip().endswith("?")
     assert reply.emotion in missions.EMOTIONS
     assert reply.leds in missions.LED_PATTERNS

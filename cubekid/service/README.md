@@ -29,8 +29,8 @@ python3 -m cubekid_service.essai --niveau CP --carte nombre-7 --pdf fiche.pdf   
 
 `http://<IP_DU_PC>:8090/parent`, depuis le PC ou un téléphone de la maison. À la première visite, choisir un code
 parent (4 à 8 chiffres, gardé haché). On y règle : prénom et niveau, fiches par jour et horaires, volume maximal,
-cartes (la dernière carte inconnue lue par la boîte est proposée à l'enregistrement), et « tout effacer »
-(profil, cartes, réglages, journal des impressions et code). Session de 2 heures ; 5 codes faux bloquent une minute.
+cartes (la dernière carte inconnue lue par la boîte est proposée à l'enregistrement), berceuses enregistrées,
+et « tout effacer » (profil, cartes, réglages, berceuses, journal des impressions et code). Session de 2 heures ; 5 codes faux bloquent une minute.
 Les pages passent en HTTP sur le réseau de la maison : ne pas ouvrir ce port vers Internet.
 
 ## Histoires sensibles
@@ -73,9 +73,20 @@ une phrase d'excuse, LEDs `erreur`, pas de nouvel essai. `print_log` sert seulem
 | Carte × + Jeu | tas d'objets (addition répétée) | tables de 2 à 5 | tables de 2 à 9 |
 | Jeu seul | chasse aux objets avec un nombre de 3 à 10 | idem | idem |
 | Carte seule | la boîte nomme la carte et attend un bouton | | |
-| Histoire avant 18 h | une blague (`content/stories.json`) | | |
-| Histoire à partir de 18 h | une histoire originale avec le prénom et le doudou ; avec une carte animal, l'histoire de cet animal | | |
-| Créer | « arrive bientôt » | | |
+| Histoire avant 18 h | une blague ou une comptine traditionnelle (`content/stories.json`) | | |
+| Histoire à partir de 18 h | une histoire originale avec le prénom et le doudou (avec une carte animal, l'histoire de cet animal), puis une berceuse | | |
+| Créer (avec ou sans carte saison) | coloriage magique : sommes jusqu'à 10 | sommes et différences jusqu'à 20 | tables de 2 à 9 |
+
+Le coloriage magique suit la saison du mois, ou celle de la carte posée : sapin, tulipes, soleil, champignon.
+Chaque case porte un calcul ; son résultat donne la couleur, les autres cases restent blanches.
+
+## Berceuses
+
+Le soir, après l'histoire, `POST /events` renvoie `"music": "<id>"` ; le greffon télécharge `GET /music/<id>` et le
+fait jouer par la boîte. Sans enregistrement du parent, ce sont trois airs du domaine public (Au clair de la lune,
+Ah ! vous dirai-je maman, Frère Jacques) synthétisés en boîte à musique par `music.py`. Le parent peut ajouter
+ses propres enregistrements dans l'app (mp3, wav, m4a ou ogg, 15 Mo au plus), rangés dans `music/` à côté de
+la base (`CUBEKID_MUSIC` pour changer de dossier) ; dès qu'il y en a, seuls ceux-là sont joués.
 
 Une carte posée sert au prochain appui sur un bouton, dans les 2 minutes ; elle n'est gardée qu'en mémoire.
 Les tests vérifient les règles produit sur toutes les réponses : 3 phrases au plus, pas de question,

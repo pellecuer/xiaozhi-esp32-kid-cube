@@ -4,6 +4,7 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
+from cubekid_service import music
 from cubekid_service.app import PENDING_CARD_SECONDS, create_app
 from cubekid_service.printing import PrintError
 
@@ -180,3 +181,19 @@ def test_every_reply_carries_the_parent_volume(env):
     assert press(client, "jeu")["volume"] == 70
     store.set_setting("max_volume", "85")
     assert press(client, "histoire")["volume"] == 85
+
+
+def test_evening_story_is_followed_by_a_lullaby(env):
+    client, _, _ = env
+    assert press(client, "histoire")["music"] is None  # 17:30: a joke, no music
+    env.now = datetime(2026, 12, 18, 20, 15)
+    reply = press(client, "histoire")
+    assert reply["music"] in music.TUNES
+    wav = client.get(f"/music/{reply['music']}")
+    assert wav.status_code == 200 and wav.content[:4] == b"RIFF"
+    assert press(client, "jeu")["music"] is None
+
+
+@pytest.mark.parametrize("music_id", ["nope", "../t.sqlite3", "parent-000000000000.exe"])
+def test_unknown_music_is_refused(env, music_id):
+    assert env.client.get(f"/music/{music_id}").status_code == 404

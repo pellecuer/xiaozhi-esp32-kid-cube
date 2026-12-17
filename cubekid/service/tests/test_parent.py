@@ -150,3 +150,42 @@ def test_parent_validates_a_sensitive_story(ctx):
     client.post("/parent/stories", data={"story_id": "noir", "action": "retirer"})
     assert store.validated_stories() == set()
     assert client.post("/parent/stories", data={"story_id": "phare", "action": "valider"}).status_code == 400
+
+
+def test_parent_recordings_replace_the_music_box(ctx, tmp_path):
+    client, store, _ = ctx
+    setup_pin(client)
+    sent = client.post("/parent/music", data={"title": "Dodo de papa"},
+                       files={"audio": ("dodo.mp3", b"ID3fake-mp3", "audio/mpeg")})
+    assert sent.status_code == 200 and "Dodo de papa" in sent.text
+    [(recording_id, title)] = store.recordings()
+    assert (tmp_path / "music" / recording_id).read_bytes() == b"ID3fake-mp3"
+    assert client.get(f"/music/{recording_id}").content == b"ID3fake-mp3"
+    from cubekid_service import music
+    assert music.pick([r for r, _ in store.recordings()], random.Random(0)) == recording_id
+
+    client.post("/parent/music/remove", data={"recording_id": recording_id})
+    assert store.recordings() == [] and not (tmp_path / "music" / recording_id).exists()
+
+
+@pytest.mark.parametrize("title,filename,data", [
+    ("", "a.mp3", b"x"), ("Ok", "a.exe", b"x"), ("Ok", "a.mp3", b""), ("<b>", "a.mp3", b"x")])
+def test_bad_recordings_are_refused(ctx, title, filename, data):
+    client, store, _ = ctx
+    setup_pin(client)
+    sent = client.post("/parent/music", data={"title": title}, files={"audio": (filename, data, "audio/mpeg")})
+    assert sent.status_code in (400, 422) and store.recordings() == []
+
+
+def test_erase_removes_the_recordings_too(ctx, tmp_path):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/parent/music", data={"title": "Chanson"}, files={"audio": ("c.ogg", b"OggS", "audio/ogg")})
+    client.post("/parent/erase", data={"confirm": "EFFACER"})
+    assert store.recordings() == [] and list((tmp_path / "music").iterdir()) == []
+
+
+def test_recordings_need_the_parent_session(ctx):
+    client, store, _ = ctx
+    client.post("/parent/music", data={"title": "X"}, files={"audio": ("x.mp3", b"x", "audio/mpeg")})
+    assert store.recordings() == []

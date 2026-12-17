@@ -7,13 +7,14 @@ import pytest
 from cubekid_service import missions
 from cubekid_service.catalog import load_catalog
 from cubekid_service.store import Child, Store
-from cubekid_service.stories import EVENING_FROM, load_library, tell
+from cubekid_service.stories import EVENING_FROM, load_library, load_rhymes, tell
 
 from .test_missions import BANNED
 
 CATALOG = load_catalog()
 ANIMALS = [c for c in CATALOG.values() if c.type == "animal"]
 STORIES, JOKES = load_library()
+
 CHILD = Child("Zoé", "CE2", "Pompon")
 
 
@@ -24,7 +25,7 @@ def histoire(card=None, hour=20, validated=None, seed=0):
 
 def test_daytime_gives_a_joke():
     reply = histoire(hour=EVENING_FROM - 1)
-    assert reply.say in JOKES
+    assert reply.say in JOKES + load_rhymes()
     assert reply.sheet is None
 
 
@@ -100,3 +101,8 @@ def test_de_before_a_vowel_is_elided():
     jardin = next(s for s in stories.load_library()[0] if s.id == "jardin")
     assert "jardin d'Emma" in stories.tell(jardin, Child(name="Emma", level="CE2"), None)
     assert "jardin de Zoé" in stories.tell(jardin, Child(name="Zoé", level="CE2"), None)
+
+
+def test_rhymes_are_said_in_the_daytime_too():
+    said = {histoire(hour=10, seed=s).say for s in range(40)}
+    assert said & set(load_rhymes()) and said & set(JOKES)

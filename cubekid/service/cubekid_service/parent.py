@@ -15,10 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from . import music
 from .catalog import Card
 from .stories import load_library, tell
 from .store import LEVELS, Child, Store
@@ -33,6 +34,7 @@ _PIN = re.compile(r"^\d{4,8}$")
 _NAME = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ' -]{1,30}$")
 _HOUR = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _UID = re.compile(r"^[0-9A-Fa-f]{8,20}$")
+_TITLE = re.compile(r"^[\w' ,.!?-]{1,40}$")
 
 
 def hash_pin(pin: str) -> str:
@@ -81,7 +83,8 @@ class ParentState:
             self.sessions.clear()
 
 
-def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> APIRouter:
+def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
+                music_dir: Path | None = None) -> APIRouter:
     router = APIRouter(prefix="/parent")
 
     def page(request: Request, name: str, status: int = 200, **context) -> HTMLResponse:
@@ -113,6 +116,7 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> A
             request, "dashboard.html", status, sensitive=sensitive,
             child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
+            recordings=store.recordings(), tunes=[t.title for t in music.TUNES.values()],
             settings={k: store.get_setting(k) for k in
                       ("prints_per_day", "print_from", "print_until", "max_volume")},
         )
@@ -218,12 +222,44 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> A
         store.set_setting("validated_stories", ",".join(sorted(validated)))
         return back("histoire")
 
+    @router.post("/music")
+    async def add_recording(request: Request, title: str = Form(...), audio: UploadFile = File(...)):
+        if not logged_in(request):
+            return back()
+        title = title.strip()
+        suffix = Path(audio.filename or "").suffix.lower()
+        if not _TITLE.match(title):
+            return dashboard(request, "Berceuse : un titre de 1 à 40 caractères.", 400)
+        if suffix not in music.AUDIO_TYPES or music_dir is None:
+            return dashboard(request, "Berceuse : un fichier .mp3, .wav, .m4a ou .ogg.", 400)
+        data = await audio.read(music.MAX_RECORDING_BYTES + 1)
+        if not data or len(data) > music.MAX_RECORDING_BYTES:
+            return dashboard(request, "Berceuse : le fichier doit faire moins de 15 Mo.", 400)
+        recording_id = music.new_recording_id(suffix)
+        music_dir.mkdir(parents=True, exist_ok=True)
+        (music_dir / recording_id).write_bytes(data)
+        store.add_recording(recording_id, title)
+        return back("berceuse")
+
+    @router.post("/music/remove")
+    def remove_recording(request: Request, recording_id: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        if music.is_recording_id(recording_id) and music_dir is not None:
+            (music_dir / recording_id).unlink(missing_ok=True)
+        store.remove_recording(recording_id)
+        return back("berceuse")
+
     @router.post("/erase")
     def erase(request: Request, confirm: str = Form("")):
         if not logged_in(request):
             return back()
         if confirm.strip().upper() != "EFFACER":
             return dashboard(request, "Pour tout effacer, tape EFFACER dans la case.", 400)
+        if music_dir is not None:
+            for recording_id, _ in store.recordings():
+                if music.is_recording_id(recording_id):
+                    (music_dir / recording_id).unlink(missing_ok=True)
         store.erase_all()
         state.close_all()
         state.last_uid = None

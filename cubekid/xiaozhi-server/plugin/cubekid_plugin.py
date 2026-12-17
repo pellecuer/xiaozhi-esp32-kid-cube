@@ -10,6 +10,8 @@ Upstream code this relies on (check after updating the image):
   (keyed by handler.message_type.value)
 - core/handle/textHandler/listenMessageHandler.py: the [device_call] path, copied below for TTS
 - core/handle/sendAudioHandle.py: send_tts_message(conn, "start") before the audio
+- core/providers/tts/base.py: a TTSMessageDTO with ContentType.FILE plays an audio file (the lullaby),
+  and conn.last_activity_time is what the idle timeout of the connection reads
 - conn.tts.tts_text_queue / tts_one_sentence / store_tts_text, conn.websocket, conn.device_id
 - core/providers/llm/openai/openai.py: LLMProvider.response (yields text) and
   response_with_functions (yields (text, tool_calls)), wrapped by the 3-sentence cap
@@ -23,6 +25,7 @@ import os
 import re
 import time
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -105,6 +108,44 @@ async def ask_service(device_id: str, event: dict[str, str], client: httpx.Async
         return {"say": OFFLINE_SENTENCE, "emotion": "confused", "leds": "erreur", "error": str(error)}
 
 
+MUSIC_ID = re.compile(r"^[a-z0-9-]{1,40}(\.(mp3|wav|m4a|ogg))?$")
+MUSIC_CACHE = Path(os.environ.get("CUBEKID_MUSIC_CACHE", "/tmp/cubekid-music"))
+
+
+async def fetch_music(music_id: str, client: httpx.AsyncClient | None = None) -> str | None:
+    """Downloads a lullaby from cubekid-service once, and returns the local file to play."""
+    if not isinstance(music_id, str) or not MUSIC_ID.match(music_id):
+        return None
+    path = MUSIC_CACHE / (music_id if "." in music_id else f"{music_id}.wav")
+    if path.is_file():
+        return str(path)
+    url = SERVICE_URL.rsplit("/", 1)[0] + f"/music/{music_id}"
+    try:
+        if client is None:
+            async with httpx.AsyncClient(timeout=30) as own:
+                response = await own.get(url)
+        else:
+            response = await client.get(url)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return None
+    MUSIC_CACHE.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(path.suffix + ".part")
+    partial.write_bytes(response.content)
+    partial.replace(path)
+    return str(path)
+
+
+async def keep_alive_while_speaking(conn, limit: float = 300) -> None:
+    """The server closes a connection after a while without anything from the box, and the box
+    sends nothing while it plays a story and a lullaby: count the playback as activity."""
+    start = time.time()
+    await asyncio.sleep(1)
+    while getattr(conn, "client_is_speaking", False) and time.time() - start < limit:
+        conn.last_activity_time = time.time() * 1000
+        await asyncio.sleep(15)
+
+
 _FULL_STOP = re.compile(r"(?<![.\d])\.(?=\s)")
 
 
@@ -115,7 +156,7 @@ def for_tts(text: str) -> str:
     return _FULL_STOP.sub("。", text.strip())
 
 
-async def speak(conn, text: str, emotion: str) -> None:
+async def speak(conn, text: str, emotion: str, music_file: str | None = None) -> None:
     """Says one fixed sentence, as the upstream [device_call] path does, without the LLM."""
     if emotion not in EMOTIONS:
         emotion = "neutral"
@@ -145,6 +186,9 @@ async def speak(conn, text: str, emotion: str) -> None:
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.FIRST,
                                               content_type=ContentType.ACTION))
     conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=for_tts(text))
+    if music_file:
+        conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.MIDDLE,
+                                                  content_type=ContentType.FILE, content_file=music_file))
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.LAST,
                                               content_type=ContentType.ACTION))
 
@@ -192,7 +236,10 @@ class CubekidMessageHandler:
         if "error" not in reply and isinstance(volume, int) and volume != getattr(conn, "cubekid_volume", None):
             conn.cubekid_volume = volume
             await set_volume(conn, volume)
-        await speak(conn, reply["say"], reply.get("emotion", "neutral"))
+        music_file = await fetch_music(reply["music"]) if reply.get("music") else None
+        await speak(conn, reply["say"], reply.get("emotion", "neutral"), music_file)
+        if reply.get("long") or music_file:
+            asyncio.ensure_future(keep_alive_while_speaking(conn))
 
 
 def install_sentence_cap() -> None:

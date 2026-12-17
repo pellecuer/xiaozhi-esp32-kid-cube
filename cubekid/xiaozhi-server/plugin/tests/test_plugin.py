@@ -129,7 +129,7 @@ def test_speak_puts_the_box_in_speaking_state_before_the_audio(monkeypatch):
     audio_module = types.ModuleType("core.handle.sendAudioHandle")
     audio_module.send_tts_message = send_tts_message
     dto_module = types.ModuleType("core.providers.tts.dto.dto")
-    dto_module.ContentType = enum.Enum("ContentType", "TEXT ACTION")
+    dto_module.ContentType = enum.Enum("ContentType", "TEXT FILE ACTION")
     dto_module.SentenceType = enum.Enum("SentenceType", "FIRST MIDDLE LAST")
     dto_module.TTSMessageDTO = lambda **kwargs: kwargs
     for name in ("core", "core.handle", "core.providers", "core.providers.tts", "core.providers.tts.dto"):
@@ -156,6 +156,9 @@ def test_speak_puts_the_box_in_speaking_state_before_the_audio(monkeypatch):
     run(plugin.speak(conn, "Il était une fois. Fin.", "relaxed"))
     assert events == [("ws", "llm"), ("tts", "start"), ("queue", "FIRST"), ("sentence", "Il était une fois。 Fin."),
                       ("queue", "LAST")]
+    events.clear()
+    run(plugin.speak(conn, "Bonne nuit.", "relaxed", "/tmp/berceuse.wav"))
+    assert [e for e in events if e[0] == "queue"] == [("queue", "FIRST"), ("queue", "MIDDLE"), ("queue", "LAST")]
     assert conn.client_is_speaking and not conn.client_abort
 
 
@@ -168,7 +171,7 @@ def test_handler_sends_name_and_volume_once_per_connection(monkeypatch):
     async def call_box_tool(conn, tool, arguments):
         calls.append((tool, arguments))
 
-    async def speak(conn, text, emotion):
+    async def speak(conn, text, emotion, music_file=None):
         spoken.append(text)
 
     monkeypatch.setattr(plugin, "ask_service", ask_service)
@@ -184,3 +187,31 @@ def test_handler_sends_name_and_volume_once_per_connection(monkeypatch):
 
 def test_full_stops_become_cut_marks():
     assert plugin.for_tts(" Il pleut. Il fait 3.5 degrés... Fin. ") == "Il pleut。 Il fait 3.5 degrés... Fin."
+
+
+def test_lullaby_is_downloaded_once_and_cached(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "MUSIC_CACHE", tmp_path)
+    asked = []
+
+    def answer(request):
+        asked.append(str(request.url))
+        return httpx.Response(200, content=b"RIFFwav")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    path = run(plugin.fetch_music("clair-de-la-lune", client))
+    assert path == str(tmp_path / "clair-de-la-lune.wav") and Path(path).read_bytes() == b"RIFFwav"
+    assert run(plugin.fetch_music("clair-de-la-lune", client)) == path
+    assert asked == ["http://cubekid-service:8090/music/clair-de-la-lune"]
+    assert run(plugin.fetch_music("parent-0123456789ab.mp3", client)).endswith("parent-0123456789ab.mp3")
+
+
+@pytest.mark.parametrize("music_id", ["../etc/passwd", "a/b", "x.exe", "", None])
+def test_strange_music_ids_are_not_fetched(music_id):
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: pytest.fail("fetched")))
+    assert run(plugin.fetch_music(music_id, client)) is None
+
+
+def test_missing_music_is_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "MUSIC_CACHE", tmp_path)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+    assert run(plugin.fetch_music("frere-jacques", client)) is None

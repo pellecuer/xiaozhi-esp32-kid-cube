@@ -51,6 +51,7 @@ class Reply:
     leds: str = "calme"
     sheet: Sheet | None = None
     long: bool = False  # a story or a joke: exempt from the 3-sentence cap, never a question to answer
+    music: str | None = None  # a lullaby the server plays after `say` (see music.py)
 
 
 # Said instead of the mission sentence when nothing is printed.

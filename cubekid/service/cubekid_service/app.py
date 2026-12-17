@@ -1,6 +1,7 @@
 """HTTP API of cubekid-service, for the home network only.
 
-POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, print_job_id}
+POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, music, print_job_id}
+GET  /music/{id}  a lullaby (built-in or recorded by the parent), fetched by the greffon
 GET  /health
 GET  /parent   parent app (see parent.py)
 """
@@ -12,19 +13,21 @@ import random
 import threading
 import logging
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from . import missions
+from . import missions, music
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
 from .parent import ParentState, make_router
 from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
 from .render import sheet_pdf
+from .stories import EVENING_FROM
 from .store import Store
 
 log = logging.getLogger("cubekid")
@@ -95,8 +98,10 @@ def create_app(
     printer: Printer | None = None,
     now: Callable[[], datetime] = datetime.now,
     render: Callable[..., bytes] = sheet_pdf,
+    music_dir: Path | str | None = None,
 ) -> FastAPI:
     db_path = db_path or os.environ.get("CUBEKID_DB", "cubekid.sqlite3")
+    music_dir = Path(music_dir or os.environ.get("CUBEKID_MUSIC", Path(db_path).parent / "music"))
     store = Store(db_path)
     catalog = load_catalog(Path(catalog_path))
     pending = PendingCards(clock)
@@ -108,7 +113,7 @@ def create_app(
     app = FastAPI(title="cubekid-service", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     app.state.parent = parent
-    app.include_router(make_router(store, catalog, parent))
+    app.include_router(make_router(store, catalog, parent, music_dir))
 
     @app.post("/events")
     def post_event(event: Event) -> dict:
@@ -130,10 +135,22 @@ def create_app(
             reply = missions.on_button(event.button, card, child, rng, hour=moment.hour,
                                        validated=store.validated_stories(), animals=animals,
                                        month=moment.month)
+            if event.button == "histoire" and moment.hour >= EVENING_FROM:
+                # The evening ritual: the story, then a lullaby, then silence.
+                reply = replace(reply, music=music.pick([r for r, _ in store.recordings()], rng))
         response = deliver(reply, store, printer, now(), render)
         response["name"] = child.name  # shown on the box's screen by the greffon
         response["volume"] = int(store.get_setting("max_volume"))  # set on the box by the greffon
         return response
+
+    @app.get("/music/{music_id}")
+    def get_music(music_id: str):
+        if music_id in music.TUNES:
+            return Response(music.builtin_wav(music_id), media_type="audio/wav")
+        path = music_dir / music_id
+        if music.is_recording_id(music_id) and path.is_file():
+            return FileResponse(path, media_type=music.AUDIO_TYPES[path.suffix])
+        raise HTTPException(404, "unknown music")
 
     @app.get("/health")
     def health() -> dict:

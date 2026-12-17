@@ -102,9 +102,33 @@
 </section>
 
 <section>
+  <h2>Berceuses</h2>
+  <p class="hint">Le soir, après l'histoire, la boîte joue une berceuse puis se tait.
+    Sans enregistrement de ta part, elle joue en boîte à musique : {{ tunes | join(", ") }}.
+    Si tu ajoutes tes propres enregistrements, elle joue seulement les tiens.</p>
+  <p class="hint">Uniquement ta voix ou celle d'un proche, sur une chanson que vous avez écrite ou du domaine public
+    (comptines traditionnelles). Pas de musique du commerce.</p>
+  {% if recordings %}
+  <table>
+    {% for id, title in recordings %}
+    <tr><td>{{ title }}</td><td><audio controls preload="none" src="/music/{{ id }}"></audio></td>
+      <td><form method="post" action="/parent/music/remove"><input type="hidden" name="recording_id" value="{{ id }}"><button class="link">Retirer</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <form method="post" action="/parent/music" enctype="multipart/form-data">
+    <label for="title">Titre</label>
+    <input id="title" name="title" maxlength="40" required>
+    <label for="audio">Fichier (.mp3, .wav, .m4a ou .ogg, moins de 15 Mo)</label>
+    <input id="audio" name="audio" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" required>
+    <div><button>Ajouter la berceuse</button></div>
+  </form>
+</section>
+
+<section>
   <h2>Tout effacer</h2>
   <form method="post" action="/parent/erase">
-    <p class="hint">Efface le profil, les cartes, les réglages, le journal des impressions et le code parent.</p>
+    <p class="hint">Efface le profil, les cartes, les réglages, les berceuses enregistrées, le journal des impressions et le code parent.</p>
     <label for="confirm">Tape EFFACER pour confirmer</label>
     <input id="confirm" name="confirm" autocomplete="off">
     <div><button class="danger">Tout effacer</button></div>

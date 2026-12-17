@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- Lullabies the parent recorded; the audio files live in the music folder, named by id.
+CREATE TABLE IF NOT EXISTS recording (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL
+);
 -- For quotas only: never shown to the child, never used as a score.
 CREATE TABLE IF NOT EXISTS print_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,8 +126,20 @@ class Store:
         self._db.execute("INSERT INTO print_log (day, kind) VALUES (?, ?)", (day, kind))
         self._db.commit()
 
+    def recordings(self) -> list[tuple[str, str]]:
+        return list(self._db.execute("SELECT id, title FROM recording ORDER BY title"))
+
+    def add_recording(self, recording_id: str, title: str) -> None:
+        self._db.execute("INSERT INTO recording (id, title) VALUES (?, ?)", (recording_id, title))
+        self._db.commit()
+
+    def remove_recording(self, recording_id: str) -> None:
+        self._db.execute("DELETE FROM recording WHERE id = ?", (recording_id,))
+        self._db.commit()
+
     def erase_all(self) -> None:
         """The parent's "tout effacer": back to an empty profile."""
-        self._db.executescript("DELETE FROM card_uid; DELETE FROM settings; DELETE FROM print_log; DELETE FROM child;")
+        self._db.executescript("DELETE FROM card_uid; DELETE FROM settings; DELETE FROM print_log; DELETE FROM child; "
+                               "DELETE FROM recording;")
         self._db.execute("INSERT INTO child (id) VALUES (1)")
         self._db.commit()

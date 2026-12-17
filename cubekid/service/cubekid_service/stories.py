@@ -45,6 +45,12 @@ def load_library(path: Path = CONTENT_DIR / "stories.json") -> tuple[tuple[Story
     return stories, tuple(data["jokes"])
 
 
+@lru_cache(maxsize=4)
+def load_rhymes(path: Path = CONTENT_DIR / "stories.json") -> tuple[str, ...]:
+    """Traditional rhymes (public domain), said in the daytime like the jokes."""
+    return tuple(json.loads(Path(path).read_text(encoding="utf-8")).get("rhymes", ()))
+
+
 def _animal_words(card: Card) -> dict[str, str]:
     feminine = card.value in FEMININE
     if card.value in ELIDED:
@@ -84,7 +90,7 @@ def histoire(card: Card | None, child: Child, rng: random.Random, hour: int, val
              animals: list[Card]) -> Reply:
     stories, jokes = load_library()
     if hour < EVENING_FROM:
-        return Reply(say=_pick("joke", list(jokes), str, rng), emotion="happy", leds="calme", long=True)
+        return Reply(say=_pick("joke", list(jokes) + list(load_rhymes()), str, rng), emotion="happy", leds="calme", long=True)
     allowed = [s for s in stories if not s.sensitive or s.id in validated]
     animal = card if card is not None and card.type == "animal" else None
     if animal is not None:
