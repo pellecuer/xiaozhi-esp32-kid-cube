@@ -91,3 +91,12 @@ def test_two_presses_in_a_row_tell_two_different_stories():
     assert all(a != b for a, b in zip(told, told[1:]))
     jokes = [stories.histoire(None, child, rng, 10, set(), ANIMALS).say for _ in range(10)]
     assert all(a != b for a, b in zip(jokes, jokes[1:]))
+
+
+def test_de_before_a_vowel_is_elided():
+    from cubekid_service import stories
+    from cubekid_service.store import Child
+
+    jardin = next(s for s in stories.load_library()[0] if s.id == "jardin")
+    assert "jardin d'Emma" in stories.tell(jardin, Child(name="Emma", level="CE2"), None)
+    assert "jardin de Zoé" in stories.tell(jardin, Child(name="Zoé", level="CE2"), None)

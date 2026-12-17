@@ -154,8 +154,8 @@ def test_speak_puts_the_box_in_speaking_state_before_the_audio(monkeypatch):
     conn = types.SimpleNamespace(websocket=Websocket(), tts=Tts(), session_id="s", client_abort=True,
                                  client_is_speaking=False, logger=None)
     run(plugin.speak(conn, "Il était une fois. Fin.", "relaxed"))
-    assert events == [("ws", "llm"), ("tts", "start"), ("queue", "FIRST"), ("sentence", "Il était une fois."),
-                      ("sentence", "Fin."), ("queue", "LAST")]
+    assert events == [("ws", "llm"), ("tts", "start"), ("queue", "FIRST"), ("sentence", "Il était une fois。 Fin."),
+                      ("queue", "LAST")]
     assert conn.client_is_speaking and not conn.client_abort
 
 
@@ -180,3 +180,7 @@ def test_handler_sends_name_and_volume_once_per_connection(monkeypatch):
     run(plugin.CubekidMessageHandler().handle(conn, event))
     assert calls == [("self.cubekid.show_name", {"name": "Emma"}), ("self.cubekid.set_volume", {"volume": 85})]
     assert spoken == ["Bonjour.", "Bonjour."]
+
+
+def test_full_stops_become_cut_marks():
+    assert plugin.for_tts(" Il pleut. Il fait 3.5 degrés... Fin. ") == "Il pleut。 Il fait 3.5 degrés... Fin."

@@ -13,7 +13,7 @@
       "title": "Le jardin qui poussait la nuit",
       "sensitive": false,
       "animal": null,
-      "text": "Dans le jardin de {prenom}, il y avait une graine que personne n'avait plantée. Chaque nuit, elle grandissait d'une feuille. Le premier soir, une feuille. Le deuxième soir, deux feuilles. Le troisième soir, {doudou} compta quatre feuilles et se demanda si la plante savait vraiment compter. {prenom} posa une petite lampe à côté pour la surveiller. Vers minuit, la plante ouvrit une fleur ronde comme une lune et chuchota qu'elle avait juste besoin qu'on la regarde pousser. Depuis, {prenom} lui dit bonsoir avant de dormir, et chaque matin, il y a une feuille de plus."
+      "text": "Dans le jardin {de_prenom}, il y avait une graine que personne n'avait plantée. Chaque nuit, elle grandissait d'une feuille. Le premier soir, une feuille. Le deuxième soir, deux feuilles. Le troisième soir, {doudou} compta quatre feuilles et se demanda si la plante savait vraiment compter. {prenom} posa une petite lampe à côté pour la surveiller. Vers minuit, la plante ouvrit une fleur ronde comme une lune et chuchota qu'elle avait juste besoin qu'on la regarde pousser. Depuis, {prenom} lui dit bonsoir avant de dormir, et chaque matin, il y a une feuille de plus."
     },
     {
       "id": "animal",
@@ -35,7 +35,7 @@
       "sensitive": true,
       "theme": "peur du noir",
       "animal": null,
-      "text": "Le soir, quand la lumière s'éteint, le noir arrive dans la chambre de {prenom}. Mais ce soir, le noir restait dans un coin, tout timide. {doudou} lui demanda ce qui n'allait pas. Le noir avoua qu'il avait peur des enfants, parce qu'ils fermaient les yeux très fort quand il arrivait. {prenom} rit doucement et expliqua qu'on ferme les yeux pour dormir, pas pour le chasser. Le noir se sentit mieux. Il s'installa comme une couverture douce sur la chambre, et veilla sur {prenom} et {doudou} jusqu'au matin."
+      "text": "Le soir, quand la lumière s'éteint, le noir arrive dans la chambre {de_prenom}. Mais ce soir, le noir restait dans un coin, tout timide. {doudou} lui demanda ce qui n'allait pas. Le noir avoua qu'il avait peur des enfants, parce qu'ils fermaient les yeux très fort quand il arrivait. {prenom} rit doucement et expliqua qu'on ferme les yeux pour dormir, pas pour le chasser. Le noir se sentit mieux. Il s'installa comme une couverture douce sur la chambre, et veilla sur {prenom} et {doudou} jusqu'au matin."
     }
   ],
   "jokes": [

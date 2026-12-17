@@ -60,7 +60,10 @@ def _capitalise_sentences(text: str) -> str:
 
 
 def tell(story: Story, child: Child, animal: Card | None) -> str:
-    words = {"prenom": child.name or DEFAULT_NAME, "doudou": child.doudou or "son doudou"}
+    name = child.name or DEFAULT_NAME
+    elided = name[:1].lower() in "aeiouyéèêâîôh"
+    words = {"prenom": name, "de_prenom": f"d'{name}" if elided else f"de {name}",
+             "doudou": child.doudou or "son doudou"}
     if story.uses_animal and animal is not None:
         words.update(_animal_words(animal))
     return _capitalise_sentences(story.text.format(**words))

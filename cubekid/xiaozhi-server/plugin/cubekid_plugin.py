@@ -105,6 +105,16 @@ async def ask_service(device_id: str, event: dict[str, str], client: httpx.Async
         return {"say": OFFLINE_SENTENCE, "emotion": "confused", "leds": "erreur", "error": str(error)}
 
 
+_FULL_STOP = re.compile(r"(?<![.\d])\.(?=\s)")
+
+
+def for_tts(text: str) -> str:
+    """Marks each full stop so the upstream TTS cuts the text there: it cuts on "。" but not on
+    ".", so a story would go to the TTS as one long request. The mark is removed with the
+    segment's end punctuation, before the text reaches the TTS. "3.5" and "..." are kept."""
+    return _FULL_STOP.sub("。", text.strip())
+
+
 async def speak(conn, text: str, emotion: str) -> None:
     """Says one fixed sentence, as the upstream [device_call] path does, without the LLM."""
     if emotion not in EMOTIONS:
@@ -134,10 +144,7 @@ async def speak(conn, text: str, emotion: str) -> None:
     conn.tts.store_tts_text(conn.sentence_id, text)
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.FIRST,
                                               content_type=ContentType.ACTION))
-    # One sentence per TTS request: a story is long, and short requests start speaking sooner.
-    for sentence in re.split(r"(?<=[.!?…])\s+", text.strip()):
-        if sentence:
-            conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=sentence)
+    conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=for_tts(text))
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.LAST,
                                               content_type=ContentType.ACTION))
 
