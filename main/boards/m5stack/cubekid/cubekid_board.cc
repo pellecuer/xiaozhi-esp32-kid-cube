@@ -111,10 +111,11 @@ public:
         ESP_LOGI(TAG, "Touch chip ID: 0x%02X", chip_id);
     }
 
-    // Returns the number of fingers on the screen.
-    int ReadTouchCount() {
+    // Returns the number of fingers on the screen, and the first one's x (0-319).
+    int ReadTouch(int& x) {
         uint8_t buffer[6];
         ReadRegs(0x02, buffer, sizeof(buffer));
+        x = ((buffer[1] & 0x0F) << 8) | buffer[2];
         return buffer[0] & 0x0F;
     }
 };
@@ -150,6 +151,7 @@ private:
     PowerSaveTimer* power_save_timer_ = nullptr;
     bool touching_ = false;
     bool talking_ = false;
+    bool jeu_touch_ = false;
 
     void InitializePowerSaveTimer() {
         power_save_timer_ = new PowerSaveTimer(-1, 60, 300);
@@ -183,10 +185,13 @@ private:
         ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_cfg, &i2c_bus_));
     }
 
-    // Push-to-talk on the touch screen until the arcade buttons arrive (plan step 3):
-    // press opens the microphone, release closes it. A tap while starting opens Wi-Fi setup.
+    // Stand-ins for the arcade buttons until they arrive (plan step 3):
+    // - the right third of the screen is the Jeu button: a tap sends the event on release;
+    // - anywhere else is push-to-talk: press opens the microphone, release closes it.
+    // A tap while starting opens Wi-Fi setup.
     void PollTouchpad() {
-        bool touched = ft6336_->ReadTouchCount() > 0;
+        int x = 0;
+        bool touched = ft6336_->ReadTouch(x) > 0;
         if (touched == touching_) {
             return;
         }
@@ -198,8 +203,15 @@ private:
                 EnterWifiConfigMode();
                 return;
             }
+            if (x >= DISPLAY_WIDTH * 2 / 3) {
+                jeu_touch_ = true;
+                return;
+            }
             talking_ = true;
             app.StartListening();
+        } else if (jeu_touch_) {
+            jeu_touch_ = false;
+            app.SendDeviceEvent("cubekid", {{"event", "button"}, {"button", "jeu"}});
         } else if (talking_) {
             talking_ = false;
             app.StopListening();
