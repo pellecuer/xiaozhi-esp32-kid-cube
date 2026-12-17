@@ -23,14 +23,25 @@ SHEET_FOOTER = "Quand tu as fini, montre ta fiche à un grand."
 
 
 @dataclass(frozen=True)
+class Block:
+    """A part of a sheet. kind: "key" (number -> letter grid), "word" (letter boxes),
+    "labels" (price tags to cut out), "list" (numbered lines)."""
+
+    kind: str
+    title: str
+    entries: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Sheet:
-    """What to print. Step 7 turns it into an A4 PDF."""
+    """What to print. render.py turns it into an A4 PDF."""
 
     kind: str
     title: str
     intro: str
     items: tuple[str, ...]
     footer: str = SHEET_FOOTER
+    blocks: tuple[Block, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -192,7 +203,10 @@ def on_button(button: str, card: Card | None, child: Child, rng: random.Random) 
     if button != "jeu":
         raise ValueError(f"unknown button {button!r}")
     if card is not None and card.type == "operation":
-        return operation_mission(str(card.value), child, rng)
+        from . import games  # games builds on this module
+
+        build = rng.choice((operation_mission, games.secret_code, games.shop))
+        return build(str(card.value), child, rng)
     if card is not None and card.type == "nombre":
         return counting_mission(int(card.value), child)
     return counting_mission(rng.randint(3, 10), child)

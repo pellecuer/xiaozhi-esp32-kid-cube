@@ -21,3 +21,30 @@ def test_pdf_is_produced():
     reply = missions.counting_mission(3, Child("", "CE2"))
     pdf = sheet_pdf(reply.sheet)
     assert pdf.startswith(b"%PDF")
+
+
+def _pages(sheet, name) -> int:
+    from weasyprint import HTML
+
+    from cubekid_service.render import TEMPLATES
+
+    return len(HTML(string=sheet_html(sheet, name), base_url=str(TEMPLATES)).render().pages)
+
+
+def test_every_kind_of_sheet_fits_on_one_page():
+    import random
+
+    from cubekid_service import games
+    from cubekid_service.catalog import load_catalog
+
+    catalog = load_catalog()
+    for level in ("CP", "CE1", "CE2"):
+        child = Child("Maëlys-Anne", level)
+        sheets = [missions.on_button("jeu", catalog["nombre-10"], child, random.Random(0)).sheet]
+        for op in ("+", "-", "x"):
+            sheets.append(missions.operation_mission(op, child, random.Random(1)).sheet)
+            sheets.append(games.shop(op, child, random.Random(2)).sheet)
+            for seed in range(3):
+                sheets.append(games.secret_code(op, child, random.Random(seed)).sheet)
+        for sheet in sheets:
+            assert _pages(sheet, child.name) == 1, (level, sheet.title)
