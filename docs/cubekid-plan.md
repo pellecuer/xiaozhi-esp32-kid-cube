@@ -288,3 +288,16 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 - Modèle exact de l'imprimante de la maison et prise en charge d'IPP Everywhere / AirPrint.
 - Version du PbHub reçue (v1.1 pour piloter la bande LED) et alimentation 5 V du port A sur batterie.
 - Qui écrit et valide les histoires et comptines de base.
+
+## 10. Idées pour plus tard (après le test d'un mois)
+
+Notées pendant les essais, à ne pas coder dans la V1.
+
+- **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
+  histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
+  avec ampli (module Grove ou I2S) logé dans la coque.
+- **Projecteur d'étoiles au plafond** : piste peu coûteuse, un couvercle perforé au-dessus de la bande LED
+  en mode « veilleuse », imprimé avec la coque.
+- **Caméra** : exclue de la V1 par le cahier des charges ; les images partiraient chez le fournisseur cloud.
+- **Autres voix** : Manon, Léa et Camille sont refusées par le modèle TTS actuel de Mistral.
+- **Volume appliqué tout de suite** : aujourd'hui il change au prochain appui sur un bouton.
