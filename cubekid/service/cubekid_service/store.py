@@ -37,6 +37,8 @@ DEFAULT_SETTINGS = {
     "prints_per_day": "3",
     "print_from": "08:00",
     "print_until": "20:00",
+    "max_volume": "70",
+    "parent_pin": "",  # scrypt hash, see parent.py
 }
 
 
@@ -76,6 +78,14 @@ class Store:
             "ON CONFLICT(uid) DO UPDATE SET card_id = excluded.card_id",
             (uid.upper(), card_id),
         )
+        self._db.commit()
+
+    def bindings(self) -> dict[str, str]:
+        """UID -> card id, for every card the parent has registered."""
+        return dict(self._db.execute("SELECT uid, card_id FROM card_uid ORDER BY card_id").fetchall())
+
+    def unbind_uid(self, uid: str) -> None:
+        self._db.execute("DELETE FROM card_uid WHERE uid = ?", (uid.upper(),))
         self._db.commit()
 
     def get_setting(self, key: str) -> str:

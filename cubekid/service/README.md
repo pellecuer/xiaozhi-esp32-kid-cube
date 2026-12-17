@@ -1,7 +1,7 @@
 # cubekid-service
 
 Service de la maison : profil de l'enfant, catalogue des cartes, moteur de missions de maths (étape 6 du plan),
-fiches A4 et impression avec quotas (étape 7). L'app parent (étape 8) viendra ensuite.
+fiches A4 et impression avec quotas (étape 7), app parent (étape 8).
 
 ## Lancer les tests
 
@@ -24,6 +24,14 @@ CUBEKID_DB=cubekid.sqlite3 uvicorn cubekid_service.app:create_app --factory --ho
 python3 -m cubekid_service.essai --niveau CE1 --carte operation-plus --nom Léa                # imprime
 python3 -m cubekid_service.essai --niveau CP --carte nombre-7 --pdf fiche.pdf                 # sans papier
 ```
+
+## App parent
+
+`http://<IP_DU_PC>:8090/parent`, depuis le PC ou un téléphone de la maison. À la première visite, choisir un code
+parent (4 à 8 chiffres, gardé haché). On y règle : prénom et niveau, fiches par jour et horaires, volume maximal,
+cartes (la dernière carte inconnue lue par la boîte est proposée à l'enregistrement), et « tout effacer »
+(profil, cartes, réglages, journal des impressions et code). Session de 2 heures ; 5 codes faux bloquent une minute.
+Les pages passent en HTTP sur le réseau de la maison : ne pas ouvrir ce port vers Internet.
 
 ## Impression
 

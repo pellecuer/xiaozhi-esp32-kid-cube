@@ -1,0 +1,139 @@
+import random
+import re
+from datetime import datetime
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cubekid_service.app import create_app
+from cubekid_service.parent import LOCK_SECONDS, MAX_FAILURES, SESSION_SECONDS
+
+
+class Clock:
+    now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class NoPrinter:
+    def print_pdf(self, pdf, title):
+        return "job"
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    clock = Clock()
+    app = create_app(db_path=tmp_path / "p.sqlite3", rng=random.Random(1), clock=clock, printer=NoPrinter(),
+                     now=lambda: datetime(2026, 12, 18, 10, 0), render=lambda s, n: b"%PDF")
+    return TestClient(app), app.state.store, clock
+
+
+def setup_pin(client, pin="2468"):
+    return client.post("/parent/setup", data={"pin": pin, "pin2": pin})
+
+
+def test_first_visit_asks_for_a_pin_then_opens_the_dashboard(ctx):
+    client, store, _ = ctx
+    assert "choisis un code parent" in client.get("/parent").text
+    assert setup_pin(client).status_code == 200
+    assert "Profil" in client.get("/parent").text
+    assert store.get_setting("parent_pin") != "2468"  # stored hashed
+
+
+@pytest.mark.parametrize("pin,pin2", [("12", "12"), ("abcd", "abcd"), ("1234", "1235")])
+def test_bad_pins_are_refused(ctx, pin, pin2):
+    client, store, _ = ctx
+    assert client.post("/parent/setup", data={"pin": pin, "pin2": pin2}).status_code == 400
+    assert store.get_setting("parent_pin") == ""
+
+
+def test_settings_need_a_session(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.cookies.clear()
+    client.post("/parent/profile", data={"name": "Intrus", "level": "CE2"})
+    assert store.get_child().name == ""
+    assert "Entre le code parent" in client.get("/parent").text
+
+
+def test_login_and_throttling(ctx):
+    client, _, clock = ctx
+    setup_pin(client)
+    client.cookies.clear()
+    for _ in range(MAX_FAILURES):
+        assert client.post("/parent/login", data={"pin": "0000"}).status_code == 401
+    assert client.post("/parent/login", data={"pin": "2468"}).status_code == 429
+    clock.now += LOCK_SECONDS + 1
+    assert client.post("/parent/login", data={"pin": "2468"}).status_code == 200
+    assert "Profil" in client.get("/parent").text
+
+
+def test_session_expires(ctx):
+    client, _, clock = ctx
+    setup_pin(client)
+    clock.now += SESSION_SECONDS + 1
+    assert "Entre le code parent" in client.get("/parent").text
+
+
+def test_profile_prints_and_volume_are_saved(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/parent/profile", data={"name": "Zoé", "level": "CE2"})
+    client.post("/parent/prints", data={"per_day": 2, "start": "09:00", "end": "19:30"})
+    client.post("/parent/volume", data={"max_volume": 55})
+    assert store.get_child().name == "Zoé" and store.get_child().level == "CE2"
+    assert (store.get_setting("prints_per_day"), store.get_setting("print_from"),
+            store.get_setting("print_until"), store.get_setting("max_volume")) == ("2", "09:00", "19:30", "55")
+
+
+@pytest.mark.parametrize("path,data", [
+    ("/parent/profile", {"name": "<script>", "level": "CE2"}),
+    ("/parent/profile", {"name": "Zoé", "level": "6e"}),
+    ("/parent/prints", {"per_day": 50, "start": "09:00", "end": "19:00"}),
+    ("/parent/prints", {"per_day": 2, "start": "19:00", "end": "09:00"}),
+    ("/parent/volume", {"max_volume": 150}),
+    ("/parent/cards", {"uid": "zz", "card_id": "nombre-1"}),
+    ("/parent/cards", {"uid": "04A1B2C3", "card_id": "dragon"}),
+])
+def test_invalid_input_is_refused(ctx, path, data):
+    client, _, _ = ctx
+    setup_pin(client)
+    assert client.post(path, data=data).status_code == 400
+
+
+def test_a_card_read_by_the_box_can_be_registered(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/events", json={"device_id": "box", "event": "card", "uid": "04aabbccddeeff"})
+    page = client.get("/parent").text
+    assert "04AABBCCDDEEFF" in page
+    client.post("/parent/cards", data={"uid": "04AABBCCDDEEFF", "card_id": "operation-plus"})
+    assert store.card_for_uid("04AABBCCDDEEFF") == "operation-plus"
+    assert "carte inconnue" not in client.get("/parent").text
+    client.post("/parent/cards/remove", data={"uid": "04AABBCCDDEEFF"})
+    assert store.bindings() == {}
+
+
+def test_erase_all_needs_the_word_and_wipes_everything(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/parent/profile", data={"name": "Zoé", "level": "CE1"})
+    assert client.post("/parent/erase", data={"confirm": "oui"}).status_code == 400
+    assert store.get_child().name == "Zoé"
+    client.post("/parent/erase", data={"confirm": "effacer"})
+    assert store.get_child().name == ""
+    assert store.get_setting("parent_pin") == ""
+    assert "choisis un code parent" in client.get("/parent").text
+
+
+def test_names_are_escaped_in_the_page(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    store.set_child("O'Neil", "CP")
+    assert "O&#39;Neil" in client.get("/parent").text
+
+
+def test_api_docs_are_not_exposed(ctx):
+    client, _, _ = ctx
+    assert client.get("/docs").status_code == 404

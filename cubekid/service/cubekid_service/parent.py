@@ -1,0 +1,211 @@
+"""Parent app: plain HTML pages on the home network, behind a parent PIN.
+
+Everything about the child is entered here by the parent, never inferred from what the child says.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+from .catalog import Card
+from .store import LEVELS, Store
+
+TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+COOKIE = "cubekid_parent"
+SESSION_SECONDS = 2 * 3600
+MAX_FAILURES = 5
+LOCK_SECONDS = 60
+
+_PIN = re.compile(r"^\d{4,8}$")
+_NAME = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ' -]{1,30}$")
+_HOUR = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_UID = re.compile(r"^[0-9A-Fa-f]{8,20}$")
+
+
+def hash_pin(pin: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(pin.encode(), salt=salt, n=2**14, r=8, p=1)
+    return f"{salt.hex()}:{digest.hex()}"
+
+
+def check_pin(pin: str, stored: str) -> bool:
+    if ":" not in stored:
+        return False
+    salt, digest = stored.split(":", 1)
+    candidate = hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+    return hmac.compare_digest(candidate.hex(), digest)
+
+
+@dataclass
+class ParentState:
+    """In-memory only: sessions, login throttling, and the last card UID the box read."""
+
+    clock: Callable[[], float]
+    sessions: dict[str, float] = field(default_factory=dict)
+    failures: int = 0
+    locked_until: float = 0.0
+    last_uid: str | None = None
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def open_session(self) -> str:
+        token = secrets.token_urlsafe(32)
+        with self.lock:
+            self.sessions[token] = self.clock() + SESSION_SECONDS
+        return token
+
+    def valid(self, token: str | None) -> bool:
+        with self.lock:
+            expires = self.sessions.get(token or "")
+            if expires is None:
+                return False
+            if expires < self.clock():
+                del self.sessions[token]
+                return False
+            return True
+
+    def close_all(self) -> None:
+        with self.lock:
+            self.sessions.clear()
+
+
+def make_router(store: Store, catalog: dict[str, Card], state: ParentState) -> APIRouter:
+    router = APIRouter(prefix="/parent")
+
+    def page(request: Request, name: str, status: int = 200, **context) -> HTMLResponse:
+        return TEMPLATES.TemplateResponse(request, name, context, status_code=status)
+
+    def back(message: str = "") -> RedirectResponse:
+        url = "/parent" + (f"?ok={message}" if message else "")
+        return RedirectResponse(url, status_code=303)
+
+    def logged_in(request: Request) -> bool:
+        return state.valid(request.cookies.get(COOKIE))
+
+    def with_session(response: RedirectResponse) -> RedirectResponse:
+        response.set_cookie(COOKIE, state.open_session(), max_age=SESSION_SECONDS, httponly=True,
+                            samesite="strict")
+        return response
+
+    def dashboard(request: Request, error: str = "", status: int = 200) -> HTMLResponse:
+        bindings = store.bindings()
+        last_uid = state.last_uid if state.last_uid and state.last_uid not in bindings else None
+        return page(
+            request, "dashboard.html", status,
+            child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
+            last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
+            settings={k: store.get_setting(k) for k in
+                      ("prints_per_day", "print_from", "print_until", "max_volume")},
+        )
+
+    @router.get("", response_class=HTMLResponse)
+    def home(request: Request):
+        if not store.get_setting("parent_pin"):
+            return page(request, "setup.html")
+        if not logged_in(request):
+            return page(request, "login.html")
+        return dashboard(request)
+
+    @router.post("/setup")
+    def setup(request: Request, pin: str = Form(...), pin2: str = Form(...)):
+        if store.get_setting("parent_pin"):
+            return back()
+        if not _PIN.match(pin):
+            return page(request, "setup.html", 400, error="Le code doit faire de 4 à 8 chiffres.")
+        if pin != pin2:
+            return page(request, "setup.html", 400, error="Les deux codes ne sont pas identiques.")
+        store.set_setting("parent_pin", hash_pin(pin))
+        return with_session(back())
+
+    @router.post("/login")
+    def login(request: Request, pin: str = Form(...)):
+        now = state.clock()
+        if now < state.locked_until:
+            return page(request, "login.html", 429, error="Trop d'essais. Réessaie dans une minute.")
+        if not check_pin(pin, store.get_setting("parent_pin")):
+            state.failures += 1
+            if state.failures >= MAX_FAILURES:
+                state.failures = 0
+                state.locked_until = now + LOCK_SECONDS
+            return page(request, "login.html", 401, error="Code incorrect.")
+        state.failures = 0
+        return with_session(back())
+
+    @router.post("/logout")
+    def logout():
+        response = RedirectResponse("/parent", status_code=303)
+        response.delete_cookie(COOKIE)
+        return response
+
+    @router.post("/profile")
+    def profile(request: Request, name: str = Form(""), level: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        name = name.strip()
+        if (name and not _NAME.match(name)) or level not in LEVELS:
+            return dashboard(request, "Prénom : lettres seulement, 30 au maximum.", 400)
+        store.set_child(name, level)
+        return back("profil")
+
+    @router.post("/prints")
+    def prints(request: Request, per_day: int = Form(...), start: str = Form(...), end: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        if not (0 <= per_day <= 10 and _HOUR.match(start) and _HOUR.match(end) and start < end):
+            return dashboard(request, "Impressions : de 0 à 10 par jour, et une heure de début avant la fin.", 400)
+        store.set_setting("prints_per_day", str(per_day))
+        store.set_setting("print_from", start)
+        store.set_setting("print_until", end)
+        return back("impressions")
+
+    @router.post("/volume")
+    def volume(request: Request, max_volume: int = Form(...)):
+        if not logged_in(request):
+            return back()
+        if not 10 <= max_volume <= 100:
+            return dashboard(request, "Volume : entre 10 et 100.", 400)
+        store.set_setting("max_volume", str(max_volume))
+        return back("volume")
+
+    @router.post("/cards")
+    def bind_card(request: Request, uid: str = Form(...), card_id: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        uid = uid.strip().replace(":", "").replace(" ", "")
+        if not _UID.match(uid) or card_id not in catalog:
+            return dashboard(request, "Carte : numéro (UID) en hexadécimal, de 8 à 20 caractères.", 400)
+        store.bind_uid(uid, card_id)
+        return back("carte")
+
+    @router.post("/cards/remove")
+    def unbind_card(request: Request, uid: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        store.unbind_uid(uid)
+        return back("carte")
+
+    @router.post("/erase")
+    def erase(request: Request, confirm: str = Form("")):
+        if not logged_in(request):
+            return back()
+        if confirm.strip().upper() != "EFFACER":
+            return dashboard(request, "Pour tout effacer, tape EFFACER dans la case.", 400)
+        store.erase_all()
+        state.close_all()
+        state.last_uid = None
+        response = RedirectResponse("/parent", status_code=303)
+        response.delete_cookie(COOKIE)
+        return response
+
+    return router

@@ -2,6 +2,7 @@
 
 POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, print_job_id}
 GET  /health
+GET  /parent   parent app (see parent.py)
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from . import missions
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
+from .parent import ParentState, make_router
 from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
 from .render import sheet_pdf
 from .store import Store
@@ -101,8 +103,11 @@ def create_app(
     rng = rng or random.Random()
     printer = printer or default_printer()
 
-    app = FastAPI(title="cubekid-service")
+    parent = ParentState(clock)
+    app = FastAPI(title="cubekid-service", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
+    app.state.parent = parent
+    app.include_router(make_router(store, catalog, parent))
 
     @app.post("/events")
     def post_event(event: Event) -> dict:
@@ -110,6 +115,7 @@ def create_app(
         if event.event == "card":
             if event.uid is None:
                 raise HTTPException(422, "uid is required for a card event")
+            parent.last_uid = event.uid.upper()  # offered in the parent app to register the card
             card_id = store.card_for_uid(event.uid)
             card = catalog.get(card_id) if card_id else None
             if card is not None:
