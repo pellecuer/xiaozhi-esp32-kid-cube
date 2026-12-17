@@ -66,17 +66,28 @@ def tell(story: Story, child: Child, animal: Card | None) -> str:
     return _capitalise_sentences(story.text.format(**words))
 
 
+# Last story and joke told, so that two presses in a row do not repeat the same one.
+_last: dict[str, str] = {}
+
+
+def _pick(kind: str, items: list, key, rng: random.Random):
+    fresh = [item for item in items if key(item) != _last.get(kind)] or list(items)
+    item = rng.choice(fresh)
+    _last[kind] = key(item)
+    return item
+
+
 def histoire(card: Card | None, child: Child, rng: random.Random, hour: int, validated: set[str],
              animals: list[Card]) -> Reply:
     stories, jokes = load_library()
     if hour < EVENING_FROM:
-        return Reply(say=rng.choice(jokes), emotion="happy", leds="calme", long=True)
+        return Reply(say=_pick("joke", list(jokes), str, rng), emotion="happy", leds="calme", long=True)
     allowed = [s for s in stories if not s.sensitive or s.id in validated]
     animal = card if card is not None and card.type == "animal" else None
     if animal is not None:
         story = next(s for s in allowed if s.uses_animal)
     else:
-        story = rng.choice(allowed)
+        story = _pick("story", allowed, lambda s: s.id, rng)
         if story.uses_animal:
             animal = rng.choice(animals)
     return Reply(say=tell(story, child, animal), emotion="relaxed", leds="veilleuse", long=True)

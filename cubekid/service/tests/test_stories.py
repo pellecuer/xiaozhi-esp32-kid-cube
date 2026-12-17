@@ -77,3 +77,17 @@ def test_old_database_gets_the_doudou_column(tmp_path):
     assert store.get_child() == Child("Zoé", "CE1", "")
     store.set_child("Zoé", "CE1", "Pompon")
     assert store.get_child().doudou == "Pompon"
+
+
+def test_two_presses_in_a_row_tell_two_different_stories():
+    import random
+
+    from cubekid_service import stories
+    from cubekid_service.store import Child
+
+    child = Child(name="Emma", level="CE2", doudou="Boulgom")
+    rng = random.Random(1)
+    told = [stories.histoire(None, child, rng, 20, set(), ANIMALS).say for _ in range(10)]
+    assert all(a != b for a, b in zip(told, told[1:]))
+    jokes = [stories.histoire(None, child, rng, 10, set(), ANIMALS).say for _ in range(10)]
+    assert all(a != b for a, b in zip(jokes, jokes[1:]))
