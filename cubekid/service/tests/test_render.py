@@ -46,5 +46,10 @@ def test_every_kind_of_sheet_fits_on_one_page():
             sheets.append(games.shop(op, child, random.Random(2)).sheet)
             for seed in range(3):
                 sheets.append(games.secret_code(op, child, random.Random(seed)).sheet)
+        from cubekid_service import creations
+
+        for season in creations.PICTURES:
+            sheets.append(creations.magic_colouring(season, Child("Maëlys-Anne", level, "Monsieur Lapin"),
+                                                    random.Random(0)).sheet)
         for sheet in sheets:
             assert _pages(sheet, child.name) == 1, (level, sheet.title)

@@ -196,14 +196,17 @@ def on_card(card: Card | None) -> Reply:
 
 
 def on_button(button: str, card: Card | None, child: Child, rng: random.Random, hour: int = 12,
-              validated: set[str] | None = None, animals: list[Card] | None = None) -> Reply:
+              validated: set[str] | None = None, animals: list[Card] | None = None,
+              month: int = 1) -> Reply:
     """A button was pressed, maybe after a card was placed."""
     if button == "histoire":
         from .stories import histoire
 
         return histoire(card, child, rng, hour, validated or set(), animals or [])
     if button == "creer":
-        return Reply(say="Les créations arrivent bientôt.")
+        from .creations import creer  # creations builds on this module
+
+        return creer(card, child, rng, month)
     if button != "jeu":
         raise ValueError(f"unknown button {button!r}")
     if card is not None and card.type == "operation":

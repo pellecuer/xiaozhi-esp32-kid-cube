@@ -126,8 +126,10 @@ def create_app(
             if event.button is None:
                 raise HTTPException(422, "button is required for a button event")
             card = pending.take(event.device_id)
-            reply = missions.on_button(event.button, card, child, rng, hour=now().hour,
-                                       validated=store.validated_stories(), animals=animals)
+            moment = now()
+            reply = missions.on_button(event.button, card, child, rng, hour=moment.hour,
+                                       validated=store.validated_stories(), animals=animals,
+                                       month=moment.month)
         response = deliver(reply, store, printer, now(), render)
         response["name"] = child.name  # shown on the box's screen by the greffon
         response["volume"] = int(store.get_setting("max_volume"))  # set on the box by the greffon

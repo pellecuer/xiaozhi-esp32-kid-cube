@@ -11,6 +11,15 @@
   body.calcul { --accent: #1f5fa8; --tint: #e7f0fa; }
   body.code { --accent: #c0561b; --tint: #fbeee5; }
   body.boutique { --accent: #7a3e9d; --tint: #f3eaf8; }
+  body.coloriage { --accent: #444; --tint: #f2f2f2; }
+  body.coloriage .intro { font-size: 13pt; line-height: 1.4; margin-bottom: 4mm; }
+  .palette { display: flex; flex-wrap: wrap; gap: 3mm 6mm; margin-bottom: 5mm; }
+  .palette span { font-size: 14pt; font-weight: bold; }
+  .palette i { display: inline-block; width: 6mm; height: 6mm; border-radius: 50%; border: 0.8pt solid #333;
+               vertical-align: -1mm; margin-right: 2mm; }
+  table.mosaic { border-collapse: collapse; margin: 0 auto; }
+  table.mosaic td { width: 17.5mm; height: 17.5mm; border: 0.9pt solid #222; text-align: center;
+                    font-size: 10.5pt; padding: 0; }
   header { display: flex; justify-content: space-between; align-items: center;
            background: var(--accent); color: #fff; border-radius: 4mm; padding: 5mm 7mm; margin-bottom: 8mm; }
   h1 { font-size: 26pt; margin: 0; letter-spacing: 0.5pt; }
@@ -53,12 +62,19 @@
 <div class="labels">{% for e in block.entries %}{% set parts = e.split(" · ") %}<span>{{ parts[0] }}<b>{{ parts[1] }}</b></span>{% endfor %}</div>
 <h2>Les achats</h2>
 {% endfor %}
-{% if sheet.items and sheet.items | select("equalto", "☐") | list | length == sheet.items | length %}
+{% if not sheet.items %}
+{% elif sheet.items | select("equalto", "☐") | list | length == sheet.items | length %}
 <div class="boxes">{% for _ in sheet.items %}<div class="box"></div>{% endfor %}</div>
 {% else %}
 <ol class="items">{% for item in sheet.items %}<li>{{ item }}</li>{% endfor %}</ol>
 {% endif %}
-{% for block in sheet.blocks if block.kind != "labels" %}
+{% for block in sheet.blocks if block.kind == "palette" %}
+<div class="palette">{% for e in block.entries %}{% set p = e.split("\t") %}<span><i style="background: {{ p[2] }}"></i>{{ p[0] }} = {{ p[1] }}</span>{% endfor %}</div>
+{% endfor %}
+{% for block in sheet.blocks if block.kind == "mosaic" %}
+<table class="mosaic">{% for row in block.entries %}<tr>{% for cell in row.split("\t") %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</table>
+{% endfor %}
+{% for block in sheet.blocks if block.kind not in ("labels", "palette", "mosaic") %}
 <h2{% if block.kind == "upside_down" %} class="small"{% endif %}>{{ block.title }}</h2>
 {% if block.kind == "key" %}<div class="key">{% for e in block.entries %}<span>{{ e }}</span>{% endfor %}</div>
 {% elif block.kind == "word" %}<div class="word">{% for e in block.entries %}<span{% if e %} class="gap"{% endif %}></span>{% endfor %}</div>
