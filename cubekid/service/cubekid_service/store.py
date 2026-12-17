@@ -1,0 +1,73 @@
+"""Local SQLite store. Everything the parent enters lives here, and only here.
+
+Nothing is ever derived from what the child says: there is no table for transcripts.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+
+LEVELS = ("CP", "CE1", "CE2")
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS child (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL DEFAULT '',
+    level TEXT NOT NULL DEFAULT 'CP' CHECK (level IN ('CP', 'CE1', 'CE2'))
+);
+CREATE TABLE IF NOT EXISTS card_uid (
+    uid TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+
+@dataclass(frozen=True)
+class Child:
+    name: str
+    level: str
+
+
+class Store:
+    def __init__(self, path: Path | str):
+        self._db = sqlite3.connect(str(path), check_same_thread=False)
+        self._db.executescript(_SCHEMA)
+        self._db.execute("INSERT OR IGNORE INTO child (id) VALUES (1)")
+        self._db.commit()
+
+    def close(self) -> None:
+        self._db.close()
+
+    def get_child(self) -> Child:
+        name, level = self._db.execute("SELECT name, level FROM child WHERE id = 1").fetchone()
+        return Child(name=name, level=level)
+
+    def set_child(self, name: str, level: str) -> None:
+        if level not in LEVELS:
+            raise ValueError(f"level must be one of {LEVELS}")
+        self._db.execute("UPDATE child SET name = ?, level = ? WHERE id = 1", (name.strip(), level))
+        self._db.commit()
+
+    def card_for_uid(self, uid: str) -> str | None:
+        row = self._db.execute("SELECT card_id FROM card_uid WHERE uid = ?", (uid.upper(),)).fetchone()
+        return row[0] if row else None
+
+    def bind_uid(self, uid: str, card_id: str) -> None:
+        self._db.execute(
+            "INSERT INTO card_uid (uid, card_id) VALUES (?, ?) "
+            "ON CONFLICT(uid) DO UPDATE SET card_id = excluded.card_id",
+            (uid.upper(), card_id),
+        )
+        self._db.commit()
+
+    def erase_all(self) -> None:
+        """The parent's "tout effacer": back to an empty profile."""
+        self._db.executescript("DELETE FROM card_uid; DELETE FROM settings; DELETE FROM child;")
+        self._db.execute("INSERT INTO child (id) VALUES (1)")
+        self._db.commit()
