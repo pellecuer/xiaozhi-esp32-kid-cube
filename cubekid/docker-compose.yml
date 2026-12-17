@@ -19,3 +19,19 @@ services:
       - ./xiaozhi-server/cubekid-prompt.txt:/opt/xiaozhi-esp32-server/cubekid-prompt.txt:ro
       # Mistral Voxtral TTS provider (JSON + base64 answer, not OpenAI-compatible)
       - ./xiaozhi-server/providers/mistral_tts.py:/opt/xiaozhi-esp32-server/core/providers/tts/mistral.py:ro
+
+  cubekid-service:
+    build:
+      context: .
+      dockerfile: service/Dockerfile
+    container_name: cubekid-service
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Paris
+      - CUBEKID_PRINTER_QUEUE=ENVY_Photo_6200 # CUPS queue name on the PC (lpstat -v)
+    ports:
+      - "127.0.0.1:8090:8090" # reached by xiaozhi-server as http://cubekid-service:8090
+    volumes:
+      - ./service-data:/data
+      # The PC's CUPS converts PDF for the printer, which does not take PDF itself.
+      - /run/cups/cups.sock:/run/cups/cups.sock

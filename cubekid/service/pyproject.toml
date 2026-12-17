@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "CubeKid home service: child profile, card catalogue and maths missions"
 requires-python = ">=3.11"
 dependencies = [
+    "jinja2>=3.1",
+    "weasyprint>=62",
     "fastapi>=0.115",
     "uvicorn>=0.30",
 ]

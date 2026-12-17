@@ -25,7 +25,19 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- For quotas only: never shown to the child, never used as a score.
+CREATE TABLE IF NOT EXISTS print_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL
+);
 """
+
+DEFAULT_SETTINGS = {
+    "prints_per_day": "3",
+    "print_from": "08:00",
+    "print_until": "20:00",
+}
 
 
 @dataclass(frozen=True)
@@ -66,8 +78,29 @@ class Store:
         )
         self._db.commit()
 
+    def get_setting(self, key: str) -> str:
+        row = self._db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else DEFAULT_SETTINGS[key]
+
+    def set_setting(self, key: str, value: str) -> None:
+        if key not in DEFAULT_SETTINGS:
+            raise KeyError(key)
+        self._db.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+        self._db.commit()
+
+    def prints_on(self, day: str) -> int:
+        return self._db.execute("SELECT COUNT(*) FROM print_log WHERE day = ?", (day,)).fetchone()[0]
+
+    def log_print(self, day: str, kind: str) -> None:
+        self._db.execute("INSERT INTO print_log (day, kind) VALUES (?, ?)", (day, kind))
+        self._db.commit()
+
     def erase_all(self) -> None:
         """The parent's "tout effacer": back to an empty profile."""
-        self._db.executescript("DELETE FROM card_uid; DELETE FROM settings; DELETE FROM child;")
+        self._db.executescript("DELETE FROM card_uid; DELETE FROM settings; DELETE FROM print_log; DELETE FROM child;")
         self._db.execute("INSERT INTO child (id) VALUES (1)")
         self._db.commit()

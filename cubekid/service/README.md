@@ -1,7 +1,7 @@
 # cubekid-service
 
-Service de la maison : profil de l'enfant, catalogue des cartes, moteur de missions de maths (étape 6 du plan).
-L'impression (étape 7) et l'app parent (étape 8) viendront ensuite.
+Service de la maison : profil de l'enfant, catalogue des cartes, moteur de missions de maths (étape 6 du plan),
+fiches A4 et impression avec quotas (étape 7). L'app parent (étape 8) viendra ensuite.
 
 ## Lancer les tests
 
@@ -17,6 +17,24 @@ python3 -m pytest
 ```sh
 CUBEKID_DB=cubekid.sqlite3 uvicorn cubekid_service.app:create_app --factory --host 0.0.0.0 --port 8090
 ```
+
+## Essayer une fiche sans la boîte
+
+```sh
+python3 -m cubekid_service.essai --niveau CE1 --carte operation-plus --nom Léa                # imprime
+python3 -m cubekid_service.essai --niveau CP --carte nombre-7 --pdf fiche.pdf                 # sans papier
+```
+
+## Impression
+
+L'imprimante de la maison (HP ENVY Photo 6200) n'accepte pas le PDF en IPP : elle ne lit que PCLm, PWG raster
+et URF. Les fiches passent donc par le CUPS du PC (`lp -d ENVY_Photo_6200`), qui fait la conversion.
+En Docker, le socket CUPS de l'hôte est monté dans le conteneur. Sans `CUBEKID_PRINTER_QUEUE`, les PDF sont
+écrits dans le dossier `prints/` au lieu d'être imprimés.
+
+Quotas réglables (table `settings`, plus tard dans l'app parent) : 3 fiches par jour, de 8 h à 20 h.
+Hors quota ou hors horaires, la boîte le dit en une phrase et n'imprime rien. Si l'imprimante ne répond pas,
+une phrase d'excuse, LEDs `erreur`, pas de nouvel essai. `print_log` sert seulement aux quotas.
 
 ## API
 

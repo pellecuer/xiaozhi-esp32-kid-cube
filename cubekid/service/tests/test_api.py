@@ -1,9 +1,23 @@
 import random
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from cubekid_service.app import PENDING_CARD_SECONDS, create_app
+from cubekid_service.printing import PrintError
+
+
+class FakePrinter:
+    def __init__(self):
+        self.jobs = []
+        self.broken = False
+
+    def print_pdf(self, pdf, title):
+        if self.broken:
+            raise PrintError("printer off")
+        self.jobs.append((pdf, title))
+        return f"job-{len(self.jobs)}"
 
 
 class Clock:
@@ -14,14 +28,28 @@ class Clock:
         return self.now
 
 
+class Env:
+    """The test client and its fakes; unpacks as (client, store, clock)."""
+
+    def __init__(self, tmp_path):
+        self.clock = Clock()
+        self.printer = FakePrinter()
+        self.now = datetime(2026, 12, 18, 17, 30)
+        app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(5), clock=self.clock,
+                         printer=self.printer, now=lambda: self.now,
+                         render=lambda sheet, name: f"{sheet.title}|{name}".encode())
+        self.store = app.state.store
+        self.store.bind_uid("04a1b2c3d4e5f6", "operation-moins")
+        self.store.bind_uid("04A1B2C3D4E5F7", "nombre-4")
+        self.client = TestClient(app)
+
+    def __iter__(self):
+        return iter((self.client, self.store, self.clock))
+
+
 @pytest.fixture
 def env(tmp_path):
-    clock = Clock()
-    app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(5), clock=clock)
-    store = app.state.store
-    store.bind_uid("04a1b2c3d4e5f6", "operation-moins")
-    store.bind_uid("04A1B2C3D4E5F7", "nombre-4")
-    return TestClient(app), store, clock
+    return Env(tmp_path)
 
 
 def card(client, uid, device="box"):
@@ -97,3 +125,51 @@ def test_erase_all_resets_the_profile(env):
 def test_health(env):
     client, _, _ = env
     assert client.get("/health").json() == {"status": "ok", "cards": 30}
+
+
+def test_a_mission_is_printed_once(env):
+    client, store, _ = env
+    store.set_child("Léa", "CE1")
+    card(client, "04A1B2C3D4E5F7")
+    reply = press(client, "jeu")
+    assert reply["print_job_id"] == "job-1"
+    assert env.printer.jobs == [(b"Les 4 objets en deux tas|L\xc3\xa9a", "Les 4 objets en deux tas")]
+
+
+def test_card_alone_prints_nothing(env):
+    client, _, _ = env
+    assert card(client, "04A1B2C3D4E5F7")["print_job_id"] is None
+    assert env.printer.jobs == []
+
+
+def test_daily_quota_stops_printing_politely(env):
+    client, store, _ = env
+    store.set_setting("prints_per_day", "2")
+    assert press(client, "jeu")["print_job_id"]
+    assert press(client, "jeu")["print_job_id"]
+    reply = press(client, "jeu")
+    assert reply["print_job_id"] is None
+    assert reply["sheet"] is None
+    assert "Plus de fiche" in reply["say"]
+    assert len(env.printer.jobs) == 2
+    env.now = datetime(2026, 12, 19, 9, 0)
+    assert press(client, "jeu")["print_job_id"]
+
+
+@pytest.mark.parametrize("hour", [6, 20, 23])
+def test_nothing_is_printed_outside_the_parent_hours(env, hour):
+    client, _, _ = env
+    env.now = datetime(2026, 12, 18, hour, 0)
+    reply = press(client, "jeu")
+    assert reply["print_job_id"] is None
+    assert "heure" in reply["say"]
+    assert env.printer.jobs == []
+
+
+def test_printer_failure_is_said_once_and_not_counted(env):
+    client, store, _ = env
+    env.printer.broken = True
+    reply = press(client, "jeu")
+    assert reply["leds"] == "erreur"
+    assert "imprimante" in reply["say"]
+    assert store.prints_on("2026-12-18") == 0

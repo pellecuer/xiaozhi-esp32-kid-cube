@@ -41,6 +41,14 @@ class Reply:
     sheet: Sheet | None = None
 
 
+# Said instead of the mission sentence when nothing is printed.
+QUOTA_REACHED = Reply(say="Plus de fiche pour aujourd'hui. Tu peux continuer avec tes objets.",
+                      emotion="relaxed")
+OUT_OF_HOURS = Reply(say="Pas de fiche à cette heure-ci. On en imprimera une plus tard.", emotion="relaxed")
+PRINT_FAILED = Reply(say="L'imprimante ne répond pas. Demande à un grand de regarder.",
+                     emotion="confused", leds="erreur")
+
+
 @dataclass
 class Problem:
     a: int

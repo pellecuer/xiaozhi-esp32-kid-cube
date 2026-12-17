@@ -1,6 +1,6 @@
 """HTTP API of cubekid-service, for the home network only.
 
-POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet?}
+POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, print_job_id}
 GET  /health
 """
 
@@ -9,8 +9,10 @@ from __future__ import annotations
 import os
 import random
 import threading
+import logging
 import time
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -19,7 +21,11 @@ from pydantic import BaseModel, Field
 
 from . import missions
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
+from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
+from .render import sheet_pdf
 from .store import Store
+
+log = logging.getLogger("cubekid")
 
 # A card placed then a button pressed within this window count as one request.
 PENDING_CARD_SECONDS = 120
@@ -52,17 +58,48 @@ class PendingCards:
         return entry[0]
 
 
+def default_printer() -> Printer:
+    queue = os.environ.get("CUBEKID_PRINTER_QUEUE")
+    if queue:
+        return CupsPrinter(queue)
+    return FolderPrinter(os.environ.get("CUBEKID_PRINT_FOLDER", "prints"))
+
+
+def deliver(reply: missions.Reply, store: Store, printer: Printer, now: datetime,
+            render: Callable[..., bytes] = sheet_pdf) -> dict:
+    """Prints the reply's sheet if the parent's quota and hours allow it."""
+    if reply.sheet is None:
+        return {**asdict(reply), "print_job_id": None}
+    hour = now.strftime("%H:%M")
+    if not store.get_setting("print_from") <= hour < store.get_setting("print_until"):
+        return {**asdict(missions.OUT_OF_HOURS), "print_job_id": None}
+    day = now.strftime("%Y-%m-%d")
+    if store.prints_on(day) >= int(store.get_setting("prints_per_day")):
+        return {**asdict(missions.QUOTA_REACHED), "print_job_id": None}
+    try:
+        job_id = printer.print_pdf(render(reply.sheet, store.get_child().name), reply.sheet.title)
+    except PrintError as error:
+        log.warning("print failed: %s", error)
+        return {**asdict(missions.PRINT_FAILED), "print_job_id": None}
+    store.log_print(day, reply.sheet.kind)
+    return {**asdict(reply), "print_job_id": job_id}
+
+
 def create_app(
     db_path: Path | str | None = None,
     catalog_path: Path | str = DEFAULT_CATALOG,
     rng: random.Random | None = None,
     clock: Callable[[], float] = time.monotonic,
+    printer: Printer | None = None,
+    now: Callable[[], datetime] = datetime.now,
+    render: Callable[..., bytes] = sheet_pdf,
 ) -> FastAPI:
     db_path = db_path or os.environ.get("CUBEKID_DB", "cubekid.sqlite3")
     store = Store(db_path)
     catalog = load_catalog(Path(catalog_path))
     pending = PendingCards(clock)
     rng = rng or random.Random()
+    printer = printer or default_printer()
 
     app = FastAPI(title="cubekid-service")
     app.state.store = store
@@ -83,7 +120,7 @@ def create_app(
                 raise HTTPException(422, "button is required for a button event")
             card = pending.take(event.device_id)
             reply = missions.on_button(event.button, card, child, rng)
-        return asdict(reply)
+        return deliver(reply, store, printer, now(), render)
 
     @app.get("/health")
     def health() -> dict:
