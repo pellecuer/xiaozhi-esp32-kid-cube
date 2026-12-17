@@ -5,7 +5,7 @@
 server:
   # Address the box will use to reach this server, on the home network.
   # <IP_DU_PC>: the PC's local address, e.g. 192.168.1.20 (command: hostname -I)
-  websocket: ws://<IP_DU_PC>:8000/xiaozhi/v1/
+  websocket: ws://<IP_DU_PC>:8100/xiaozhi/v1/
   vision_explain: http://<IP_DU_PC>:8003/mcp/vision/explain
   timezone_offset: +1
 

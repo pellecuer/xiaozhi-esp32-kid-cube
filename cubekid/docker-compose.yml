@@ -10,7 +10,7 @@ services:
     environment:
       - TZ=Europe/Paris
     ports:
-      - "8000:8000" # WebSocket for the box
+      - "8100:8000" # WebSocket for the box (host 8000 is taken by hp-printer-app)
       - "8003:8003" # HTTP: OTA endpoint the box asks for its server address
     volumes:
       # data/.config.yaml overrides the upstream config.yaml (holds the API key, never committed)

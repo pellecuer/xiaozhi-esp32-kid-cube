@@ -6,7 +6,7 @@ Fournisseur d'IA retenu le 17 décembre 2026 : **Mistral** (Voxtral pour la voix
 
 | Fichier | Rôle |
 |---|---|
-| `../docker-compose.yml` | Lance le serveur (ports 8000 WebSocket et 8003 OTA) |
+| `../docker-compose.yml` | Lance le serveur (ports 8100 WebSocket, car le 8000 est pris par hp-printer-app, et 8003 OTA) |
 | `data/.config.example.yaml` | Réglages CubeKid, à copier en `data/.config.yaml` (ignoré par git : il contient la clé) |
 | `cubekid-prompt.txt` | Consigne système stricte (3 phrases, pas de note, pas d'infos personnelles…) |
 | `providers/mistral_tts.py` | Petit greffon : la voix Voxtral de Mistral (réponse JSON en base64) |
