@@ -130,6 +130,7 @@ def create_app(
                                        validated=store.validated_stories(), animals=animals)
         response = deliver(reply, store, printer, now(), render)
         response["name"] = child.name  # shown on the box's screen by the greffon
+        response["volume"] = int(store.get_setting("max_volume"))  # set on the box by the greffon
         return response
 
     @app.get("/health")

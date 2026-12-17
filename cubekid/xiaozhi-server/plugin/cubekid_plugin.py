@@ -145,14 +145,24 @@ async def speak(conn, text: str, emotion: str) -> None:
 _mcp_ids = iter(range(900000, 10**9))
 
 
-async def show_name(conn, name: str) -> None:
-    """Asks the box to show the first name typed in the parent app (tool self.cubekid.show_name)."""
+async def call_box_tool(conn, tool: str, arguments: dict[str, Any]) -> None:
+    """Calls one of the box's own MCP tools (self.cubekid.*), without waiting for its answer."""
     call = {"jsonrpc": "2.0", "id": next(_mcp_ids), "method": "tools/call",
-            "params": {"name": "self.cubekid.show_name", "arguments": {"name": name[:60]}}}
+            "params": {"name": tool, "arguments": arguments}}
     try:
         await conn.websocket.send(json.dumps({"type": "mcp", "payload": call, "session_id": conn.session_id}))
     except Exception as error:
-        conn.logger.warning(f"cubekid: name not sent: {error}")
+        conn.logger.warning(f"cubekid: {tool} not sent: {error}")
+
+
+async def show_name(conn, name: str) -> None:
+    """Asks the box to show the first name typed in the parent app."""
+    await call_box_tool(conn, "self.cubekid.show_name", {"name": name[:60]})
+
+
+async def set_volume(conn, volume: int) -> None:
+    """Gives the box the volume chosen in the parent app, which is also its ceiling."""
+    await call_box_tool(conn, "self.cubekid.set_volume", {"volume": max(10, min(100, volume))})
 
 
 class CubekidMessageHandler:
@@ -171,6 +181,10 @@ class CubekidMessageHandler:
         elif isinstance(reply.get("name"), str) and reply["name"] != getattr(conn, "cubekid_name", None):
             conn.cubekid_name = reply["name"]
             await show_name(conn, reply["name"])
+        volume = reply.get("volume")
+        if "error" not in reply and isinstance(volume, int) and volume != getattr(conn, "cubekid_volume", None):
+            conn.cubekid_volume = volume
+            await set_volume(conn, volume)
         await speak(conn, reply["say"], reply.get("emotion", "neutral"))
 
 

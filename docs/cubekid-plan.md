@@ -166,13 +166,13 @@ Enregistrés dans la board avec `McpServer::AddTool` (voir `docs/mcp-usage.md`) 
 | Outil | Paramètres | Effet |
 |---|---|---|
 | `self.cubekid.set_leds` | `pattern` (string : `off`, `calme`, `mission`, `impression`, `erreur`, `veilleuse`), `r`, `g`, `b` (0–255) | Motif de la bande LED |
-| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
 
-Outils réservés à l'app parent (`AddUserOnlyTool`) :
+Outils réservés au greffon, cachés au LLM (`AddUserOnlyTool`), avec les valeurs saisies dans l'app parent :
 
 | Outil | Paramètres | Effet |
 |---|---|---|
-| `self.cubekid.set_max_volume` | `volume` (0–100) | Plafond de volume, stocké en NVS |
+| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
+| `self.cubekid.set_volume` | `volume` (10–100) | Règle le volume et en fait le plafond, stocké en NVS |
 | `self.cubekid.get_last_card` | — | Dernier UID lu, pour enregistrer une nouvelle carte |
 
 L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont

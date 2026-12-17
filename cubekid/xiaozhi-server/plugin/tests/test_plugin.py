@@ -157,3 +157,26 @@ def test_speak_puts_the_box_in_speaking_state_before_the_audio(monkeypatch):
     assert events == [("ws", "llm"), ("tts", "start"), ("queue", "FIRST"), ("sentence", "Il était une fois."),
                       ("sentence", "Fin."), ("queue", "LAST")]
     assert conn.client_is_speaking and not conn.client_abort
+
+
+def test_handler_sends_name_and_volume_once_per_connection(monkeypatch):
+    calls, spoken = [], []
+
+    async def ask_service(device_id, event):
+        return {"say": "Bonjour.", "name": "Emma", "volume": 85}
+
+    async def call_box_tool(conn, tool, arguments):
+        calls.append((tool, arguments))
+
+    async def speak(conn, text, emotion):
+        spoken.append(text)
+
+    monkeypatch.setattr(plugin, "ask_service", ask_service)
+    monkeypatch.setattr(plugin, "call_box_tool", call_box_tool)
+    monkeypatch.setattr(plugin, "speak", speak)
+    conn = types.SimpleNamespace(device_id="box", logger=None)
+    event = {"type": "cubekid", "event": "button", "button": "jeu"}
+    run(plugin.CubekidMessageHandler().handle(conn, event))
+    run(plugin.CubekidMessageHandler().handle(conn, event))
+    assert calls == [("self.cubekid.show_name", {"name": "Emma"}), ("self.cubekid.set_volume", {"volume": 85})]
+    assert spoken == ["Bonjour.", "Bonjour."]

@@ -38,11 +38,11 @@
 </section>
 
 <section>
-  <h2>Volume maximal</h2>
+  <h2>Volume</h2>
   <form method="post" action="/parent/volume">
-    <label for="max_volume">Plafond (10 à 100)</label>
+    <label for="max_volume">Volume de la boîte (10 à 100)</label>
     <input id="max_volume" name="max_volume" type="number" min="10" max="100" value="{{ settings.max_volume }}">
-    <p class="hint">Envoyé à la boîte quand elle sera reliée au service (étape 5). D'ici là, elle reste plafonnée à 70.</p>
+    <p class="hint">La boîte passe à ce volume au prochain appui sur un bouton, et ne va jamais au-dessus.</p>
     <button>Enregistrer le volume</button>
   </form>
 </section>

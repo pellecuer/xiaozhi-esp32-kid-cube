@@ -173,3 +173,10 @@ def test_printer_failure_is_said_once_and_not_counted(env):
     assert reply["leds"] == "erreur"
     assert "imprimante" in reply["say"]
     assert store.prints_on("2026-12-18") == 0
+
+
+def test_every_reply_carries_the_parent_volume(env):
+    client, store, _ = env
+    assert press(client, "jeu")["volume"] == 70
+    store.set_setting("max_volume", "85")
+    assert press(client, "histoire")["volume"] == 85

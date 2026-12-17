@@ -337,8 +337,10 @@ private:
     }
 
     // Called by the home server (CubeKid greffon) with the name the parent typed in the parent app.
+    // Both tools are user-only: hidden from the tool list the LLM sees, so only the home
+    // server's greffon calls them, with values typed in the parent app.
     void InitializeTools() {
-        McpServer::GetInstance().AddTool(
+        McpServer::GetInstance().AddUserOnlyTool(
             "self.cubekid.show_name",
             "Show the child's first name on the screen. Only the home server calls this, with the "
             "name from the parent app; an empty name clears it.",
@@ -351,6 +353,21 @@ private:
                 Settings settings("cubekid", true);
                 settings.SetString("name", name);
                 display_->SetName(name);
+                return true;
+            });
+        McpServer::GetInstance().AddUserOnlyTool(
+            "self.cubekid.set_volume",
+            "Set the speaker volume chosen in the parent app. It is also the ceiling: the volume "
+            "never goes above it afterwards.",
+            PropertyList({Property("volume", kPropertyTypeInteger, 10, 100)}),
+            [this](const PropertyList& properties) -> ToolResult {
+                int volume = properties["volume"].value<int>();
+                {
+                    // Committed when it goes out of scope, before the codec reads the ceiling.
+                    Settings settings("cubekid", true);
+                    settings.SetInt("max_vol", volume);
+                }
+                GetAudioCodec()->SetOutputVolume(volume);
                 return true;
             });
     }
