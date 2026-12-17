@@ -1,4 +1,10 @@
-# Tests matériels CubeKid : boutons arcade et lecteur RFID2
+# Tests matériels CubeKid : boutons arcade, lecteur RFID2 et bande LED
+
+> **Montage retenu (17 décembre)** : RFID2 et PbHub sur le port A via un répartiteur Grove,
+> bande LED A093 directement sur le port B (validée avec `test_leds/`), 4 boutons sur le PbHub.
+> 4 boutons + la bande demandent 5 signaux, alors que les ports B et C n'en offrent que 4.
+> Le câblage direct des boutons sur les ports B et C décrit plus bas reste utile pour un essai rapide
+> sans LED ; un sketch de test des boutons via le PbHub reste à écrire.
 
 Deux sketchs Arduino très courts pour vérifier le matériel **avant** d'écrire la board ESP-IDF
 `m5stack/cubekid` (étapes 3 et 4 de [`docs/cubekid-plan.md`](../../docs/cubekid-plan.md)).
@@ -9,6 +15,7 @@ si le câblage marche, en une soirée.
 |---|---|
 | [`test_boutons/`](test_boutons/test_boutons.ino) | Les 4 boutons arcade : un appui = un seul événement (anti-rebond 30 ms) |
 | [`test_rfid/`](test_rfid/test_rfid.ino) | Le lecteur RFID2 sur le port A : UID des cartes NTAG215, une seule détection par pose |
+| [`test_leds/`](test_leds/test_leds.ino) | La bande SK6812 A093 sur le port B : couleurs puis chenillard sur les 30 LEDs (bibliothèque Adafruit NeoPixel) |
 
 ## 1. Ce qu'il faut acheter
 
