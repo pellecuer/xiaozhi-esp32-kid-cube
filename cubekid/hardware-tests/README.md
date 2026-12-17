@@ -4,7 +4,7 @@
 > bande LED A093 directement sur le port B (validée avec `test_leds/`), 4 boutons sur le PbHub.
 > 4 boutons + la bande demandent 5 signaux, alors que les ports B et C n'en offrent que 4.
 > Le câblage direct des boutons sur les ports B et C décrit plus bas reste utile pour un essai rapide
-> sans LED ; un sketch de test des boutons via le PbHub reste à écrire.
+> sans LED. Le test des boutons sur le PbHub est dans [`test_boutons_pbhub/`](test_boutons_pbhub/test_boutons_pbhub.ino).
 
 Deux sketchs Arduino très courts pour vérifier le matériel **avant** d'écrire la board ESP-IDF
 `m5stack/cubekid` (étapes 3 et 4 de [`docs/cubekid-plan.md`](../../docs/cubekid-plan.md)).
