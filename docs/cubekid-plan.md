@@ -301,3 +301,5 @@ Notées pendant les essais, à ne pas coder dans la V1.
 - **Caméra** : exclue de la V1 par le cahier des charges ; les images partiraient chez le fournisseur cloud.
 - **Autres voix** : Manon, Léa et Camille sont refusées par le modèle TTS actuel de Mistral.
 - **Volume appliqué tout de suite** : aujourd'hui il change au prochain appui sur un bouton.
+- **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
+  En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
