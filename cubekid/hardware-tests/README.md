@@ -16,7 +16,7 @@ si le câblage marche, en une soirée.
 |---|---|---|
 | Câble **USB-C ↔ USB-A** (ou USB-C ↔ USB-C) | Programmer et alimenter la CoreS3 | Il doit transmettre les **données**. Un câble « charge seule » allume la carte mais le PC ne la voit pas. Aucun câble n'est fourni avec la K128. |
 | 2 câbles **Grove (HY2.0-4P) → Dupont mâle** | Relier les ports B et C aux boutons | Souvent vendus par lot de 5. |
-| 1 kit de **câbles pour boutons arcade « Raspberry Pi »** : cosse femelle → Dupont femelle, avec une **chaîne de masse** (plusieurs cosses sur un même fil) | Brancher les boutons sans souder | Prendre la taille de cosse de tes micro-interrupteurs : **4,8 mm** ou **2,8 mm** (mesure la largeur de la languette métallique). |
+| 1 kit de **câbles pour boutons arcade « Raspberry Pi »** : cosse femelle **2,8 mm** → Dupont femelle | Brancher les boutons sans souder | Les boutons Picade reçus ont 2 languettes fines de 2,8 mm (vérifié sur photo). |
 | Câble Grove 4 broches | RFID2 → port A | Normalement fourni avec le RFID2. Ne l'achète que s'il manque. |
 
 Pas besoin du bloc d'alimentation : le PC alimente la CoreS3 par l'USB, et la batterie se recharge en même temps.
@@ -28,9 +28,8 @@ L'entrée 9–24 V de la DinBase ne sert pas pour ces tests.
   La référence **U030** est l'unité de pesée HX711, pas un lecteur NFC.
 - **La DinBase** (le socle livré avec la K128) : garde-la vissée sous la CoreS3. C'est elle qui porte
   les **ports B et C** et la batterie.
-- **Les boutons** : un bouton arcade a un micro-interrupteur à 3 languettes (COM, NO, NC).
-  Les boutons Picade à 1 € n'ont pas de LED d'après la fiche. S'il y a 2 languettes de plus
-  sur le côté du bouton, c'est une LED : on la laisse débranchée pour l'instant.
+- **Les boutons** : les boutons Picade reçus ont un interrupteur intégré à **2 languettes**, sans LED.
+  Un fil sur chaque languette, dans n'importe quel ordre.
 
 ## 2. Câblage
 
@@ -44,14 +43,13 @@ L'entrée 9–24 V de la DinBase ne sert pas pour ces tests.
                                                                    ▼
    Fil Grove        Port B           Port C            Micro-interrupteur
    ─────────        ──────           ──────            ──────────────────
-   jaune            G9  → Histoire   G17 → Créer        languette NO
-   blanc            G8  → Jeu        G18 → Parle        languette NO
-   noir   (GND)     → chaîne de masse sur les 4 COM    languette COM
+   jaune            G9  → Histoire   G17 → Créer        une languette
+   blanc            G8  → Jeu        G18 → Parle        une languette
+   noir   (GND)     → masse commune des 4 boutons      autre languette
    rouge  (5 V)     NE PAS BRANCHER (isole-le avec du ruban adhésif)
 ```
 
-- Sur chaque bouton : **COM** à la masse, **NO** (normalement ouvert) au fil du GPIO. La languette **NC** reste libre.
-  Sur le boîtier du micro-interrupteur, les languettes sont souvent marquées C, NO, NC.
+- Sur chaque bouton : une languette à la masse, l'autre au fil du GPIO (l'ordre n'a pas d'importance).
 - Une seule chaîne de masse suffit pour les 4 boutons : branche-la sur le fil **noir du port B**.
   Le fil noir du port C peut rester libre (isolé).
 - Le **fil rouge (5 V) ne va jamais sur un bouton**. Les GPIO de l'ESP32-S3 sont en 3,3 V ; le sketch active
@@ -99,7 +97,7 @@ Si le moniteur série reste vide alors que l'écran marche, vérifie *Outils →
 **Boutons** : quatre cases à l'écran. Chaque case s'allume tant que son bouton est enfoncé, et le moniteur
 série affiche une ligne « appuyé » puis une ligne « relâché » par appui. Le compteur d'appuis doit monter
 de 1 exactement à chaque appui, même en tapant vite : sinon, il faut allonger l'anti-rebond.
-Si une case est allumée sans appui, le fil est sur la languette NC au lieu de NO.
+Si une case est allumée sans appui, un fil GPIO touche la masse.
 
 **RFID** : « Pose une carte » à l'écran. En posant une carte NTAG215, une seule ligne apparaît :
 
