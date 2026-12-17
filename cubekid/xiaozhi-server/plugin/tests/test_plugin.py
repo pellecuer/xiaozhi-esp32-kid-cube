@@ -118,3 +118,42 @@ def test_cap_closes_the_upstream_stream():
 
     list(plugin.cap_sentences(gen(), with_tools=False))
     assert closed == [True]
+
+
+def test_speak_puts_the_box_in_speaking_state_before_the_audio(monkeypatch):
+    events = []
+
+    async def send_tts_message(conn, state, text=None, sentence_id=None):
+        events.append(("tts", state))
+
+    audio_module = types.ModuleType("core.handle.sendAudioHandle")
+    audio_module.send_tts_message = send_tts_message
+    dto_module = types.ModuleType("core.providers.tts.dto.dto")
+    dto_module.ContentType = enum.Enum("ContentType", "TEXT ACTION")
+    dto_module.SentenceType = enum.Enum("SentenceType", "FIRST MIDDLE LAST")
+    dto_module.TTSMessageDTO = lambda **kwargs: kwargs
+    for name in ("core", "core.handle", "core.providers", "core.providers.tts", "core.providers.tts.dto"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "core.handle.sendAudioHandle", audio_module)
+    monkeypatch.setitem(sys.modules, "core.providers.tts.dto.dto", dto_module)
+
+    class Websocket:
+        async def send(self, text):
+            events.append(("ws", json.loads(text)["type"]))
+
+    class Tts:
+        def __init__(self):
+            self.tts_text_queue = types.SimpleNamespace(put=lambda dto: events.append(("queue", dto["sentence_type"].name)))
+
+        def store_tts_text(self, sentence_id, text):
+            pass
+
+        def tts_one_sentence(self, conn, content_type, content_detail):
+            events.append(("sentence", content_detail))
+
+    conn = types.SimpleNamespace(websocket=Websocket(), tts=Tts(), session_id="s", client_abort=True,
+                                 client_is_speaking=False, logger=None)
+    run(plugin.speak(conn, "Il était une fois. Fin.", "relaxed"))
+    assert events == [("ws", "llm"), ("tts", "start"), ("queue", "FIRST"), ("sentence", "Il était une fois."),
+                      ("sentence", "Fin."), ("queue", "LAST")]
+    assert conn.client_is_speaking and not conn.client_abort

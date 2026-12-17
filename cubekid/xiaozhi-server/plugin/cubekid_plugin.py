@@ -9,6 +9,7 @@ Upstream code this relies on (check after updating the image):
 - core/handle/textMessageHandlerRegistry.py: _register_default_handlers, register_handler
   (keyed by handler.message_type.value)
 - core/handle/textHandler/listenMessageHandler.py: the [device_call] path, copied below for TTS
+- core/handle/sendAudioHandle.py: send_tts_message(conn, "start") before the audio
 - conn.tts.tts_text_queue / tts_one_sentence / store_tts_text, conn.websocket, conn.device_id
 - core/providers/llm/openai/openai.py: LLMProvider.response (yields text) and
   response_with_functions (yields (text, tool_calls)), wrapped by the 3-sentence cap
@@ -123,6 +124,12 @@ async def speak(conn, text: str, emotion: str) -> None:
         conn.logger.error("cubekid: TTS not ready")
         return
     conn.client_abort = False
+    # The box only plays audio in its speaking state, and "tts start" is what puts it there.
+    # Upstream sends it from send_stt_message, which a button press never reaches.
+    from core.handle.sendAudioHandle import send_tts_message
+
+    await send_tts_message(conn, "start")
+    conn.client_is_speaking = True
     conn.sentence_id = uuid.uuid4().hex
     conn.tts.store_tts_text(conn.sentence_id, text)
     conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.FIRST,
