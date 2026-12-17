@@ -31,7 +31,17 @@ class TTSProvider(TTSProviderBase):
         if model_key_msg:
             logger.bind(tag=TAG).error(model_key_msg)
 
+    @staticmethod
+    def clean(text):
+        """Mistral sometimes reads a final full stop aloud ("point") when a request is one short
+        sentence. The pause at the end of the audio already marks it, so it is dropped."""
+        text = text.strip()
+        while text.endswith(".") and not text.endswith(".."):
+            text = text[:-1].rstrip()
+        return text
+
     async def text_to_speak(self, text, output_file):
+        text = self.clean(text)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
