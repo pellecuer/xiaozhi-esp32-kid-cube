@@ -304,6 +304,8 @@ Notées pendant les essais, à ne pas coder dans la V1.
 - **Serveur toujours allumé** : déménager le serveur du PC vers un Raspberry Pi 5 (8 Go, SSD, câble, adresse fixe).
   Les images Docker existent en arm64. Un hébergement en ligne est écarté : l'imprimante est sur le réseau de la maison
   et la règle 5 veut que la boîte ne parle qu'au serveur de la maison.
+- **Mode 100 % maison** : se passer de Mistral avec une carte d'IA sur le Pi (AI HAT+ 2, Hailo-10H, 240 € en décembre 2026)
+  ou des modèles locaux sur le processeur. À évaluer : qualité du français, intégration à xiaozhi-server, place du SSD.
 - **Boîte hors de la maison** : le Pi crée son propre Wi-Fi et voyage avec la boîte (sans impression loin de l'imprimante),
   ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
 - **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
