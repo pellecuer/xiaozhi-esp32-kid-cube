@@ -10,6 +10,11 @@
 #define CUBEKID_SERVER_IP "192.168.1.50"
 #define CUBEKID_NTFY_PORT 8095
 
+// Plan B: send through the public ntfy.sh (rings on an iPhone for sure, works away from home).
+// Leave it commented out to use the ntfy on the PC above. With ntfy.sh, the topic must be hard to
+// guess: anyone who knows it can read the notifications.
+// #define CUBEKID_NTFY_SERVER "https://ntfy.sh"
+
 // Topic the parent's phone subscribes to in the ntfy app. Pick something hard to guess.
 #define CUBEKID_NTFY_TOPIC "cubekid-papa"
 

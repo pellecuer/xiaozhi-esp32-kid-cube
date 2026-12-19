@@ -17,6 +17,7 @@
 #include <Adafruit_NeoPixel.h>
 #include <HTTPClient.h>
 #include <M5Unified.h>
+#include <WiFiClientSecure.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <time.h>
@@ -388,8 +389,17 @@ void RememberSent(uint32_t now) {
 int SendNotification() {
     if (WiFi.status() != WL_CONNECTED) return -100;
     HTTPClient http;
+#ifdef CUBEKID_NTFY_SERVER
+    // Plan B (parent's choice, 19 December): public ntfy.sh, so the iPhone rings for sure. ntfy.sh sees
+    // only the topic and the fixed text below. Test sketch: the certificate is not checked.
+    WiFiClientSecure tls;
+    tls.setInsecure();
+    String url = String(CUBEKID_NTFY_SERVER) + "/" + CUBEKID_NTFY_TOPIC;
+    http.begin(tls, url);
+#else
     String url = String("http://") + CUBEKID_SERVER_IP + ":" + CUBEKID_NTFY_PORT + "/" + CUBEKID_NTFY_TOPIC;
     http.begin(url);
+#endif
     http.setTimeout(4000);
     http.addHeader("Title", "CubeKid");
     http.addHeader("Priority", "high");
@@ -442,7 +452,11 @@ void CallContact(uint32_t now) {
         Play(snd_soft);
         snprintf(buf, sizeof(buf), "Je n'arrive pas \xC3\xA0 joindre %s.", CUBEKID_CONTACT_NAME);
         char why[64];
+#ifdef CUBEKID_NTFY_SERVER
+        snprintf(why, sizeof(why), "Erreur %d : %s ?", code, CUBEKID_NTFY_SERVER);
+#else
         snprintf(why, sizeof(why), "Erreur %d : ntfy sur %s:%d ?", code, CUBEKID_SERVER_IP, CUBEKID_NTFY_PORT);
+#endif
         Screen(canvas.color565(235, 120, 85), 0, buf, "Va le chercher, c'est plus rapide !", why);
         Strip(40, 15, 0);
     }

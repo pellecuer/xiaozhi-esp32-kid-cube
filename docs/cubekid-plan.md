@@ -353,7 +353,9 @@ Notées pendant les essais, à ne pas coder dans la V1.
   du `docker-compose.yml`). Conditions du conseil : seuls les contacts saisis par le parent ; la boîte dit « J'ai prévenu papa » ;
   aucun prénom ni donnée de l'enfant dans la notification ; plages horaires et limite par heure réglées par le parent ;
   carte désactivable (classe). Palier 2 (message vocal aller-retour, gardé sur le serveur et effacé après écoute) et palier 3
-  (appel VoIP) après le mois de test. Hors de la maison, le téléphone ne reçoit la notification que si le serveur est joignable.
+  (appel VoIP) après le mois de test. Le ntfy du PC ne fait pas sonner l'iPhone (réveil par ntfy.sh non obtenu) : plan B choisi
+  par le parent le 19 décembre, envoi direct par ntfy.sh avec un sujet impossible à deviner (ntfy.sh voit le texte fixe,
+  sans prénom ni voix). Hors de la maison, le téléphone ne reçoit la notification que si le serveur est joignable.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
