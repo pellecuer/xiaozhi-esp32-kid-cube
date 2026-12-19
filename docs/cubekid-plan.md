@@ -348,14 +348,13 @@ Notées pendant les essais, à ne pas coder dans la V1.
     (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
   - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
     de 500 mAh de la CoreS3, donc il reste toujours branché.
-- **Carte « Appeler papa »** (cahier des charges, « Plus tard » ; commencée le 19 décembre à la demande du parent, avis du conseil favorable) :
-  palier 1 en test, une notification ntfy servie par le PC de la maison (`cubekid/hardware-tests/appel_papa/`, service `ntfy`
-  du `docker-compose.yml`). Conditions du conseil : seuls les contacts saisis par le parent ; la boîte dit « J'ai prévenu papa » ;
-  aucun prénom ni donnée de l'enfant dans la notification ; plages horaires et limite par heure réglées par le parent ;
-  carte désactivable (classe). Palier 2 (message vocal aller-retour, gardé sur le serveur et effacé après écoute) et palier 3
-  (appel VoIP) après le mois de test. Le ntfy du PC ne fait pas sonner l'iPhone (réveil par ntfy.sh non obtenu) : plan B choisi
-  par le parent le 19 décembre, envoi direct par ntfy.sh avec un sujet impossible à deviner (ntfy.sh voit le texte fixe,
-  sans prénom ni voix). Hors de la maison, le téléphone ne reçoit la notification que si le serveur est joignable.
+- **Carte « Appeler papa »** (cahier des charges, « Plus tard ») : **essai arrêté le 19 décembre** par le parent.
+  Le palier 1 par ntfy (serveur du PC, puis ntfy.sh) n'a jamais fait sonner l'iPhone, et la mise en place (appli,
+  serveur, sujet, réglages) est trop compliquée : « la maman ne la validerait pas ». Le croquis `appel_papa/` et le service
+  `ntfy` restent comme trace. À reprendre seulement à la demande du parent, avec une solution **simple pour le parent**
+  (rien à installer ni à régler sur le téléphone si possible), passée devant le conseil et d'abord validée par la maman.
+  Conditions du conseil à garder : seuls les contacts saisis par le parent ; la boîte dit « J'ai prévenu papa » ; aucun
+  prénom ni voix de l'enfant chez un tiers ; plages horaires et limite par heure ; carte désactivable.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
