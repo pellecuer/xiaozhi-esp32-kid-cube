@@ -282,7 +282,7 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
-**Règle graphique des étapes 11 à 21** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+**Règle graphique des étapes 11 à 22** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -308,7 +308,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 19 | **La batterie** : on tapote la boîte et chaque tape joue un tambour selon le côté tapé (face ou dos : grosse caisse, côtés : caisse claire ou tom, bords haut et bas : charleston), avec un flash de couleur à l'écran et sur la bande LED ; 4 pads tactiles en plus ; plus fort quand on tape fort. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/batterie/`) : sons synthétisés, grosse caisse et tom remontés dans l'aigu avec harmoniques et « clac » pour rester audibles sur le petit haut-parleur ; pads aux bords lissés avec liseré blanc et reflet, police proportionnelle | Board | Une tape = un seul son ; ni score ni rythme imposé |
 | 20 | **L'aquarium** : six poissons colorés nagent et viennent tourner autour du doigt posé sur l'écran ; en penchant la boîte, la surface de l'eau penche, les algues se couchent et les bulles remontent vers le haut réel ; bulles d'un coquillage avec un « bloup » doux ; bande LED qui ondule en bleu-vert avec reflets. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/aquarium/`) : formes lissées (`drawWedgeLine`, `fillSmoothCircle`) dans un sprite, volume doux | Board | Fluide et sans scintillement ; rien à gagner ni à compter |
 | 21 | **La toupie** : on fait tourner la boîte à plat sur la table ; la bande LED tourbillonne à la vitesse et dans le sens de la rotation, une spirale arc-en-ciel tourne à l'écran, et une petite mélodie originale accélère avec la vitesse puis ralentit doucement. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/toupie/`) : gyroscope (axe Z) avec correction de dérive au repos, formes lissées | Board | Le sens et la vitesse sont suivis ; rien n'est compté |
-| 22 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 22 | **Les couleurs en écho** : la boîte montre une suite de couleurs, chacune avec sa note, sur 4 grandes zones de l'écran et sur la bande LED ; l'enfant la refait en touchant les zones ; réussite : petite mélodie, arc-en-ciel et une couleur de plus ; erreur : note douce et la même suite remontrée calmement, plus courte d'une couleur après deux essais ratés ; à 10 couleurs, petite fête puis nouvelle suite courte. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/couleurs_echo/`) : zones aux bords lissés, rond central « Regarde » / « À toi ! » | Board | Ni score, ni chrono, ni longueur affichée, aucune pénalité |
+| 23 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
