@@ -52,8 +52,8 @@ Si une demande les contredit, signale-le avant d'écrire le code.
 - Une seule matière : les **maths en 3 niveaux** (CP, CE1, CE2).
 - Impression de PDF A4 sur l'imprimante Wi-Fi de la maison.
 - App parent : profil enfant, niveau, cartes, quotas.
-- Fin de parcours (étapes 11 à 15 du plan) : le caméléon (caméra), la boîte qu'on secoue, la bille qui roule, le ciel magique
-  et la peinture lumineuse.
+- Fin de parcours (étapes 11 à 16 du plan) : le caméléon (caméra), la boîte qu'on secoue, la bille qui roule, le ciel magique,
+  la peinture lumineuse et le perroquet rigolo.
 - Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
 Si une tâche sort de ce périmètre, dis-le et propose de la noter pour « plus tard » plutôt que de la coder.
