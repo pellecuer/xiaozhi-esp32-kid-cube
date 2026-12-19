@@ -38,10 +38,15 @@ void BuildDrums() {
             float t = float(n) / kRate, v = 0;
             float attack = min(t / 0.002f, 1.0f);  // 2 ms, no click
             switch (d) {
-                case kKick: {  // deep thump: pitch falling from 140 to 50 Hz
-                    float f = 50 + 90 * expf(-t / 0.04f);
+                case kKick: {
+                    // The little speaker cannot play real bass: the drum is pitched higher (from 260
+                    // down to 110 Hz) with strong harmonics and a beater click, so the ear still
+                    // hears a deep thump.
+                    float f = 110 + 150 * expf(-t / 0.03f);
                     phase += 2 * PI * f / kRate;
-                    v = sinf(phase) * expf(-t / 0.18f);
+                    float body = sinf(phase) + 0.6f * sinf(2 * phase) + 0.35f * sinf(3 * phase);
+                    float click = Noise() * expf(-t / 0.004f);
+                    v = 0.75f * body * expf(-t / 0.16f) + 0.8f * click;
                     break;
                 }
                 case kSnare: {  // short tone and a rattle of bright noise
@@ -52,10 +57,11 @@ void BuildDrums() {
                     v = 0.5f * sinf(phase) * expf(-t / 0.05f) + 0.6f * hp * expf(-t / 0.08f);
                     break;
                 }
-                case kTom: {  // round drum: pitch falling from 210 to 140 Hz
-                    float f = 140 + 70 * expf(-t / 0.08f);
+                case kTom: {  // round drum, from 380 down to 230 Hz, with harmonics and a soft click
+                    float f = 230 + 150 * expf(-t / 0.06f);
                     phase += 2 * PI * f / kRate;
-                    v = sinf(phase) * expf(-t / 0.2f);
+                    float body = sinf(phase) + 0.5f * sinf(2 * phase) + 0.25f * sinf(3 * phase);
+                    v = 0.8f * body * expf(-t / 0.18f) + 0.4f * Noise() * expf(-t / 0.005f);
                     break;
                 }
                 case kHat: {  // very bright, very short noise
@@ -68,7 +74,8 @@ void BuildDrums() {
                 }
             }
             float tail = min(float(lengths[d] - n) / (kRate * 0.02f), 1.0f);
-            sounds[d][n] = int16_t(constrain(12000.0f * attack * tail * v, -32000.0f, 32000.0f));
+            const float level = (d == kKick || d == kTom) ? 15000.0f : 12000.0f;  // low drums a bit louder
+            sounds[d][n] = int16_t(constrain(level * attack * tail * v, -32000.0f, 32000.0f));
         }
     }
 }
