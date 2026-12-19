@@ -133,6 +133,15 @@ Garde-fous à coder dans la board :
 - Événement `card` à la **pose** d'une carte (UID nouveau ou carte reposée après retrait), pas en continu.
 - La boîte n'envoie que l'UID en hexadécimal. La correspondance UID → carte (lion, 7, +, hiver…) vit dans
   cubekid-service, éditable dans l'app parent, sans reflasher.
+- **Cartes magiques** (choisi par le parent après l'essai `cubekid/hardware-tests/cartes_magiques/`) :
+  à la pose, chaque carte a sa petite surprise immédiate, avant la mission : un court jingle original
+  (quelques notes, joué par la boîte même hors ligne), une couleur et une animation de LEDs propres à la carte,
+  et l'émotion assortie à l'écran. Le **dessin** de la carte (lion, flocon…) est imprimé sur la fiche A4, pas
+  affiché à l'écran (règle 7). Le jingle et la couleur sont rangés dans le catalogue des cartes de
+  cubekid-service (`cubekid/content/`) et renvoyés dans la réponse à l'événement `card` ; la board garde
+  une surprise par défaut pour une carte inconnue ou sans serveur. À faire avec les étapes 4 et 5.
+  Leçon de l'essai : les UID des NTAG215 d'un même lot sont très proches, ne jamais choisir quoi que ce soit
+  par un hachage de l'UID, toujours passer par le catalogue.
 
 ### 4.4 Événements boîte → serveur
 
