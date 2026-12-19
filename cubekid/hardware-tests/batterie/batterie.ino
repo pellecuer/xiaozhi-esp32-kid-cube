@@ -137,19 +137,21 @@ uint16_t Rgb565(uint16_t hue, uint8_t sat, uint8_t v) {
 int PadX(int d) { return 4 + (d % 2) * (kPadW + 4); }
 int PadY(int d) { return 4 + (d / 2) * (kPadH + 4); }
 
+// Smooth (anti-aliased) shapes and a proportional font: clean edges instead of jagged pixels.
 void DrawPad(int d) {
     auto& s = pads[d];
     float g = pad_glow[d];
     s.fillScreen(M5.Display.color565(15, 15, 30));
-    s.fillRoundRect(0, 0, kPadW, kPadH, 18, Rgb565(kHues[d], 200, uint8_t(70 + 185 * g)));
-    // Drum skin with a ring that grows when hit.
-    int r = 34 + int(g * 16);
-    s.fillCircle(kPadW / 2, kPadH / 2 - 8, r, Rgb565(kHues[d], uint8_t(120 - 100 * g), uint8_t(160 + 95 * g)));
-    s.drawCircle(kPadW / 2, kPadH / 2 - 8, r + 4, TFT_WHITE);
+    s.fillSmoothRoundRect(0, 0, kPadW, kPadH, 18, Rgb565(kHues[d], 200, uint8_t(70 + 185 * g)));
+    // Drum skin with a white rim that grows when hit.
+    int cx = kPadW / 2, cy = kPadH / 2 - 8, r = 32 + int(g * 14);
+    s.fillSmoothCircle(cx, cy, r + 5, TFT_WHITE);
+    s.fillSmoothCircle(cx, cy, r, Rgb565(kHues[d], uint8_t(120 - 100 * g), uint8_t(160 + 95 * g)));
+    s.fillSmoothCircle(cx - r / 3, cy - r / 3, max(3, r / 6), Rgb565(kHues[d], 40, 255));  // light reflection
+    s.setFont(&fonts::FreeSansBold9pt7b);
     s.setTextDatum(bottom_center);
     s.setTextColor(TFT_WHITE);
-    s.setTextSize(1);
-    s.drawString(kNames[d], kPadW / 2, kPadH - 6);
+    s.drawString(kNames[d], kPadW / 2, kPadH - 4);
     s.pushSprite(PadX(d), PadY(d));
     pad_drawn[d] = g;
 }

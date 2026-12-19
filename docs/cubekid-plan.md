@@ -282,6 +282,8 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
+**Règle graphique des étapes 11 à 19** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
 | 0 | Poste de travail : ESP-IDF 6.x dans VS Code, build et flash de la board d'origine `m5stack/core-s3` | Machine de dev | La CoreS3 démarre avec le firmware compilé localement |
