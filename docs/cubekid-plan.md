@@ -297,7 +297,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 10 | Écran : prénom + 6 émotions ; messages hors ligne (Wi-Fi ou serveur absent) | Board | L'enfant comprend l'état de la boîte sans lire de texte |
 | 11 | **Le caméléon** : l'enfant montre un objet à la caméra, la bande LED prend sa couleur, rendue vive ; l'écran montre l'image avec le carré mesuré (essai validé le 19 décembre, `cubekid/hardware-tests/cameleon/`) | Board | Caméra allumée seulement pendant ce jeu (lancé par une carte ou un bouton), signe visible tant qu'elle est allumée ; image analysée dans la boîte puis jetée, rien n'est envoyé ni gardé |
 | 12 | **La boîte qu'on secoue** : la centrale inertielle de la CoreS3 détecte une secousse, LEDs en boule à neige, puis un dé à l'écran. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/boite_secouee/`) : ciel de nuit bleu-violet avec flocons pastel, dé de couleur vive aux points blancs qui arrive petit en tournant, faces qui défilent, puis repart en tournant après 5 s ; carillon doux de 3 notes avec fondu d'entrée et de sortie, volume bas | Board | Une secousse = un seul déclenchement ; pas de score ni de compte |
-| 13 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 13 | **La bille qui roule** : on penche la boîte, une bille colorée roule à l'écran et attrape des étoiles qui éclatent en paillettes, traînée de lumière sur la bande LED. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/bille_qui_roule/`) : la bille accélère d'autant plus que la boîte penche, rebond doux avec petit « toc », carillon doux, volume modéré | Board | Ni score, ni chrono, ni compte d'étoiles ; la bille reste immobile boîte à plat |
+| 14 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
