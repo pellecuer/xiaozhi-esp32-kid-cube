@@ -38,7 +38,8 @@ Si une demande les contredit, signale-le avant d'écrire le code.
    effacées après la réponse. Le fournisseur d'IA cloud doit s'engager à ne pas entraîner sur les données.
 6. **Pas de look « bébé »** : visuels sobres, voix naturelle, ton d'égal à égal avec une enfant de 8 ans.
 7. **Manipulation d'abord** : boutons, cartes NFC et papier sont l'interface principale ; la voix est un bonus.
-   L'écran n'affiche qu'une émotion (6 au total) et le prénom.
+   L'écran n'affiche qu'une émotion (6 au total) et le prénom, plus le dessin d'une carte NFC
+   pendant 2 secondes quand elle est posée (cartes magiques, choix du parent le 19 décembre).
 8. **Sécurité** : volume plafonné, impressions limitées par jour et par plage horaire (réglables par le parent),
    histoires sensibles (peur, deuil, séparation) validées par le parent avant d'être racontées,
    chansons originales ou du domaine public uniquement.
