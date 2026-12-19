@@ -1,0 +1,468 @@
+// cubekid_coque.scad — coque imprimable de CubeKid (OpenSCAD 2021.01 ou plus récent)
+//
+// Usage :
+//   openscad -o base.stl -D 'part="base"' cubekid_coque.scad
+//   parties : assembly, base, lid, diffuser, bumper, clamp, plunger,
+//             pi_tray, pi_blank, test_coupon
+//   (assembly montre aussi les modèles officiels M5Stack si ref/ est rempli,
+//    voir tools/fetch_ref.sh)
+//
+// Repère de la boîte (mm) : X de gauche à droite vu de face, Y de l'avant vers
+// l'arrière, Z vers le haut. Origine : coin avant gauche, sous le fond.
+// Les cotes M5Stack viennent de m5stack_cotes.scad (relevées sur les STL officiels).
+
+include <m5stack_cotes.scad>
+
+part = "assembly";
+show_ref = true;      // afficher les modèles officiels dans "assembly"
+
+/* ---------- Dimensions générales ---------- */
+W        = 160;   // largeur
+D        = 120;   // profondeur
+H_BASE   = 68;    // hauteur de la base (PETG)
+DIFF_H   = 14;    // hauteur visible du liseré lumineux (PETG naturel translucide)
+LID_T    = 4;     // épaisseur du couvercle (les boutons arcade se clipsent dans 2 à 4 mm)
+WALL     = 3;     // parois
+FLOOR    = 3;     // fond
+R_OUT    = 12;    // rayon des arêtes verticales
+CHAMF    = 1.5;   // chanfrein du bord du couvercle
+DIFF_T   = 2;     // épaisseur du liseré
+FIT      = 0.2;   // jeu d'assemblage entre pièces imprimées
+
+H_TOTAL  = H_BASE + DIFF_H + LID_T;   // 86 mm
+
+/* ---------- Module CoreS3 + DinBase ---------- */
+CHAMBER  = 14;    // chambre à gauche du module : prise Grove du Port A + tunnel USB-C
+MOD_RAIL = 3;     // le module repose sur 2 rails (passage sous l'interrupteur)
+MX0      = WALL + CHAMBER;          // face gauche du module
+MZ0      = FLOOR + MOD_RAIL;        // dessous du module
+MXc      = MX0 + M5_W / 2;          // centre écran
+MZc      = MZ0 + M5_W / 2;
+function mX(x) = MXc + x;                    // repère module -> repère boîte
+function mY(y) = WALL + (M5_Y_FRONT - y);
+function mZ(z) = MZc - z;
+MOD_BACK = mY(M5_Y_BACK);                    // 34.5
+
+/* ---------- Boutons, carte, unités ---------- */
+BTN_HOLE = 30.0;  // trou des boutons arcade 30 mm (à valider avec test_coupon)
+BTN_BEZEL= 34;    // diamètre de la collerette (pour l'encombrement)
+BTN_DEPTH= 34;    // profondeur sous le couvercle (corps + languettes 2,8 mm)
+BTN_Y    = 92;
+BTN_X    = [42, 80, 118];                 // Histoire, Jeu, Créer
+PARLE    = [133, 40];                     // bouton Parle, sur le dessus aussi
+CARD     = [90, 58];                      // zone carte (carte 85,6 x 54)
+CARD_POS = [22, 8];                       // coin avant gauche de la zone carte
+CARD_DEPTH = 2.0;                         // creux de la zone carte
+RFID_RECESS = 0.6;                        // logement du RFID2 sous le couvercle
+// -> il reste LID_T - CARD_DEPTH - RFID_RECESS = 1.4 mm de plastique au-dessus de l'antenne
+
+HUB_POS   = [WALL, 75, FLOOR];            // répartiteur Grove, debout contre la paroi gauche
+PBHUB_POS = [WALL, 24, 31];               // PbHub, au-dessus, sur une console
+
+/* ---------- Liseré LED ---------- */
+RAIL_IN  = 11;    // retrait du rail porte-bande depuis l'extérieur
+RAIL_T   = 1.6;
+SHELF_H  = 7;     // console à 45° qui porte le rail
+
+/* ---------- Raspberry Pi (option voyage) ---------- */
+PI_OPEN  = [95, 30];                      // ouverture arrière (largeur, hauteur)
+PI_X0    = W / 2 - PI_OPEN[0] / 2;
+PI_X1    = W / 2 + PI_OPEN[0] / 2;
+PI_BOSS_X= [PI_X0 - 4.5, PI_X1 + 4.5];
+PI_BOSS_Z= FLOOR + 15;
+PI_BOARD = [85, 56];
+PI_HOLES = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];  // Pi 4 / Pi 5
+PI_STANDOFF = 5;
+
+/* ---------- Haut-parleur futur (ampli I2S) ---------- */
+SPK_D    = 40;    // haut-parleur rond de 40 mm
+SPK_POS  = [70, 40];  // (Y, Z) sur la paroi droite
+
+/* ---------- Divers ---------- */
+INSERT_D = 4.0;   // insert fileté M3 à chaud
+INSERT_L = 6;
+M3_CLR   = 3.4;
+POSTS    = [[12, 12], [W - 17, 17], [17, D - 17], [W - 17, D - 17]];
+CLAMP_X  = [12.5, 76];   // tours de la bride du module (hors du chemin d'insertion)
+FOAM     = 1.5;   // mousse adhésive derrière la DinBase
+$fn      = 48;
+
+/* ================= Outils ================= */
+module rrect(w, d, r) {
+    offset(r) offset(-r) square([w, d]);
+}
+module outline(inset = 0) {
+    offset(-inset) rrect(W, D, R_OUT);
+}
+module ring2d(a, b) { difference() { outline(a); outline(b); } }
+module slot2d(l, w) {           // fente à bouts ronds, horizontale, centrée
+    hull() { for (s = [-1, 1]) translate([s * (l - w) / 2, 0]) circle(d = w); }
+}
+module box_at(p0, p1) { translate(p0) cube(p1 - p0); }
+
+/* ================= Base ================= */
+module base() {
+    difference() {
+        union() {
+            linear_extrude(FLOOR) outline();
+            linear_extrude(H_BASE) ring2d(0, WALL);
+            // rebord intérieur qui centre le liseré
+            translate([0, 0, H_BASE]) linear_extrude(1.5) ring2d(DIFF_T + FIT, WALL + 0.6);
+            led_shelf_and_rail();
+            posts();
+            usb_tube();
+            plunger_guide();
+            module_rails();
+            speaker_duct();
+            clamp_towers();
+            hub_cradle();
+            pbhub_cradle();
+            pi_bosses();
+            spk_ring();
+        }
+        screen_window();
+        duct_grille();
+        mic_slots();
+        usb_opening();
+        plunger_hole();
+        switch_access();
+        floor_vents();
+        pi_opening();
+        back_vents();
+        spk_grille();
+        rail_notch();
+        // trous pour inserts
+        for (p = POSTS) translate([p[0], p[1], H_BASE + DIFF_H - INSERT_L]) cylinder(d = INSERT_D, h = INSERT_L + 1);
+        for (x = CLAMP_X) translate([x, 40, 22 - INSERT_L]) cylinder(d = INSERT_D, h = INSERT_L + 1);
+        for (x = PI_BOSS_X) translate([x, D + 1, PI_BOSS_Z]) rotate([90, 0, 0]) cylinder(d = INSERT_D, h = WALL + 6);
+    }
+}
+
+module led_shelf_and_rail() {
+    // console en marches de 1 mm (45°) du haut de la paroi jusqu'au rail
+    steps = RAIL_IN + RAIL_T - WALL;
+    for (i = [0 : steps - 1])
+        translate([0, 0, H_BASE - SHELF_H + i * SHELF_H / steps])
+            linear_extrude(SHELF_H - i * SHELF_H / steps)
+                ring2d(WALL - 0.01, WALL + i + 1);
+    // rail vertical : la bande est collée sur sa face extérieure, LEDs vers le liseré
+    translate([0, 0, H_BASE]) linear_extrude(DIFF_H - 0.5) ring2d(RAIL_IN, RAIL_IN + RAIL_T);
+}
+
+module posts() {
+    for (i = [0 : 3]) {
+        p = POSTS[i];
+        z0 = (i == 0) ? 60.5 : 0;   // avant gauche : au-dessus du module seulement
+        translate([p[0], p[1], 0]) {
+            if (i == 0) {
+                translate([0, 0, z0]) cylinder(r1 = 0.1, r2 = 4.5, h = 4.4);
+                translate([0, 0, z0 + 4.4]) cylinder(r = 4.5, h = H_BASE + DIFF_H - z0 - 4.4);
+            } else cylinder(r = 4.5, h = H_BASE + DIFF_H);
+        }
+        // voile reliant le poteau au rail
+        hull() {
+            translate([p[0], p[1], max(z0 + 4.4, H_BASE)]) cylinder(r = 1, h = DIFF_H - (max(z0 + 4.4, H_BASE) - H_BASE));
+            translate([p[0] < W / 2 ? RAIL_IN : W - RAIL_IN, p[1] < D / 2 ? RAIL_IN : D - RAIL_IN, H_BASE])
+                cylinder(r = 1, h = DIFF_H - 0.5);
+        }
+    }
+}
+
+USB_C = [mY(mean(M5_USBC_Y)), mZ(mean(M5_USBC_Z))];   // (Y, Z) du centre de la prise
+PWR_C = [mY(mean(M5_PWR_Y)), mZ(mean(M5_PWR_Z))];
+function mean(v) = (v[0] + v[1]) / 2;
+USB_HOLE = [14, 8];   // section du tunnel : passe la plupart des surmoulages de câble
+
+module usb_tube() {
+    translate([WALL - 0.01, USB_C[0], USB_C[1]]) rotate([0, 90, 0])
+        linear_extrude(CHAMBER - 0.4) offset(1.2) rrect_c(USB_HOLE[1], USB_HOLE[0], 3);
+}
+module usb_opening() {
+    translate([-1, USB_C[0], USB_C[1]]) rotate([0, 90, 0])
+        linear_extrude(WALL + CHAMBER) rrect_c(USB_HOLE[1], USB_HOLE[0], 3);
+    // entonnoir extérieur
+    translate([-0.01, USB_C[0], USB_C[1]]) rotate([0, 90, 0])
+        linear_extrude(1.5, scale = [USB_HOLE[1] / (USB_HOLE[1] + 3), USB_HOLE[0] / (USB_HOLE[0] + 3)])
+            rrect_c(USB_HOLE[1] + 3, USB_HOLE[0] + 3, 4);
+}
+module rrect_c(a, b, r) { translate([-a / 2, -b / 2]) rrect(a, b, r); }   // centré
+
+module plunger_guide() {
+    translate([WALL - 0.01, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = 10, h = 9.5);
+}
+module plunger_hole() {
+    translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = 6.6, h = WALL + 12);
+    translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = 11, h = 1 + 1.2);
+}
+
+module module_rails() {
+    for (x = [20, 62]) box_at([x, 6, FLOOR - 0.01], [x + 6, MOD_BACK - 2, MZ0]);
+    // nervures latérales de guidage (sous la prise Grove)
+    box_at([MX0 - 1.6, 6, FLOOR - 0.01], [MX0 - 0.4, MOD_BACK - 3, MZ0 + 6]);
+    box_at([MX0 + M5_W + 0.4, 6, FLOOR - 0.01], [MX0 + M5_W + 1.6, MOD_BACK - 3, MZ0 + 6]);
+}
+
+// conduit acoustique : le son du haut-parleur (face droite du module) ressort en façade
+DUCT = [MX0 + M5_W + 0.4, 91.5, 19.5, 55.5];   // x0, x1, y1, z1
+module speaker_duct() {
+    box_at([DUCT[1] - 1.5, WALL - 0.01, FLOOR - 0.01], [DUCT[1], DUCT[2], DUCT[3]]);
+    box_at([DUCT[0], DUCT[2] - 1.5, FLOOR - 0.01], [DUCT[1], DUCT[2], DUCT[3]]);
+    box_at([DUCT[0], WALL - 0.01, DUCT[3] - 1.5], [DUCT[1], DUCT[2], DUCT[3]]);
+}
+module duct_grille() {
+    for (x = [74.5, 78, 81.5, 85, 88.5])
+        translate([x, -1, 27]) rotate([-90, 0, 0]) linear_extrude(WALL + 2)
+            rotate(90) slot2d(24, 1.6);
+}
+module mic_slots() {   // à valider : position exacte des micros non relevée
+    for (x = [mX(-14), mX(-6), mX(2), mX(10)])
+        translate([x, -1, MZ0 + M5_W + 1.1]) rotate([-90, 0, 0]) linear_extrude(WALL + 2) slot2d(5, 1.2);
+}
+
+module screen_window() {
+    translate([MXc, -1, MZc]) rotate([-90, 0, 0]) linear_extrude(WALL + 2) rrect_c(M5_GLASS, M5_GLASS, 2.5);
+    // chanfrein extérieur : écran en retrait de 3 mm, bord adouci
+    translate([MXc, -0.01, MZc]) rotate([-90, 0, 0])
+        linear_extrude(1.2, scale = M5_GLASS / (M5_GLASS + 2.4)) rrect_c(M5_GLASS + 2.4, M5_GLASS + 2.4, 3.5);
+}
+
+module switch_access() {
+    sx = [mX(M5_SW_X[0]) - 3, mX(M5_SW_X[1]) + 3];
+    sy = [mY(M5_SW_Y[1]) - 4, mY(M5_SW_Y[0]) + 4];
+    box_at([sx[0], sy[0], -1], [sx[1], sy[1], FLOOR + 1]);
+}
+
+module floor_vents() {
+    for (y = [62 : 6 : 100]) translate([W / 2, y, -1]) linear_extrude(FLOOR + 2) slot2d(60, 2.5);
+}
+
+module pi_opening() {
+    box_at([PI_X0, D - WALL - 1, FLOOR], [PI_X1, D + 1, FLOOR + PI_OPEN[1]]);
+}
+module back_vents() {
+    for (z = [46 : 5 : 61]) translate([W / 2, D + 1, z]) rotate([90, 0, 0]) linear_extrude(WALL + 2) slot2d(70, 2.2);
+}
+module spk_grille() {
+    translate([W + 1, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0]) linear_extrude(WALL + 2)
+        for (r = [0, 6, 12]) for (a = [0 : (r == 0 ? 360 : 360 / (r / 2)) : 359])
+            rotate(a) translate([r, 0]) circle(d = 2.6, $fn = 16);
+}
+module spk_ring() {
+    translate([W - WALL + 0.01, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0])
+        difference() { cylinder(d = SPK_D + 0.6 + 2.4, h = 2); translate([0, 0, -1]) cylinder(d = SPK_D + 0.6, h = 4); }
+}
+
+module rail_notch() {   // passage du câble de la bande (Port B) à travers le rail
+    box_at([mX(M5_PORTB_X[0]) - 2, RAIL_IN - 1, H_BASE - 0.01], [mX(M5_PORTB_X[1]) + 2, RAIL_IN + RAIL_T + 1, H_BASE + 6]);
+}
+
+module clamp_towers() {
+    for (x = CLAMP_X) box_at([x - 4, 36, FLOOR - 0.01], [x + 4, 44, 22]);
+}
+
+module hub_cradle() {   // répartiteur Grove debout, glissé par le haut
+    p = HUB_POS; L = HUB_DIM[0]; Hh = HUB_DIM[1]; T = HUB_DIM[2] + 0.4;
+    for (y = [p[1] - 2, p[1] + L]) box_at([p[0] - 0.01, y, FLOOR - 0.01], [p[0] + T + 1.4, y + 2, p[2] + Hh]);
+    for (y = [p[1], p[1] + L - 1.5]) box_at([p[0] + T, y, FLOOR - 0.01], [p[0] + T + 1.4, y + 1.5, p[2] + Hh]);
+}
+module pbhub_cradle() {   // PbHub debout sur une console à 45°
+    p = PBHUB_POS; L = PBHUB_DIM[0]; Hh = PBHUB_DIM[1]; T = PBHUB_DIM[2] + 0.4;
+    for (i = [0 : 8]) box_at([p[0] - 0.01, p[1] - 1.5, p[2] - 9 + i], [p[0] + 1 + i * (T + 0.4) / 8, p[1] + L + 1.5, p[2] - 8 + i]);
+    for (y = [p[1] - 1.5, p[1] + L]) box_at([p[0] - 0.01, y, p[2] - 1], [p[0] + T + 1.4, y + 1.5, p[2] + Hh]);
+    for (y = [p[1], p[1] + L - 1.5]) box_at([p[0] + T, y, p[2] - 1], [p[0] + T + 1.4, y + 1.5, p[2] + Hh]);
+}
+
+module pi_bosses() {
+    for (x = PI_BOSS_X) hull() {
+        box_at([x - 4, D - WALL - 6, FLOOR - 0.01], [x + 4, D - WALL + 0.01, PI_BOSS_Z + 6]);
+        box_at([x - 4, D - WALL - 0.5, FLOOR - 0.01], [x + 4, D - WALL + 0.01, PI_BOSS_Z + 11]);
+    }
+}
+
+/* ================= Couvercle ================= */
+module lid() {
+    z0 = H_BASE + DIFF_H;
+    translate([0, 0, z0]) difference() {
+        union() {
+            linear_extrude(LID_T - CHAMF) outline();
+            translate([0, 0, LID_T - CHAMF]) for (i = [0 : 2])
+                linear_extrude(CHAMF / 3 * (3 - i)) outline(CHAMF / 3 * (i + 1));
+        }
+        // marche qui reçoit le haut du liseré
+        translate([0, 0, -1]) linear_extrude(2) ring2d(-1, DIFF_T + FIT);
+        for (p = POSTS) translate([p[0], p[1], -1]) {
+            cylinder(d = M3_CLR, h = LID_T + 2);
+            translate([0, 0, LID_T + 1 - 1.8]) cylinder(d1 = M3_CLR, d2 = 6.4, h = 1.81);
+        }
+        for (x = BTN_X) translate([x, BTN_Y, -1]) cylinder(d = BTN_HOLE, h = LID_T + 2, $fn = 96);
+        translate([PARLE[0], PARLE[1], -1]) cylinder(d = BTN_HOLE, h = LID_T + 2, $fn = 96);
+        // zone carte + encoche pour reprendre la carte
+        translate([CARD_POS[0], CARD_POS[1], LID_T - CARD_DEPTH]) linear_extrude(CARD_DEPTH + 1) rrect(CARD[0], CARD[1], 4);
+        translate([CARD_POS[0] + CARD[0] / 2, CARD_POS[1] + 1, LID_T - CARD_DEPTH - 0.8])
+            scale([1.6, 1, 1]) cylinder(r = 7, h = 3);
+        // logement du RFID2, face antenne contre le couvercle
+        translate([RFID_X() - RFID2_DIM[0] / 2 - 0.3, RFID_Y() - RFID2_DIM[1] / 2 - 0.3, -1])
+            cube([RFID2_DIM[0] + 0.6, RFID2_DIM[1] + 0.6, RFID_RECESS + 1]);
+        // pictogrammes gravés (0,6 mm)
+        for (i = [0 : 2]) translate([BTN_X[i], BTN_Y - BTN_BEZEL / 2 - 4.5, LID_T - 0.6]) linear_extrude(1) icon(i);
+        translate([PARLE[0], PARLE[1] + BTN_BEZEL / 2 + 5.5, LID_T - 0.6]) linear_extrude(1) icon(3);
+    }
+}
+function RFID_X() = CARD_POS[0] + CARD[0] / 2;
+function RFID_Y() = CARD_POS[1] + CARD[1] / 2;
+
+module icon(i) {   // 7 mm, trait de 1 mm, sobres
+    if (i == 0) {          // Histoire : livre ouvert
+        for (s = [-1, 1]) scale([s, 1]) difference() {
+            polygon([[0.3, -2.6], [3.6, -2.0], [3.6, 2.8], [0.3, 2.2]]);
+            polygon([[1.1, -1.5], [2.8, -1.2], [2.8, 1.9], [1.1, 1.5]]);
+        }
+    } else if (i == 1) {   // Jeu : dé
+        difference() { rrect_c(7, 7, 1.4); rrect_c(5, 5, 0.8); }
+        for (p = [[-1.3, -1.3], [0, 0], [1.3, 1.3]]) translate(p) circle(d = 1.1, $fn = 16);
+    } else if (i == 2) {   // Créer : crayon
+        rotate(45) { translate([-0.8, -3.5]) square([1.6, 5.2]); polygon([[-0.8, 1.9], [0.8, 1.9], [0, 3.6]]); }
+    } else {               // Parle : micro
+        difference() { translate([0, 0.9]) rrect_c(3.2, 4.8, 1.6); translate([0, 0.9]) rrect_c(1.4, 3.0, 0.7); }
+        difference() { circle(r = 2.6); circle(r = 1.8); translate([-3, -0.2]) square([6, 3]); }
+        translate([-0.4, -3.6]) square([0.8, 1.2]);
+    }
+}
+
+/* ================= Liseré lumineux ================= */
+module diffuser() {
+    translate([0, 0, H_BASE]) linear_extrude(DIFF_H + 1) ring2d(0, DIFF_T);
+}
+
+/* ================= Pare-chocs TPU (dessous) ================= */
+SOCK_T = 2; SOCK_H = 9; SOCK_LIP = 7;
+module bumper() {
+    translate([0, 0, -SOCK_T]) difference() {
+        linear_extrude(SOCK_H) offset(SOCK_T) outline();
+        translate([0, 0, SOCK_T]) linear_extrude(SOCK_H) offset(0.1) outline();
+        translate([0, 0, -1]) linear_extrude(SOCK_T + 2) outline(SOCK_LIP);
+        // encoche pour le tiroir du Raspberry Pi et sa collerette
+        translate([PI_X0 - 9.5, D - 5, SOCK_T]) cube([PI_OPEN[0] + 19, 10, SOCK_H]);
+        // accès à l'interrupteur (au cas où la lèvre le gênerait)
+    }
+}
+
+/* ================= Bride du module ================= */
+module clamp() {
+    difference() {
+        union() {
+            box_at([CLAMP_X[0] - 4, 36, 22.2], [80, 44, 26.2]);
+            box_at([mX(-14), MOD_BACK + FOAM, 12], [mX(14), MOD_BACK + FOAM + 2.4, 50]);
+            box_at([mX(-14), MOD_BACK + FOAM, 22.2], [mX(14), 44, 26.2]);
+        }
+        for (x = CLAMP_X) translate([x, 40, 20]) cylinder(d = M3_CLR, h = 10);
+    }
+}
+
+/* ================= Poussoir du bouton d'alimentation ================= */
+module plunger() {
+    translate([1.2, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) {
+        cylinder(d = 6.0, h = 11.8);
+        translate([0, 0, 11.8]) cylinder(d = 8.5, h = 1.5);
+        translate([0, 0, 13.3]) cylinder(d = 3.5, h = MX0 - 0.5 - 1.2 - 13.3);
+    }
+}
+
+/* ================= Tiroir Raspberry Pi ================= */
+PI_TRAY_D = PI_BOARD[1] + 8;
+module pi_plate(with_ports) {
+    difference() {
+        union() {
+            box_at([PI_X0 + FIT, D - WALL, FLOOR + FIT], [PI_X1 - FIT, D, FLOOR + PI_OPEN[1] - FIT]);
+            box_at([PI_X0 - 9, D, FLOOR + 2], [PI_X1 + 9, D + 2.5, FLOOR + PI_OPEN[1] + 5]);
+        }
+        for (x = PI_BOSS_X) translate([x, D + 3, PI_BOSS_Z]) rotate([90, 0, 0]) cylinder(d = M3_CLR, h = 10);
+        if (with_ports)   // USB-C et 2 micro-HDMI, bord long du Pi tourné vers l'arrière
+            translate([PI_X0 + 2.5 + 3, D - WALL - 1, FLOOR + 2 + PI_STANDOFF - 1.5]) cube([44, WALL + 5, 10]);
+        for (z = [FLOOR + 21, FLOOR + 26]) translate([W / 2 + (with_ports ? 14 : 0), D + 3, z]) rotate([90, 0, 0])
+            linear_extrude(10) slot2d(with_ports ? 50 : 76, 2.2);
+    }
+}
+module pi_tray() {
+    pi_plate(true);
+    difference() {
+        union() {
+            box_at([PI_X0 + FIT, D - WALL - PI_TRAY_D, FLOOR], [PI_X1 - FIT, D - WALL + 0.01, FLOOR + 2]);
+            for (x = [PI_X0 + FIT, PI_X1 - FIT - 2]) box_at([x, D - WALL - PI_TRAY_D, FLOOR], [x + 2, D - WALL + 0.01, FLOOR + 8]);
+        }
+        for (y = [D - WALL - PI_TRAY_D + 10 : 6 : D - WALL - 8]) translate([W / 2, y, FLOOR - 1]) linear_extrude(4) slot2d(60, 2.5);
+    }
+    for (h = PI_HOLES) translate([PI_X0 + 2.5 + h[0], D - WALL - 1 - h[1], FLOOR + 2 - 0.01])
+        difference() { cylinder(d = 6, h = PI_STANDOFF); cylinder(d = 2.5, h = PI_STANDOFF + 1); }
+}
+module pi_blank() { pi_plate(false); }
+
+/* ================= Pièce d'essai (20 min) ================= */
+module test_coupon() {
+    difference() {
+        union() {
+            cube([70, 44, LID_T]);
+            translate([52, 0, 0]) cube([18, 17, 12]);
+        }
+        translate([22, 22, -1]) cylinder(d = BTN_HOLE, h = LID_T + 2, $fn = 96);          // clip du bouton
+        translate([42, 6, LID_T - CARD_DEPTH]) cube([8, 32, 3]);                      // épaisseur au-dessus du RFID
+        translate([42, 6, -1]) cube([8, 32, RFID_RECESS + 1]);
+        translate([51, 8.5, 6.5]) rotate([0, 90, 0]) linear_extrude(20) rrect_c(USB_HOLE[1], USB_HOLE[0], 3);  // tunnel USB-C
+    }
+}
+
+/* ================= Références M5Stack ================= */
+module m5_module_ref() {
+    // repère module -> boîte : x -> X, y -> -Y, z -> -Z (rotation de 180° autour de X)
+    multmatrix([[1, 0, 0, MXc], [0, -1, 0, WALL + M5_Y_FRONT], [0, 0, -1, MZc], [0, 0, 0, 1]]) {
+        color("silver") import("ref/cores3_top.stl");
+        color("tan") import("ref/dinbase.stl");
+    }
+}
+module units_ref() {
+    color("orange") translate([RFID_X() - RFID2_DIM[0] / 2, RFID_Y() - RFID2_DIM[1] / 2, H_BASE + DIFF_H - RFID_RECESS - RFID2_DIM[2] + RFID_RECESS])
+        translate([0, 0, -0]) cube(RFID2_DIM);
+    color("orange") translate(HUB_POS + [0.2, 0, 0]) cube([HUB_DIM[2], HUB_DIM[0], HUB_DIM[1]]);
+    color("orange") translate(PBHUB_POS + [0.2, 0, 0]) cube([PBHUB_DIM[2], PBHUB_DIM[0], PBHUB_DIM[1]]);
+    for (x = BTN_X) color("dimgray") translate([x, BTN_Y, H_BASE + DIFF_H - BTN_DEPTH]) cylinder(d = 26, h = BTN_DEPTH);
+    color("dimgray") translate([PARLE[0], PARLE[1], H_BASE + DIFF_H - BTN_DEPTH]) cylinder(d = 26, h = BTN_DEPTH);
+    for (x = BTN_X) color("#3b6e8f") translate([x, BTN_Y, H_TOTAL]) cylinder(d = BTN_BEZEL, h = 3);
+    color("#c8553d") translate([PARLE[0], PARLE[1], H_TOTAL]) cylinder(d = BTN_BEZEL, h = 3);
+    // Raspberry Pi (carte seule + radiateur)
+    color("green") translate([PI_X0 + 2.5, D - WALL - 1 - PI_BOARD[1], FLOOR + 2 + PI_STANDOFF]) cube([PI_BOARD[0], PI_BOARD[1], 1.6]);
+    color("#888") translate([PI_X0 + 20, D - WALL - 45, FLOOR + 2 + PI_STANDOFF + 1.6]) cube([40, 35, 14]);
+    // haut-parleur 40 mm
+    color("#444") translate([W - WALL - 2, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0]) cylinder(d = SPK_D, h = 16);
+}
+
+module assembly() {
+    color("#4a4f55") base();
+    color("#e8e4da", 0.55) diffuser();
+    color("#5c636b") lid();
+    color("#2f3337") bumper();
+    color("#777") clamp();
+    color("#777") plunger();
+    color("#777") pi_tray();
+    if (show_ref) { m5_module_ref(); units_ref(); }
+}
+
+/* ================= Sélection (orientations d'impression) ================= */
+if (part == "assembly") assembly();
+else if (part == "base") base();
+else if (part == "lid") translate([0, 0, -(H_BASE + DIFF_H)]) lid();
+else if (part == "diffuser") translate([0, 0, -H_BASE]) diffuser();
+else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
+else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
+else if (part == "plunger") rotate([0, -90, 0]) translate([-1.2, -PWR_C[0], -PWR_C[1]]) plunger();
+else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_tray();
+else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
+else if (part == "test_coupon") test_coupon();
+else if (part == "module_ref") m5_module_ref();
+else if (part == "units_ref") units_ref();
+// pièces dans le repère de la boîte (pour vérifier les collisions)
+else if (part == "lid_asm") lid();
+else if (part == "diffuser_asm") diffuser();
+else if (part == "bumper_asm") bumper();
+else if (part == "clamp_asm") clamp();
+else if (part == "plunger_asm") plunger();
+else if (part == "pi_tray_asm") pi_tray();
