@@ -3,7 +3,7 @@
 // Usage :
 //   openscad -o capot.stl -D 'part="capot"' cubekid_coque.scad
 //   parties : assembly, socle, capot, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
-//             pi_tray, pi_blank, test_coupon, theme_plate, sacoche, rail
+//             test_coupon, theme_plate, sacoche, rail
 //
 // Forme : devant, une tablette basse porte les 4 boutons en carré 2 x 2 (près des mains) ;
 // derrière, un plan incliné à 50° porte l'écran (à gauche) et le lutrin à carte avec le
@@ -94,15 +94,9 @@ RAIL_IN  = 11;
 RAIL_T   = 1.6;
 SHELF_H  = 7;
 
-/* ---------- Raspberry Pi (option) ---------- */
-PI_OPEN  = [95, 30];
-PI_X0    = W / 2 - PI_OPEN[0] / 2;
-PI_X1    = W / 2 + PI_OPEN[0] / 2;
-PI_BOSS_X= [PI_X0 - 4.5, PI_X1 + 4.5];
-PI_BOSS_Z= FLOOR + 15;
-PI_BOARD = [85, 56];
-PI_HOLES = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];
-PI_STANDOFF = 5;
+/* ---------- Raspberry Pi ---------- */
+// Le Raspberry Pi (serveur de la maison) vit à part : chaleur et bruit du ventilateur.
+// Le dos du socle est donc fermé.
 
 /* ---------- Haut-parleur futur (ampli I2S), flanc droit ---------- */
 SPK_D    = 40;
@@ -194,7 +188,6 @@ module socle() {
             for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = Z_CAP);
             hub_cradle(HUB_POS, HUB_DIM, false);
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
-            pi_bosses();
         }
         rail_slots();
         for (p = POSTS) translate([p[0], p[1], -1]) {
@@ -203,10 +196,8 @@ module socle() {
         }
         floor_vents();
         for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // logements des patins
-        pi_opening();
         rail_notch();
         plate_pocket(0);
-        for (x = PI_BOSS_X) translate([x, D + 1, PI_BOSS_Z]) rotate([90, 0, 0]) cylinder(d = INSERT_D, h = WALL + 6);
     }
 }
 module led_shelf_and_rail() {
@@ -226,12 +217,6 @@ module hub_cradle(p, dim, right) {   // unité debout contre une paroi, glissée
         for (y = [p[1], p[1] + L - 1.5]) box_at([T, y, FLOOR - 0.01], [T + 1.4, y + 1.5, FLOOR + Hh]);
     }
 }
-module pi_bosses() {
-    for (x = PI_BOSS_X) hull() {
-        box_at([x - 4, D - WALL - 6, FLOOR - 0.01], [x + 4, D - WALL + 0.01, PI_BOSS_Z + 6]);
-        box_at([x - 4, D - WALL - 0.5, FLOOR - 0.01], [x + 4, D - WALL + 0.01, PI_BOSS_Z + 11]);
-    }
-}
 // Patins adhésifs : logements de 13 mm, 1 mm de creux, hors de la lèvre du pare-chocs
 // et de la coque souple (7 mm), donc les mêmes patins servent avec ou sans elles.
 PAD  = [13.4, 1];
@@ -239,7 +224,6 @@ PADS = [[24, 16], [W - 24, 16], [30, D - 15], [W - 45, D - 15]];
 module floor_vents() {
     for (y = [96 : 6 : 140]) translate([W / 2, y, -1]) linear_extrude(FLOOR + 2) slot2d(60, 2.5);
 }
-module pi_opening() { box_at([PI_X0, D - WALL - 1, FLOOR], [PI_X1, D + 1, FLOOR + PI_OPEN[1]]); }
 
 /* ================= Liseré lumineux ================= */
 module diffuser() { translate([0, 0, TRAY_H]) linear_extrude(DIFF_H + 1) ring2d(0, DIFF_T); }
@@ -574,7 +558,6 @@ module bumper() {
         linear_extrude(SOCK_H) offset(SOCK_T) outline();
         translate([0, 0, SOCK_T]) linear_extrude(SOCK_H) offset(0.1) outline();
         translate([0, 0, -1]) linear_extrude(SOCK_T + 2) outline(SOCK_LIP);
-        translate([PI_X0 - 9.5, D - 5, SOCK_T]) cube([PI_OPEN[0] + 19, 10, SOCK_H]);
         for (p = POSTS) translate([p[0], p[1], -1]) cylinder(d = 8, h = SOCK_T + 2);   // accès aux vis
         translate([0, 0, SOCK_T]) pocket_cuts_sleeve();
     }
@@ -598,39 +581,10 @@ module sleeve() {
         translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
         // frise de thème, tiroir du Pi
         translate([PLATE[0] - 2, -10, PLATE[2] - 2]) cube([PLATE[1] - PLATE[0] + 4, 14, TRAY_H]);
-        translate([PI_X0 - 10, D - 4, -SLV_T - 1]) cube([PI_OPEN[0] + 20, 14, FLOOR + PI_OPEN[1] + 5 + SLV_T + 1]);
         pocket_cuts_sleeve();
     }
 }
 
-/* ================= Tiroir Raspberry Pi ================= */
-PI_TRAY_D = PI_BOARD[1] + 8;
-module pi_plate(with_ports) {
-    difference() {
-        union() {
-            box_at([PI_X0 + FIT, D - WALL, FLOOR + FIT], [PI_X1 - FIT, D, FLOOR + PI_OPEN[1] - FIT]);
-            box_at([PI_X0 - 9, D, FLOOR + 2], [PI_X1 + 9, D + 2.5, FLOOR + PI_OPEN[1] + 5]);
-        }
-        for (x = PI_BOSS_X) translate([x, D + 3, PI_BOSS_Z]) rotate([90, 0, 0]) cylinder(d = M3_CLR, h = 10);
-        if (with_ports)
-            translate([PI_X0 + 2.5 + 3, D - WALL - 1, FLOOR + 2 + PI_STANDOFF - 1.5]) cube([44, WALL + 5, 10]);
-        for (z = [FLOOR + 21, FLOOR + 26]) translate([W / 2 + (with_ports ? 14 : 0), D + 3, z]) rotate([90, 0, 0])
-            linear_extrude(10) slot2d(with_ports ? 50 : 76, 2.2);
-    }
-}
-module pi_tray() {
-    pi_plate(true);
-    difference() {
-        union() {
-            box_at([PI_X0 + FIT, D - WALL - PI_TRAY_D, FLOOR], [PI_X1 - FIT, D - WALL + 0.01, FLOOR + 2]);
-            for (x = [PI_X0 + FIT, PI_X1 - FIT - 2]) box_at([x, D - WALL - PI_TRAY_D, FLOOR], [x + 2, D - WALL + 0.01, FLOOR + 8]);
-        }
-        for (y = [D - WALL - PI_TRAY_D + 10 : 6 : D - WALL - 8]) translate([W / 2, y, FLOOR - 1]) linear_extrude(4) slot2d(60, 2.5);
-    }
-    for (h = PI_HOLES) translate([PI_X0 + 2.5 + h[0], D - WALL - 1 - h[1], FLOOR + 2 - 0.01])
-        difference() { cylinder(d = 6, h = PI_STANDOFF); cylinder(d = 2.5, h = PI_STANDOFF + 1); }
-}
-module pi_blank() { pi_plate(false); }
 
 /* ================= Pièce d'essai (25 min) ================= */
 // trou de bouton 30 mm dans 3 mm, 1,8 mm de plastique devant le RFID2, tunnel USB-C,
@@ -675,8 +629,6 @@ module units_ref() {   // encombrements pour le vérificateur
         translate([b[0], b[1], ZS - SHELF_T - BTN_DEPTH]) cylinder(d = 26, h = BTN_DEPTH);
         translate([b[0], b[1], ZS - SHELF_T - 6]) cylinder(d = BTN_NUT, h = 6 - 0.05);
     }
-    color("green") translate([PI_X0 + 2.5, D - WALL - 1 - PI_BOARD[1], FLOOR + 2 + PI_STANDOFF]) cube([PI_BOARD[0], PI_BOARD[1], 1.6]);
-    color("#888") translate([PI_X0 + 20, D - WALL - 45, FLOOR + 2 + PI_STANDOFF + 1.6]) cube([40, 35, 14]);
     translate([W - WALL - 2.05, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0]) cylinder(d = SPK_D, h = 16);
 }
 
@@ -687,7 +639,6 @@ module assembly() {
     color("#2f3337") bumper();
     color("#c9b6e4") theme_plate();
     mod_tf() { color("#777") clamp(); color("#c8553d") plunger(); color("#777") pwr_clip(); }
-    color("#777") pi_tray();
     if (show_ref) m5_module_ref();
     for (i = [0 : 3]) translate([BTNS[i][0], BTNS[i][1], ZS]) color(["#ff5c8a", "#ffe14d", "#5cc8ff", "#ffffff"][i]) cylinder(d = BTN_BEZEL, h = 3);
 }
@@ -722,8 +673,6 @@ else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
 else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[1]]) plunger();
 else if (part == "pwr_clip") rotate([0, 90, 0]) translate([-PWR_GROOVE[0] - 0.1 - PWR_CLIP_T, 0, 0]) pwr_clip();
-else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_tray();
-else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
 else if (part == "test_coupon") test_coupon();
 else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
 else if (part == "sacoche") translate([0, -PK_Y0, -PK_Z0])    // fond sur le plateau ; SIDE = 0 gauche, 1 droite
@@ -744,7 +693,6 @@ else if (part == "sacoche_d_asm") sacoche(1);
 else if (part == "clamp_asm") mod_tf() clamp();
 else if (part == "plunger_asm") mod_tf() plunger();
 else if (part == "pwr_clip_asm") mod_tf() pwr_clip();
-else if (part == "pi_tray_asm") pi_tray();
 else if (part == "theme_plate_asm") theme_plate();
 else if (part == "screen_viz") screen_viz();
 else if (part == "face_viz") face_viz();

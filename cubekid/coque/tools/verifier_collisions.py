@@ -1,5 +1,5 @@
 """Vérifie que les pièces de la coque « pupitre » ne touchent ni le module CoreS3 + DinBase
-officiel (basculé sur la pente), ni les unités, boutons et Raspberry Pi, et que le module
+officiel (basculé sur la pente), ni les unités et boutons, et que le module
 peut être mis en place par l'ouverture du bas du capot.
 
 Prérequis : tools/fetch_ref.sh, OpenSCAD, pip install trimesh manifold3d networkx
@@ -17,7 +17,7 @@ import trimesh
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAD = os.path.join(HERE, "cubekid_coque.scad")
 PARTS = ["socle", "capot_asm", "diffuser_asm", "theme_plate_asm", "bumper_asm", "sleeve_asm", "clamp_asm",
-         "plunger_asm", "pwr_clip_asm", "pi_tray_asm", "sacoche_g_asm", "sacoche_d_asm", "rails_asm", "units_ref"]
+         "plunger_asm", "pwr_clip_asm", "sacoche_g_asm", "sacoche_d_asm", "rails_asm", "units_ref"]
 
 # doivent suivre cubekid_coque.scad
 WALL, YF, MXC, MZC = 3.0, 11.2, 44.0, 33.0
