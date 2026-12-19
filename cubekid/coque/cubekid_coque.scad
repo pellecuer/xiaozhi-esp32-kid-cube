@@ -45,13 +45,14 @@ MOD_BACK = mY(M5_Y_BACK);                    // 34.5
 
 /* ---------- Boutons, carte, unités ---------- */
 BTN_HOLE = 30.0;  // trou des boutons arcade 30 mm (à valider avec test_coupon)
-BTN_BEZEL= 34;    // diamètre de la collerette (pour l'encombrement)
-BTN_DEPTH= 34;    // profondeur sous le couvercle (corps + languettes 2,8 mm)
-BTN_Y    = 92;
+BTN_BEZEL= 36;    // diamètre de la collerette (pour l'encombrement)
+BTN_NUT  = 36;    // écrou ou bague sous le couvercle
+BTN_DEPTH= 42;    // profondeur sous le couvercle : couvre aussi les boutons lumineux 30 mm à écrou
+BTN_Y    = 89;
 BTN_X    = [42, 80, 118];                 // Histoire, Jeu, Créer
-PARLE    = [133, 40];                     // bouton Parle, sur le dessus aussi
-CARD     = [90, 58];                      // zone carte (carte 85,6 x 54)
-CARD_POS = [22, 8];                       // coin avant gauche de la zone carte
+PARLE    = [129, 40];                     // bouton Parle, sur le dessus aussi
+CARD     = [90, 56];                      // zone carte (carte 85,6 x 54)
+CARD_POS = [20, 6];                       // coin avant gauche de la zone carte
 CARD_DEPTH = 2.0;                         // creux de la zone carte
 RFID_RECESS = 0.6;                        // logement du RFID2 sous le couvercle
 // -> il reste LID_T - CARD_DEPTH - RFID_RECESS = 1.4 mm de plastique au-dessus de l'antenne
@@ -76,7 +77,7 @@ PI_STANDOFF = 5;
 
 /* ---------- Haut-parleur futur (ampli I2S) ---------- */
 SPK_D    = 40;    // haut-parleur rond de 40 mm
-SPK_POS  = [70, 40];  // (Y, Z) sur la paroi droite
+SPK_POS  = [75, 40];  // (Y, Z) sur la paroi droite
 
 /* ---------- Thèmes ---------- */
 // Plaque de façade interchangeable, glissée par le haut dans une queue d'aronde
@@ -504,6 +505,7 @@ module units_ref() {
     color("orange") translate(PBHUB_POS + [0.2, 0, 0]) cube([PBHUB_DIM[2], PBHUB_DIM[0], PBHUB_DIM[1]]);
     for (x = BTN_X) color("dimgray") translate([x, BTN_Y, H_BASE + DIFF_H - BTN_DEPTH]) cylinder(d = 26, h = BTN_DEPTH);
     color("dimgray") translate([PARLE[0], PARLE[1], H_BASE + DIFF_H - BTN_DEPTH]) cylinder(d = 26, h = BTN_DEPTH);
+    for (p = concat([for (x = BTN_X) [x, BTN_Y]], [PARLE])) color("dimgray") translate([p[0], p[1], H_BASE + DIFF_H - 6]) cylinder(d = BTN_NUT, h = 6);
     for (x = BTN_X) color("#3b6e8f") translate([x, BTN_Y, H_TOTAL]) cylinder(d = BTN_BEZEL, h = 3);
     color("#c8553d") translate([PARLE[0], PARLE[1], H_TOTAL]) cylinder(d = BTN_BEZEL, h = 3);
     // Raspberry Pi (carte seule + radiateur)
