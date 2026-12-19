@@ -212,8 +212,9 @@ void loop() {
     }
 
     night += ((is_night ? 1.0f : 0.0f) - night) * 0.02f;  // about 4 seconds to change
-    float constellation = is_night ? constrain((now - night_since - 3000) / 4000.0f, 0.0f, 1.0f) : 0.0f;
-    if (!is_night) constellation = 0;
+    // The constellation starts drawing 3 s after nightfall and takes 4 s.
+    float since = is_night ? float(now - night_since) : 0.0f;
+    float constellation = constrain((since - 3000.0f) / 4000.0f, 0.0f, 1.0f);
 
     ShowStrip(night);
     DrawScene(night, constellation, now);
