@@ -116,6 +116,28 @@ void Protocol::SendMcpMessage(const std::string& payload) {
     SendText(message);
 }
 
+void Protocol::SendDeviceEvent(const std::string& type,
+                               const std::vector<std::pair<std::string, std::string>>& fields) {
+    cJSON* root = cJSON_CreateObject();
+    if (root == nullptr) {
+        return;
+    }
+    cJSON_AddStringToObject(root, "session_id", session_id_.c_str());
+    cJSON_AddStringToObject(root, "type", type.c_str());
+    for (const auto& [key, value] : fields) {
+        if (key != "session_id" && key != "type") {
+            cJSON_AddStringToObject(root, key.c_str(), value.c_str());
+        }
+    }
+    char* json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (json == nullptr) {
+        return;
+    }
+    SendText(json);
+    cJSON_free(json);
+}
+
 bool Protocol::IsTimeout() const {
     const int kTimeoutSeconds = 120;
     auto now = std::chrono::steady_clock::now();

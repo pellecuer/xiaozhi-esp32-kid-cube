@@ -166,13 +166,18 @@ Enregistrés dans la board avec `McpServer::AddTool` (voir `docs/mcp-usage.md`) 
 | Outil | Paramètres | Effet |
 |---|---|---|
 | `self.cubekid.set_leds` | `pattern` (string : `off`, `calme`, `mission`, `impression`, `erreur`, `veilleuse`), `r`, `g`, `b` (0–255) | Motif de la bande LED |
-| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
 
-Outils réservés à l'app parent (`AddUserOnlyTool`) :
+**LEDs qui dansent** (choisi par le parent après l'essai `cubekid/hardware-tests/leds_voix/`) : la bande suit
+le volume de la voix de la boîte et des berceuses (niveau du son joué, sans micro), et celui de la voix de
+l'enfant **seulement pendant l'appui sur Parle** (le micro est déjà ouvert). Le niveau est calculé dans la board
+et jamais conservé. Aucune écoute en dehors de Parle (règle 4). À faire avec l'étape 3.
+
+Outils réservés au greffon, cachés au LLM (`AddUserOnlyTool`), avec les valeurs saisies dans l'app parent :
 
 | Outil | Paramètres | Effet |
 |---|---|---|
-| `self.cubekid.set_max_volume` | `volume` (0–100) | Plafond de volume, stocké en NVS |
+| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
+| `self.cubekid.set_volume` | `volume` (10–100) | Règle le volume et en fait le plafond, stocké en NVS |
 | `self.cubekid.get_last_card` | — | Dernier UID lu, pour enregistrer une nouvelle carte |
 
 L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont
@@ -288,3 +293,30 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 - Modèle exact de l'imprimante de la maison et prise en charge d'IPP Everywhere / AirPrint.
 - Version du PbHub reçue (v1.1 pour piloter la bande LED) et alimentation 5 V du port A sur batterie.
 - Qui écrit et valide les histoires et comptines de base.
+
+## 10. Idées pour plus tard (après le test d'un mois)
+
+Notées pendant les essais, à ne pas coder dans la V1.
+
+- **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
+  histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
+  avec ampli (module Grove ou I2S) logé dans la coque.
+- **Projecteur d'étoiles au plafond** : piste peu coûteuse, un couvercle perforé au-dessus de la bande LED
+  en mode « veilleuse », imprimé avec la coque.
+- **Caméra** : exclue de la V1 par le cahier des charges ; les images partiraient chez le fournisseur cloud.
+- **Autres voix** : Manon, Léa et Camille sont refusées par le modèle TTS actuel de Mistral.
+- **Volume appliqué tout de suite** : aujourd'hui il change au prochain appui sur un bouton.
+- **Serveur toujours allumé** : déménager le serveur du PC vers un Raspberry Pi 5 (8 Go, SSD, câble, adresse fixe).
+  Les images Docker existent en arm64. Un hébergement en ligne est écarté : l'imprimante est sur le réseau de la maison
+  et la règle 5 veut que la boîte ne parle qu'au serveur de la maison.
+- **Mode 100 % maison** : se passer de Mistral avec une carte d'IA sur le Pi (AI HAT+ 2, Hailo-10H, 240 € en décembre 2026)
+  ou des modèles locaux sur le processeur. À évaluer : qualité du français, intégration à xiaozhi-server, place du SSD.
+- **Boîte hors de la maison** : le Pi crée son propre Wi-Fi et voyage avec la boîte (sans impression loin de l'imprimante),
+  ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
+- **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
+  En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
+- **Mode adulte** (demandé par le parent) : une carte NFC « adulte » + un code à 4 chiffres tapé sur l'écran
+  débloque des fonctions hors règles enfant, d'abord le **mode fête** (LEDs qui dansent sur les claps et la musique,
+  micro ouvert, rien n'est envoyé ni gardé). Garde-fous : signe visible tant que le mode est actif (LED ou écran),
+  retour automatique en mode enfant après 30 minutes et à chaque redémarrage, code choisi et changé dans l'app parent
+  (stocké haché), la carte seule ne suffit pas. Le cahier des charges sera complété par le parent avant de le coder.

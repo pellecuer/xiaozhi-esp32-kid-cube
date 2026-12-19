@@ -1,0 +1,43 @@
+# CubeKid: home server (xiaozhi-esp32-server) for the CubeKid box.
+# Usage: see cubekid/xiaozhi-server/README.md
+services:
+  xiaozhi-server:
+    image: ghcr.io/xinnan-tech/xiaozhi-esp32-server:server_latest
+    container_name: cubekid-xiaozhi-server
+    restart: unless-stopped
+    security_opt:
+      - seccomp:unconfined
+    # CubeKid greffon: registers the {"type":"cubekid"} handler, then runs the upstream app.py.
+    command: ["python", "cubekid_plugin/start.py"]
+    depends_on:
+      - cubekid-service
+    environment:
+      - TZ=Europe/Paris
+      - CUBEKID_SERVICE_URL=http://cubekid-service:8090/events
+    ports:
+      - "8100:8000" # WebSocket for the box (host 8000 is taken by hp-printer-app)
+      - "8003:8003" # HTTP: OTA endpoint the box asks for its server address
+    volumes:
+      # data/.config.yaml overrides the upstream config.yaml (holds the API key, never committed)
+      - ./xiaozhi-server/data:/opt/xiaozhi-esp32-server/data
+      # CubeKid system prompt template
+      - ./xiaozhi-server/cubekid-prompt.txt:/opt/xiaozhi-esp32-server/cubekid-prompt.txt:ro
+      # Mistral Voxtral TTS provider (JSON + base64 answer, not OpenAI-compatible)
+      - ./xiaozhi-server/providers/mistral_tts.py:/opt/xiaozhi-esp32-server/core/providers/tts/mistral.py:ro
+      - ./xiaozhi-server/plugin:/opt/xiaozhi-esp32-server/cubekid_plugin:ro
+
+  cubekid-service:
+    build:
+      context: .
+      dockerfile: service/Dockerfile
+    container_name: cubekid-service
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Paris
+      - CUBEKID_PRINTER_QUEUE=ENVY_Photo_6200 # CUPS queue name on the PC (lpstat -v)
+    ports:
+      - "8090:8090" # parent app on the home network; xiaozhi-server uses http://cubekid-service:8090
+    volumes:
+      - ./service-data:/data
+      # The PC's CUPS converts PDF for the printer, which does not take PDF itself.
+      - /run/cups/cups.sock:/run/cups/cups.sock
