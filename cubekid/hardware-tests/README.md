@@ -23,6 +23,7 @@ si le câblage marche, en une soirée.
 | [`boite_secouee/`](boite_secouee/boite_secouee.ino) | Pour s'amuser : on secoue la boîte, la bande fait une boule à neige puis un dé s'affiche (accéléromètre de la CoreS3) |
 | [`harpe_magique/`](harpe_magique/harpe_magique.ino) | Pour s'amuser : la main au-dessus du capteur de proximité joue des notes douces (gamme pentatonique), la bande et l'écran prennent leur couleur |
 | [`bille_qui_roule/`](bille_qui_roule/bille_qui_roule.ino) | Pour s'amuser : on penche la boîte, une bille roule à l'écran et attrape des étoiles, traînée de lumière sur la bande (sans score ni chrono) |
+| [`ciel_magique/`](ciel_magique/ciel_magique.ino) | Pour s'amuser : lumière éteinte ou main sur le haut de la boîte, la nuit tombe, les étoiles et la Grande Ourse apparaissent ; le soleil se lève au retour de la lumière |
 
 ## 1. Ce qu'il faut acheter
 
