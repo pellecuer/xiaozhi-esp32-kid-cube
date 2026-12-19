@@ -28,8 +28,8 @@ uint8_t LtrRead(uint8_t reg) {
 
 bool StartProximity() {
     if (LtrRead(0x86) != 0x92) return false;  // PART_ID
-    LtrWrite(0x82, 0x7B);                     // PS_LED: 60 kHz, 100 % duty, 50 mA
-    LtrWrite(0x83, 0x08);                     // PS_N_PULSES: 8 pulses
+    LtrWrite(0x82, 0x7F);                     // PS_LED: 60 kHz, 100 % duty, 100 mA (reaches further)
+    LtrWrite(0x83, 0x0F);                     // PS_N_PULSES: 15 pulses
     LtrWrite(0x84, 0x00);                     // PS_MEAS_RATE: every 50 ms
     LtrWrite(0x81, 0x03);                     // PS_CONTR: active mode
     delay(20);
@@ -133,25 +133,30 @@ void MakeSprites() {
     for (int i = 0; i < 40; ++i) sky.fillCircle(random(320), random(240), 1, TFT_WHITE);
 }
 
+// The strings are horizontal, low notes at the bottom: the hand goes up and down, never sideways.
 void DrawScreen(float hand, bool present) {
     sky.pushSprite(&canvas, 0, 0);
-    const int left = 25, step = 30;
+    const int top = 55, step = 18;  // string 9 (highest) at y=55, string 0 at y=217
     for (int i = 0; i < kNoteCount; ++i) {
         string_glow[i] *= 0.9f;
-        int x = left + i * step;
-        int width = 2 + int(string_glow[i] * 8);
-        canvas.fillRect(x - width / 2, 20, width, 200, Rgb565FromHue(NoteHue(i), 120 + uint8_t(135 * string_glow[i])));
-        canvas.fillCircle(x, 20, 4, Rgb565FromHue(NoteHue(i), 255));
+        int y = top + (kNoteCount - 1 - i) * step;
+        int h = 2 + int(string_glow[i] * 6);
+        canvas.fillRect(30, y - h / 2, 260, h, Rgb565FromHue(NoteHue(i), 120 + uint8_t(135 * string_glow[i])));
     }
+    // Arrow towards the sensor, at the top edge, a little left of the centre where the camera is.
+    canvas.fillTriangle(140, 4, 128, 22, 152, 22, TFT_WHITE);
+    canvas.setTextDatum(top_left);
+    canvas.setTextColor(TFT_WHITE);
+    canvas.setTextSize(1);
+    canvas.drawString("main au-dessus d'ici", 160, 10);
     if (present) {
-        int x = left + int(hand * (kNoteCount - 1) * step);
-        canvas.fillCircle(x, 120, 16, TFT_WHITE);
-        canvas.fillCircle(x, 120, 11, Rgb565FromHue(NoteHue(int(hand * (kNoteCount - 1) + 0.5f)), 255));
+        int y = top + int((1 - hand) * (kNoteCount - 1) * step);
+        canvas.fillCircle(160, y, 13, TFT_WHITE);
+        canvas.fillCircle(160, y, 9, Rgb565FromHue(NoteHue(int(hand * (kNoteCount - 1) + 0.5f)), 255));
     } else {
-        canvas.setTextDatum(bottom_center);
-        canvas.setTextColor(TFT_WHITE);
+        canvas.setTextDatum(middle_center);
         canvas.setTextSize(2);
-        canvas.drawString("Approche ta main du haut", 160, 236);
+        canvas.drawString("Monte et descends ta main", 160, 135);
     }
     canvas.pushSprite(0, 0);
 }
@@ -208,7 +213,7 @@ void loop() {
     uint32_t now = millis();
     int raw = ReadProximity();
     float above = raw - baseline;
-    bool present = above > 40;
+    bool present = above > 25;
 
     if (!present) {
         baseline = 0.98f * baseline + 0.02f * raw;  // follow slow drift while nobody plays
@@ -217,7 +222,7 @@ void loop() {
         span = max(span, above);
         // Square root: the sensor reading grows very fast when the hand gets close.
         float hand = sqrtf(constrain(above / span, 0.0f, 1.0f));
-        hand_smooth = 0.6f * hand_smooth + 0.4f * hand;
+        hand_smooth = 0.75f * hand_smooth + 0.25f * hand;
         int note = constrain(int(hand_smooth * (kNoteCount - 1) + 0.5f), 0, kNoteCount - 1);
         if (note != last_note && now - last_pluck > 90) {
             Pluck(note);
