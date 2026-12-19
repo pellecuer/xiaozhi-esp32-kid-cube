@@ -9,7 +9,9 @@
 // 3. Change: the till opens and explains the change with a bar (what the toys cost, what comes back)
 //    and the coins to give back. "Nouveau client" starts again. No mark, no timer.
 //
-// First start: a learning mode asks for each toy and each coin in turn; put the matching card on the
+// kTwoCardTrial (below, on by default): only two cards, the ball and a 10 euro note; the other toys
+// are added with "Jouets +" and the other coins and notes are touched on the paying screen.
+// First start: a learning mode asks for each card in turn; put the matching card on the
 // reader (touch the screen to skip one). The cards are remembered in flash. Touch the screen during
 // the first 2 seconds of a later start to learn them again.
 //
@@ -259,6 +261,14 @@ const Entry kEntries[] = {
 constexpr int kEntryCount = sizeof(kEntries) / sizeof(kEntries[0]);
 constexpr int kToyCount = 8;
 
+// Trial with only two cards: card 1 is the ball (3 euros, can be put down again to buy several),
+// card 2 is a 10 euro note. Every other toy, coin and note is touched on the screen.
+// Set to false once the 19 cards are ready: the learning mode then asks for all of them.
+constexpr bool kTwoCardTrial = true;
+const int kTrialOrder[] = {2, 16};  // Ballon, Billet de 10
+int LearnCount() { return kTwoCardTrial ? 2 : kEntryCount; }
+int LearnEntry(int step) { return kTwoCardTrial ? kTrialOrder[step] : step; }
+
 Preferences prefs;
 uint8_t card_uid[kEntryCount][7];
 bool card_known[kEntryCount];
@@ -384,6 +394,7 @@ Mode mode = Mode::kLearn;
 int learn_index = 0;
 char learn_note[48] = "";
 
+bool picker_open = false;    // the toy picker drawn over the shop screen
 uint8_t basket[kToyCount];  // how many of each toy
 int total = 0;
 bool used_money[kEntryCount];  // each money card counts once per payment
@@ -399,6 +410,7 @@ void NewCustomer() {
     memset(used_money, 0, sizeof(used_money));
     paid_count = given = 0;
     led_rainbow = false;
+    picker_open = false;
     mode = Mode::kShop;
     dirty = true;
 }
@@ -411,14 +423,14 @@ void SaveCards() {
 void DrawLearn() {
     canvas.fillScreen(canvas.color565(30, 34, 52));
     Text("On apprend les cartes", kW / 2, 14, canvas.color565(250, 220, 120), top_center);
-    const Entry& e = kEntries[learn_index];
+    const Entry& e = kEntries[LearnEntry(learn_index)];
     char line[48];
     if (e.money) snprintf(line, sizeof(line), "Pose la carte : %s", e.name);
     else snprintf(line, sizeof(line), "Pose la carte : %s (%d €)", e.name, e.value);
     Text(line, kW / 2, 90, TFT_WHITE, top_center);
     if (e.money) DrawMoney(kW / 2 - MoneyWidth(e.value) / 2, 120, e.value);
     else canvas.fillSmoothCircle(kW / 2, 138, 18, Hsv565(e.hue, 200, 230));
-    snprintf(line, sizeof(line), "Carte %d sur %d", learn_index + 1, kEntryCount);
+    snprintf(line, sizeof(line), "Carte %d sur %d", learn_index + 1, LearnCount());
     Text(line, kW / 2, 180, canvas.color565(170, 170, 200), top_center);
     Text("Touche l'écran pour passer celle-ci", kW / 2, 206, canvas.color565(170, 170, 200), top_center);
     Text(learn_note, kW / 2, 60, canvas.color565(250, 140, 120), top_center);
@@ -449,15 +461,38 @@ void DrawShop() {
         ++row;
     }
     if (!row) Text("Le panier est vide", 104, 110, canvas.color565(150, 150, 160), top_center);
-    // Total.
-    canvas.fillSmoothRoundRect(210, 40, 104, 120, 14, canvas.color565(60, 70, 100));
-    Text("Total", 262, 50, canvas.color565(250, 220, 120), top_center);
+    // Total, then the buttons.
+    canvas.fillSmoothRoundRect(210, 36, 104, 88, 14, canvas.color565(60, 70, 100));
+    Text("Total", 262, 42, canvas.color565(250, 220, 120), top_center);
     char s[12];
     snprintf(s, sizeof(s), "%d", total);
-    Text(s, 262, 100, TFT_WHITE, middle_center, kBig);
-    Text("euros", 262, 130, TFT_WHITE, top_center);
-    if (total > 0) Button(210, 176, 104, 52, "Payer", canvas.color565(70, 170, 100));
+    Text(s, 262, 82, TFT_WHITE, middle_center, kBig);
+    Text("euros", 262, 104, TFT_WHITE, top_center);
+    Button(210, 130, 104, 42, "Jouets +", canvas.color565(90, 140, 220));
+    if (total > 0) Button(210, 180, 104, 48, "Payer", canvas.color565(70, 170, 100));
+    if (picker_open) {
+        // Toy picker: eight tiles, touch one to put it in the basket.
+        canvas.fillSmoothRoundRect(4, 34, kW - 8, kH - 38, 16, canvas.color565(60, 70, 100));
+        for (int i = 0; i < kToyCount; ++i) {
+            int x = 10 + (i % 4) * 76, y = 42 + (i / 4) * 96;
+            canvas.fillSmoothRoundRect(x, y, 70, 88, 12, canvas.color565(250, 246, 236));
+            canvas.fillSmoothCircle(x + 35, y + 26, 16, Hsv565(kEntries[i].hue, 200, 230));
+            Text(kEntries[i].name, x + 35, y + 50, canvas.color565(50, 50, 60), top_center);
+            snprintf(s, sizeof(s), "%d €", kEntries[i].value);
+            Text(s, x + 35, y + 68, canvas.color565(90, 90, 110), top_center);
+        }
+    }
     canvas.pushSprite(0, 0);
+}
+
+// The money that can be touched on the paying screen, in a row at the bottom.
+const int kScreenMoney[] = {1, 2, 5, 10, 20};
+constexpr int kMoneyRowY = 176;
+
+int MoneyRowX(int i) {
+    int x = 10;
+    for (int k = 0; k < i; ++k) x += MoneyWidth(kScreenMoney[k]) + 8;
+    return x;
 }
 
 void DrawPay() {
@@ -466,28 +501,33 @@ void DrawPay() {
     char s[48];
     snprintf(s, sizeof(s), "À payer : %d euros", total);
     Text(s, 10, 7, TFT_WHITE);
-    Text("Pose tes pièces et tes billets", 10, 40, canvas.color565(80, 80, 90));
+    canvas.fillSmoothRoundRect(244, 3, 72, 24, 10, canvas.color565(40, 110, 60));
+    Text("Retour", 280, 15, TFT_WHITE, middle_center);
+    Text("Pose ou touche tes sous", 10, 38, canvas.color565(80, 80, 90));
     // What has been given, laid out on the counter.
-    int x = 10, y = 66;
+    int x = 10, y = 60;
     for (int i = 0; i < paid_count; ++i) {
         int w = MoneyWidth(paid_values[i]);
         if (x + w > 200) {
             x = 10;
-            y += 40;
+            y += 36;
         }
+        if (y > 130) break;
         DrawMoney(x, y, paid_values[i]);
         x += w;
     }
-    canvas.fillSmoothRoundRect(210, 40, 104, 120, 14, canvas.color565(60, 70, 100));
-    Text("Donné", 262, 50, canvas.color565(250, 220, 120), top_center);
+    canvas.fillSmoothRoundRect(210, 38, 104, 104, 14, canvas.color565(60, 70, 100));
+    Text("Donné", 262, 46, canvas.color565(250, 220, 120), top_center);
     snprintf(s, sizeof(s), "%d", given);
-    Text(s, 262, 100, TFT_WHITE, middle_center, kBig);
-    Text("euros", 262, 130, TFT_WHITE, top_center);
+    Text(s, 262, 90, TFT_WHITE, middle_center, kBig);
+    Text("euros", 262, 114, TFT_WHITE, top_center);
+    // Touchable coins and notes.
+    canvas.fillRect(0, kMoneyRowY - 6, kW, 44, canvas.color565(235, 228, 210));
+    for (int i = 0; i < 5; ++i) DrawMoney(MoneyRowX(i), kMoneyRowY, kScreenMoney[i]);
     if (given < total) {
         snprintf(s, sizeof(s), "Il manque %d euros", total - given);
-        Text(s, 105, 214, canvas.color565(200, 90, 80), top_center);
+        Text(s, kW / 2, 220, canvas.color565(200, 90, 80), top_center);
     }
-    Button(210, 176, 104, 52, "Retour", canvas.color565(150, 150, 165));
     canvas.pushSprite(0, 0);
 }
 
@@ -538,15 +578,34 @@ void DrawChange() {
     canvas.pushSprite(0, 0);
 }
 
+void AddToy(int e) {
+    ++basket[e];
+    total += kEntries[e].value;
+    Play(beep, kBeepLen);
+    Glow(kEntries[e].hue);
+    dirty = true;
+}
+
+void AddMoney(int value) {
+    if (paid_count >= 24) return;
+    paid_values[paid_count++] = value;
+    given += value;
+    Play(tink, kBeepLen);
+    Glow(9000);
+    if (given >= total) change_at = millis() + 700;
+    dirty = true;
+}
+
 void OnCard(const uint8_t* uid, uint8_t len) {
     if (mode == Mode::kLearn) {
         int known = EntryFor(uid, len);
-        if (known >= 0 && known != learn_index) {
+        int target = LearnEntry(learn_index);
+        if (known >= 0 && known != target) {
             snprintf(learn_note, sizeof(learn_note), "Cette carte est déjà : %s", kEntries[known].name);
         } else {
-            memset(card_uid[learn_index], 0, 7);
-            memcpy(card_uid[learn_index], uid, len);
-            card_known[learn_index] = true;
+            memset(card_uid[target], 0, 7);
+            memcpy(card_uid[target], uid, len);
+            card_known[target] = true;
             learn_note[0] = 0;
             Play(beep, kBeepLen);
             Glow(21000);
@@ -558,20 +617,11 @@ void OnCard(const uint8_t* uid, uint8_t len) {
     int e = EntryFor(uid, len);
     if (e < 0) return;
     const Entry& entry = kEntries[e];
-    if (mode == Mode::kShop && !entry.money) {
-        ++basket[e];
-        total += entry.value;
-        Play(beep, kBeepLen);
-        Glow(entry.hue);
-        dirty = true;
-    } else if (mode == Mode::kPay && entry.money && !used_money[e] && paid_count < 24) {
+    if (mode == Mode::kShop && !entry.money && !picker_open) {
+        AddToy(e);
+    } else if (mode == Mode::kPay && entry.money && !used_money[e] && !change_at) {
         used_money[e] = true;
-        paid_values[paid_count++] = entry.value;
-        given += entry.value;
-        Play(tink, kBeepLen);
-        Glow(9000);
-        if (given >= total) change_at = millis() + 700;
-        dirty = true;
+        AddMoney(entry.value);
     }
 }
 
@@ -582,7 +632,17 @@ void OnTouch(int x, int y) {
             learn_note[0] = 0;
             break;
         case Mode::kShop:
-            if (total > 0 && In(x, y, 210, 176, 104, 52)) {
+            if (picker_open) {
+                for (int i = 0; i < kToyCount; ++i) {
+                    if (In(x, y, 10 + (i % 4) * 76, 42 + (i / 4) * 96, 70, 88)) {
+                        AddToy(i);
+                        break;
+                    }
+                }
+                picker_open = false;
+            } else if (In(x, y, 210, 130, 104, 42)) {
+                picker_open = true;
+            } else if (total > 0 && In(x, y, 210, 180, 104, 48)) {
                 mode = Mode::kPay;
             } else if (x < 204 && y >= kListY) {  // take one toy back
                 int row = (y - kListY) / kRowH, r = 0;
@@ -597,11 +657,18 @@ void OnTouch(int x, int y) {
             }
             break;
         case Mode::kPay:
-            if (In(x, y, 210, 176, 104, 52)) {  // back to the shop, the money goes back too
+            if (In(x, y, 244, 0, 76, 30)) {  // back to the shop, the money goes back too
                 memset(used_money, 0, sizeof(used_money));
                 paid_count = given = 0;
                 change_at = 0;
                 mode = Mode::kShop;
+            } else if (!change_at) {
+                for (int i = 0; i < 5; ++i) {
+                    if (In(x, y, MoneyRowX(i), kMoneyRowY, MoneyWidth(kScreenMoney[i]), 34)) {
+                        AddMoney(kScreenMoney[i]);
+                        break;
+                    }
+                }
             }
             break;
         case Mode::kChange:
@@ -690,7 +757,7 @@ void loop() {
         }
     }
 
-    if (mode == Mode::kLearn && learn_index >= kEntryCount) {
+    if (mode == Mode::kLearn && learn_index >= LearnCount()) {
         SaveCards();
         NewCustomer();
     }
