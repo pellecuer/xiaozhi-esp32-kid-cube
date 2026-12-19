@@ -415,6 +415,40 @@ module bumper() {
     }
 }
 
+/* ================= Coque souple intégrale (option) ================= */
+// Comme une coque de téléphone : TPU souple (85A de préférence) enfilé sur la base,
+// coins renforcés, lèvre sous le fond. Remplace le pare-chocs (bumper).
+SLV_T = 2; SLV_CORNER = 3.5; SLV_LIP = 7;
+module sleeve() {
+    difference() {
+        union() {
+            translate([0, 0, -SLV_T]) linear_extrude(H_BASE + SLV_T) offset(SLV_T) outline();
+            for (c = [[R_OUT, R_OUT, -1, -1], [W - R_OUT, R_OUT, 1, -1], [R_OUT, D - R_OUT, -1, 1], [W - R_OUT, D - R_OUT, 1, 1]])
+                translate([c[0], c[1], -SLV_T]) intersection() {
+                    cylinder(r = R_OUT + SLV_CORNER, h = H_BASE + SLV_T, $fn = 96);
+                    translate([c[2] < 0 ? -50 : 0, c[3] < 0 ? -50 : 0, 0]) cube([50, 50, H_BASE + SLV_T]);
+                }
+        }
+        translate([0, 0, 0]) linear_extrude(H_BASE + 1) offset(0.2) outline();       // la base (serrage par l'élasticité)
+        translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);    // grande ouverture sous le fond
+        // façade : écran, grille, micros, plaque de thème
+        sl_cut_y(-10, [MXc - M5_GLASS / 2 - 3.5, MZc - M5_GLASS / 2 - 3.5], [MXc + M5_GLASS / 2 + 3.5, MZc + M5_GLASS / 2 + 3.5], 6);
+        sl_cut_y(-10, [72, 13], [91, 41], 3);
+        sl_cut_y(-10, [mX(-18), MZ0 + M5_W - 1], [mX(14), MZ0 + M5_W + 4], 1.5);
+        sl_cut_y(-10, [PLATE[0] - 2, PLATE[2] - 2], [PLATE[1] + 2, H_BASE + 5], 4);
+        // côté gauche : USB-C, bouton marche et son pictogramme
+        translate([-10, 0, 0]) rotate([90, 0, 90]) linear_extrude(14) translate([2, 24]) rrect(25, 31, 6);
+        // côté droit : haut-parleur
+        translate([W - 4, SPK_POS[0], SPK_POS[1]]) rotate([0, 90, 0]) cylinder(r = 15, h = 14);
+        // arrière : tiroir du Pi et aérations
+        translate([PI_X0 - 10, D - 4, -SLV_T - 1]) cube([PI_OPEN[0] + 20, 14, FLOOR + PI_OPEN[1] + 7 + SLV_T + 1]);
+        translate([38, D - 4, 42]) cube([W - 76, 14, 22]);
+    }
+}
+module sl_cut_y(y0, p0, p1, r) {   // ouverture rectangulaire arrondie dans une face avant/arrière
+    translate([0, y0, 0]) rotate([-90, 0, 0]) mirror([0, 1, 0]) linear_extrude(14) translate([p0[0], p0[1]]) rrect(p1[0] - p0[0], p1[1] - p0[1], r);
+}
+
 /* ================= Bride du module ================= */
 module clamp() {
     difference() {
@@ -538,6 +572,7 @@ else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[
 else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_tray();
 else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
 else if (part == "test_coupon") test_coupon();
+else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
 else if (part == "module_ref") m5_module_ref();
 else if (part == "units_ref") units_ref();
@@ -549,3 +584,4 @@ else if (part == "clamp_asm") clamp();
 else if (part == "plunger_asm") plunger();
 else if (part == "pi_tray_asm") pi_tray();
 else if (part == "theme_plate_asm") theme_plate();
+else if (part == "sleeve_asm") sleeve();

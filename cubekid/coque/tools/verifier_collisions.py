@@ -14,7 +14,7 @@ import trimesh
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAD = os.path.join(HERE, "cubekid_coque.scad")
-PARTS = ["base", "theme_plate_asm", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pi_tray_asm", "units_ref"]
+PARTS = ["base", "theme_plate_asm", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pi_tray_asm", "sleeve_asm", "units_ref"]
 MXC, WALL, YF, MZC = 44, 3, 11.2, 33   # doivent suivre cubekid_coque.scad
 
 tmp = tempfile.mkdtemp()
@@ -57,6 +57,8 @@ for u in units:
 names = list(parts)
 for i, n1 in enumerate(names):
     for n2 in names[i + 1:]:
+        if {n1, n2} == {"bumper_asm", "sleeve_asm"}:   # deux variantes, l'une ou l'autre
+            continue
         v = inter(parts[n1], parts[n2])
         if v > 0.01:
             ok = False

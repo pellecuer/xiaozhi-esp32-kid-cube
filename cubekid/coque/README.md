@@ -23,6 +23,7 @@ ce dossier contient les sources.
 | `lid.stl` | PETG | Face du dessus vers le haut |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux, 2 parois en mode « vase » possible |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, à enfiler sous la base |
+| `sleeve.stl` | TPU 85A ou 95A | Coque souple intégrale, comme une coque de téléphone : remplace le pare-chocs |
 | `clamp.stl` | PETG | Bride qui plaque le module contre la façade |
 | `plunger.stl` | PETG | Gros bouton marche (Ø 12) qui pousse le bouton d'alimentation, clipsé par l'extérieur |
 | `plaque_*.stl` | PETG, 2 couleurs | Plaque de façade interchangeable : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm pour le relief |
