@@ -340,8 +340,9 @@ Notées pendant les essais, à ne pas coder dans la V1.
   - **En voyage**, il se loge dans un emplacement prévu dans la coque 3D, ou s'accroche à la boîte avec une fixation spéciale
     (glissière ou clip), alimenté par une prise USB de voiture d'au moins 3 A. Il peut alors créer son propre Wi-Fi pour la boîte
     et passer par le partage de connexion du téléphone pour l'IA cloud.
-  - **Peu de chaleur et silence** : refroidissement passif de préférence (boîtier aluminium qui sert de dissipateur,
-    aérations dans la coque), pas de ventilateur bruyant ; garder la partie chaude loin des mains de l'enfant.
+  - **Peu de chaleur et silence** : pas de boîtier aluminium (trop cher, écarté par le parent). Petits dissipateurs à coller
+    sur les puces (quelques euros) et aérations dans la coque PETG. Le ventilateur officiel du Pi 5 reste une option :
+    il ne tourne que quand il fait chaud. Garder la partie chaude loin des mains de l'enfant.
   - **La boîte retrouve le Pi toute seule** dans les deux cas : réseaux Wi-Fi mémorisés et découverte automatique
     (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
   - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
