@@ -23,9 +23,13 @@ ce dossier contient les sources.
 | `lid.stl` | PETG | Face du dessus vers le haut |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux, 2 parois en mode « vase » possible |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, à enfiler sous la base |
-| `sleeve.stl` | TPU 85A ou 95A | Coque souple intégrale, comme une coque de téléphone : remplace le pare-chocs |
+| `sleeve.stl` | TPU 85A ou 95A | Coque souple intégrale, comme une coque de téléphone : remplace le pare-chocs. Deux passants au dos pour la poignée |
 | `clamp.stl` | PETG | Bride qui plaque le module contre la façade |
-| `plunger.stl` | PETG | Gros bouton marche (Ø 12) qui pousse le bouton d'alimentation, clipsé par l'extérieur |
+| `plunger.stl` | PETG | Gros bouton marche (Ø 12) qui pousse le bouton d'alimentation, glissé par l'extérieur |
+| `pwr_clip.stl` | PETG ou TPU 95A | Fourchette clipsée sur la tige du bouton marche, à l'intérieur : le chapeau devient imperdable |
+| `poignee.stl` | TPU 95A | Sangle de 218 mm (en diagonale sur un plateau de 220) : passe dans les passants au dos de la coque souple, bloquée par ses picots |
+| `pochette.stl` / `pochette_capuchon.stl` | TPU 85A ou 95A | Pochette pour les 30 cartes, avec capuchon ; son passant se glisse sur la poignée |
+| `cale.stl` | PETG | Cale d'inclinaison de 12° (avant relevé) pour mieux voir l'écran ; prévue pour la coque souple |
 | `plaque_*.stl` | PETG, 2 couleurs | Plaque de façade interchangeable : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm pour le relief |
 | `pi_tray.stl` / `pi_blank.stl` | PETG | Tiroir Raspberry Pi 4/5 ou cache plein |
 

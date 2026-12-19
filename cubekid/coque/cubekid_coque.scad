@@ -2,8 +2,9 @@
 //
 // Usage :
 //   openscad -o base.stl -D 'part="base"' cubekid_coque.scad
-//   parties : assembly, base, lid, diffuser, bumper, clamp, plunger,
-//             pi_tray, pi_blank, test_coupon
+//   parties : assembly, base, lid, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
+//             pi_tray, pi_blank, test_coupon, theme_plate, poignee, pochette,
+//             pochette_capuchon, cale
 //   (assembly montre aussi les modèles officiels M5Stack si ref/ est rempli,
 //    voir tools/fetch_ref.sh)
 //
@@ -49,7 +50,7 @@ BTN_BEZEL= 36;    // diamètre de la collerette (pour l'encombrement)
 BTN_NUT  = 36;    // écrou ou bague sous le couvercle
 BTN_DEPTH= 42;    // profondeur sous le couvercle : couvre aussi les boutons lumineux 30 mm à écrou
 BTN_Y    = 89;
-BTN_X    = [42, 80, 118];                 // Histoire, Jeu, Créer
+BTN_X    = [38, 80, 122];                 // Histoire, Jeu, Créer : 6 mm entre collerettes
 PARLE    = [129, 40];                     // bouton Parle, sur le dessus aussi
 CARD     = [90, 56];                      // zone carte (carte 85,6 x 54)
 CARD_POS = [20, 6];                       // coin avant gauche de la zone carte
@@ -428,6 +429,7 @@ module sleeve() {
                     cylinder(r = R_OUT + SLV_CORNER, h = H_BASE + SLV_T, $fn = 96);
                     translate([c[2] < 0 ? -50 : 0, c[3] < 0 ? -50 : 0, 0]) cube([50, 50, H_BASE + SLV_T]);
                 }
+            for (x = LUG_X) sleeve_lug(x);
         }
         translate([0, 0, 0]) linear_extrude(H_BASE + 1) offset(0.2) outline();       // la base (serrage par l'élasticité)
         translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);    // grande ouverture sous le fond
@@ -445,6 +447,106 @@ module sleeve() {
         translate([38, D - 4, 42]) cube([W - 76, 14, 22]);
     }
 }
+// Passants de la poignée, au dos, de part et d'autre des aérations (hors du tiroir du Pi).
+// La sangle (poignee) traverse chaque passant, fait le tour de son bout et se bloque par un
+// picot qui traverse la paroi du passant et la sangle.
+LUG_X   = [25, W - 25];        // centres des passants
+LUG_L   = 24;                  // longueur (X)
+STRAP   = [20, 2.4];           // sangle : largeur, épaisseur
+LUG_TUN = [STRAP[0] + 1, STRAP[1] + 1.1];   // tunnel : hauteur (Z), épaisseur (Y)
+LUG_Z0  = 40;                  // bas du chanfrein à 45° (au-dessus de l'ouverture du tiroir)
+PEG_D   = 3.6;                 // picot de la sangle ; trous à 3,8
+function lug_y0() = D + SLV_T;
+function lug_zc() = H_BASE - 1.5 - LUG_TUN[0] / 2;
+module sleeve_lug(xc) {
+    y0 = lug_y0(); ye = y0 + LUG_TUN[1] + 3;
+    translate([xc - LUG_L / 2, 0, 0]) difference() {
+        rotate([90, 0, 90]) linear_extrude(LUG_L)
+            polygon([[y0 - 0.8, LUG_Z0], [ye, LUG_Z0 + (ye - y0 + 0.8)], [ye, H_BASE], [y0 - 0.8, H_BASE]]);
+        translate([-1, y0, lug_zc() - LUG_TUN[0] / 2]) cube([LUG_L + 2, LUG_TUN[1], LUG_TUN[0]]);
+        translate([LUG_L / 2, y0 + LUG_TUN[1] - 0.1, lug_zc()]) rotate([-90, 0, 0]) cylinder(d = PEG_D + 0.2, h = 5);
+    }
+}
+
+/* ================= Poignée (sangle TPU, à plat) ================= */
+// Longueur entre les trous centraux : écart des passants + mou pour la main.
+HANDLE_SLACK = 20;
+STRAP_TAIL   = 4 + LUG_L / 2 + (LUG_TUN[1] + 3 + STRAP[1]) + 3 + LUG_L / 2;   // du picot au trou
+function strap_mid() = (LUG_X[1] - LUG_X[0]) + HANDLE_SLACK;
+function strap_len() = strap_mid() + 2 * (STRAP_TAIL + 4);
+module poignee() {
+    L = strap_len();
+    difference() {
+        translate([0, -STRAP[0] / 2]) linear_extrude(STRAP[1]) rrect(L, STRAP[0], 4);
+        // 3 trous de réglage de chaque côté (pas de 6 mm)
+        for (e = [0, 1], k = [-1 : 1]) translate([e == 0 ? 4 + STRAP_TAIL + 6 * k : L - 4 - STRAP_TAIL - 6 * k, 0, -1])
+            cylinder(d = PEG_D + 0.2, h = STRAP[1] + 2);
+    }
+    // picots aux deux bouts (traversent la paroi du passant puis la sangle)
+    for (x = [4, L - 4]) translate([x, 0, STRAP[1] - 0.01]) {
+        cylinder(d = PEG_D, h = 3 + STRAP[1] - 0.4);
+        translate([0, 0, 3 + STRAP[1] - 0.4]) cylinder(d1 = PEG_D, d2 = PEG_D - 0.8, h = 0.4);
+    }
+}
+
+/* ================= Pochette à cartes (TPU) ================= */
+// 30 cartes NTAG215 au format carte bancaire (85,6 x 54, environ 0,9 mm chacune).
+// Les cartes dépassent de 8 mm pour être saisies ; un capuchon s'emboîte par-dessus.
+// Un passant au dos se glisse sur la poignée : les cartes voyagent avec la boîte.
+POUCH_IN = [89, 29, 46];       // intérieur (X, Y, Z)
+POUCH_T  = 2;
+function pouch_out() = [POUCH_IN[0] + 2 * POUCH_T, POUCH_IN[1] + 2 * POUCH_T, POUCH_IN[2] + POUCH_T];
+module pochette() {
+    o = pouch_out();
+    difference() {
+        union() {
+            linear_extrude(o[2]) rrect(o[0], o[1], 4);
+            // passant pour la sangle, au dos
+            translate([6, o[1] - 0.01, 0]) cube([o[0] - 12, LUG_TUN[1] + 2, 8 + LUG_TUN[0] + 2]);
+        }
+        translate([POUCH_T, POUCH_T, POUCH_T]) linear_extrude(o[2]) rrect(POUCH_IN[0], POUCH_IN[1], 2);
+        translate([0, o[1], 8]) cube([o[0], LUG_TUN[1], LUG_TUN[0]]);
+        // encoche pour le pouce, devant
+        translate([o[0] / 2, -1, o[2]]) rotate([-90, 0, 0]) scale([1.4, 1, 1]) cylinder(r = 12, h = POUCH_T + 2);
+    }
+}
+module pochette_capuchon() {
+    o = pouch_out();
+    h = 14 + 8 + 2;    // 14 mm d'emboîtement, 8 mm de cartes, 2 mm de marge
+    difference() {
+        linear_extrude(h + POUCH_T) offset(0.15 + POUCH_T) rrect(o[0], o[1], 4);
+        translate([0, 0, POUCH_T]) linear_extrude(h + 1) offset(0.15) rrect(o[0], o[1], 4);
+    }
+}
+
+/* ================= Cale d'inclinaison (sous la boîte, avant relevé) ================= */
+// Incline la boîte de CALE_TILT vers l'arrière : l'écran regarde vers le visage de l'enfant.
+// Prévue pour la coque souple (le pare-chocs y entre aussi, avec 2 mm de jeu).
+// Le centre est ouvert : accès à l'interrupteur de la DinBase et aux aérations du fond.
+CALE_TILT = 12;
+CALE_MIN  = 2.5;       // épaisseur à l'arrière
+CALE_RIM  = 8;         // hauteur du rebord au-dessus de l'assise
+CALE_FIT  = SLV_CORNER + 0.5;   // poche à 4 mm de la base : coque souple + 0,5 mm de jeu
+CALE_PIV  = D + CALE_FIT + 3;
+module cale_frame() {   // repère boîte -> repère cale (assise sous la coque souple)
+    translate([0, CALE_PIV, CALE_MIN]) rotate([-CALE_TILT, 0, 0]) translate([0, -CALE_PIV, SLV_T]) children();
+}
+module cale() {
+    difference() {
+        intersection() {
+            cale_frame() translate([0, 0, -200]) linear_extrude(200 - SLV_T + CALE_RIM) offset(CALE_FIT + 3) outline();
+            translate([-50, -50, 0]) cube([W + 100, D + 100, 100]);
+        }
+        cale_frame() translate([0, 0, -SLV_T]) linear_extrude(100) offset(CALE_FIT) outline();
+        cale_frame() translate([0, 0, -300]) linear_extrude(400) outline(16);
+        // évidement par-dessous : parois et assise de 3 mm (ponts de 23 mm au plus)
+        intersection() {
+            cale_frame() translate([0, 0, -300]) linear_extrude(300 - SLV_T - 3) difference() { offset(CALE_FIT) outline(); outline(19); }
+            translate([-50, -50, -1]) cube([W + 100, D + 100, 100]);
+        }
+    }
+}
+
 module sl_cut_y(y0, p0, p1, r) {   // ouverture rectangulaire arrondie dans une face avant/arrière
     translate([0, y0, 0]) rotate([-90, 0, 0]) mirror([0, 1, 0]) linear_extrude(14) translate([p0[0], p0[1]]) rrect(p1[0] - p0[0], p1[1] - p0[1], r);
 }
@@ -462,23 +564,37 @@ module clamp() {
 }
 
 /* ================= Poussoir du bouton d'alimentation ================= */
-// Gros bouton marche : chapeau de 12 mm qui dépasse de 1 mm, tige clipsée par l'extérieur
-// (deux ergots fendus passent le guide puis s'écartent), pointe à 0,5 mm du bouton de la CoreS3.
+// Gros bouton marche : chapeau de 12 mm qui dépasse de 1 mm, tige glissée par l'extérieur,
+// pointe à 0,5 mm du bouton de la CoreS3. Imperdable : une fourchette (pwr_clip) se clipse
+// dans la gorge de la tige, à l'intérieur de la boîte (couvercle retiré). Elle bute contre
+// le guide et empêche d'arracher le chapeau ; on ne la démonte qu'en ouvrant la boîte.
 PWR_CAP = 12;
+PWR_GROOVE = [12.6, 14.4];   // gorge (X) qui reçoit la fourchette
+PWR_CLIP_T = 1.6;
 module plunger() {
     translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) difference() {
         union() {
-            cylinder(d = PWR_CAP, h = 2.2);                          // chapeau (X -1 .. 1.2)
-            cylinder(d = 6.0, h = 13.6);                             // tige dans le guide (jusqu'à X 12.6)
-            translate([0, 0, 13.6]) cylinder(d1 = 7.4, d2 = 6.0, h = 1.2);   // ergots
-            translate([0, 0, 14.8]) cylinder(d = 3.5, h = MX0 - 0.5 + 1 - 14.8);
+            cylinder(d = PWR_CAP, h = 2.2);                                          // chapeau (X -1 .. 1.2)
+            cylinder(d = 6.0, h = PWR_GROOVE[0] + 1);                                // tige dans le guide
+            translate([0, 0, PWR_GROOVE[0] + 1]) cylinder(d = 3.6, h = PWR_GROOVE[1] - PWR_GROOVE[0]);   // gorge
+            translate([0, 0, PWR_GROOVE[1] + 1]) cylinder(d = 6.0, h = 0.6);         // épaulement
+            translate([0, 0, PWR_GROOVE[1] + 1.6]) cylinder(d = 3.5, h = MX0 - 0.5 - PWR_GROOVE[1] - 0.6);
         }
-        translate([-0.7, -5, 8]) cube([1.4, 10, 7.0]);               // fente : les ergots se serrent au montage
-        translate([0, 0, -0.01]) linear_extrude(0.5) {               // pictogramme marche/arrêt sur le chapeau
+        translate([0, 0, -0.01]) linear_extrude(0.5) {                               // pictogramme marche/arrêt
             difference() { circle(r = 3.4); circle(r = 2.5); translate([-1.2, 0]) square([2.4, 4]); }
             translate([-0.45, -0.3]) square([0.9, 4.0]);
         }
     }
+}
+// fourchette en U ouverte vers le bas, posée par le haut sur la gorge (PETG ou TPU 95A)
+module pwr_clip() {
+    translate([PWR_GROOVE[0] + 0.1, PWR_C[0], PWR_C[1]]) rotate([90, 0, 90]) linear_extrude(PWR_CLIP_T)
+        difference() {
+            translate([-5, -3.2]) rrect(10, 9.2, 1.5);
+            translate([-1.6, -4]) square([3.2, 4]);               // entrée plus étroite : clipsage sur la gorge 3,6
+            circle(d = 3.7, $fn = 32);
+            polygon([[-2.6, -3.3], [2.6, -3.3], [1.6, -2.3], [-1.6, -2.3]]);   // chanfrein d'entrée
+        }
 }
 
 /* ================= Tiroir Raspberry Pi ================= */
@@ -556,6 +672,7 @@ module assembly() {
     color("#2f3337") bumper();
     color("#777") clamp();
     color("#777") plunger();
+    color("#777") pwr_clip();
     color("#777") pi_tray();
     color("#c9b6e4") theme_plate();
     if (show_ref) { m5_module_ref(); units_ref(); }
@@ -573,6 +690,11 @@ else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi
 else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
 else if (part == "test_coupon") test_coupon();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
+else if (part == "pwr_clip") rotate([0, 90, 0]) translate([-PWR_GROOVE[0] - 0.1 - PWR_CLIP_T, 0, 0]) pwr_clip();
+else if (part == "poignee") poignee();
+else if (part == "pochette") pochette();
+else if (part == "pochette_capuchon") pochette_capuchon();
+else if (part == "cale") cale();
 else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
 else if (part == "module_ref") m5_module_ref();
 else if (part == "units_ref") units_ref();
@@ -585,3 +707,4 @@ else if (part == "plunger_asm") plunger();
 else if (part == "pi_tray_asm") pi_tray();
 else if (part == "theme_plate_asm") theme_plate();
 else if (part == "sleeve_asm") sleeve();
+else if (part == "pwr_clip_asm") pwr_clip();

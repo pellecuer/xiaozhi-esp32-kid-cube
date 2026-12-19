@@ -14,12 +14,13 @@ import trimesh
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAD = os.path.join(HERE, "cubekid_coque.scad")
-PARTS = ["base", "theme_plate_asm", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pi_tray_asm", "sleeve_asm", "units_ref"]
+EXTRA = ["cale"]
+PARTS = ["base", "theme_plate_asm", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pwr_clip_asm", "pi_tray_asm", "sleeve_asm", "units_ref"]
 MXC, WALL, YF, MZC = 44, 3, 11.2, 33   # doivent suivre cubekid_coque.scad
 
 tmp = tempfile.mkdtemp()
 procs = [subprocess.Popen(["openscad", "-o", f"{tmp}/{p}.stl", "-D", f'part="{p}"', SCAD],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for p in PARTS]
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for p in PARTS + EXTRA]
 for proc in procs:
     proc.wait()
 
@@ -70,4 +71,19 @@ for dy, dz in [(10, z) for z in range(0, 40, 2)] + [(y, 0) for y in range(0, 11,
     if inter(m, obstacles) > 0.01:
         ok = False
         print(f"mise en place bloquée en dy={dy} dz={dz}")
+# cale d'inclinaison : la boîte en coque souple posée dessus (repère cale_frame du .scad)
+TILT, CALE_MIN, SLV_T, PIV = 12.0, 2.5, 2.0, 120 + 4.0 + 3   # doivent suivre cubekid_coque.scad
+a = np.radians(-TILT)
+R = np.array([[1, 0, 0, 0], [0, np.cos(a), -np.sin(a), 0], [0, np.sin(a), np.cos(a), 0], [0, 0, 0, 1]])
+def tr(x, y, z):
+    m = np.eye(4); m[:3, 3] = [x, y, z]; return m
+Tc = tr(0, PIV, CALE_MIN) @ R @ tr(0, -PIV, SLV_T)
+cale = load(f"{tmp}/cale.stl")
+for name in ("base", "sleeve_asm", "bumper_asm", "pi_tray_asm", "plunger_asm"):
+    m = parts[name].copy(); m.apply_transform(Tc @ tr(0, 0, 0.05))   # posée : contact plan contre plan
+    v = inter(cale, m)
+    ok &= v < 0.01
+    print(f"cale / {name:13s} {v:8.2f} mm3")
+m = parts["sleeve_asm"].copy(); m.apply_transform(Tc @ tr(0, 0, -0.3))
+print("coque souple posée sur la cale :", "oui" if inter(cale, m) > 1 else "NON (elle flotte)")
 print("OK : aucune collision" if ok else "ÉCHEC")
