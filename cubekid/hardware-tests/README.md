@@ -31,6 +31,7 @@ si le câblage marche, en une soirée.
 | [`batterie/`](batterie/batterie.ino) | Pour s'amuser : on tapote la boîte, chaque tape joue un tambour selon le côté tapé (ou les 4 pads de l'écran), avec un flash de couleur |
 | [`aquarium/`](aquarium/aquarium.ino) | Pour s'amuser : des poissons suivent le doigt, l'eau et les bulles suivent l'inclinaison, la bande ondule en bleu-vert ; formes lissées |
 | [`toupie/`](toupie/toupie.ino) | Pour s'amuser : on fait tourner la boîte à plat, les couleurs tourbillonnent selon la vitesse et le sens, une petite mélodie accélère puis ralentit |
+| [`couleurs_echo/`](couleurs_echo/couleurs_echo.ino) | Pour s'amuser : la boîte montre une suite de couleurs et de notes, l'enfant la refait sur 4 zones ; une erreur fait juste rejouer la suite, ni score ni chrono |
 
 ## 1. Ce qu'il faut acheter
 
