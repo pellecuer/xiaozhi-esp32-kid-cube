@@ -341,7 +341,7 @@ uint16_t Hsv565(uint16_t hue, uint8_t sat, uint8_t val) {
     return canvas.color565((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
 }
 
-void Text(const char* s, int x, int y, uint16_t colour, textdatum_t datum = top_left, const lgfx::IFont* font = nullptr) {
+void Text(const char* s, int x, int y, uint16_t colour, uint8_t datum = top_left, const lgfx::IFont* font = nullptr) {
     canvas.setFont(font ? font : kText);
     canvas.setTextDatum(datum);
     canvas.setTextColor(colour);
