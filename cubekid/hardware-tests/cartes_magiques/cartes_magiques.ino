@@ -1,6 +1,6 @@
 // CubeKid, just for fun: "cartes magiques". Put an NFC card on the RFID2 reader (Port A) and the box
 // shows a drawing, plays a short tune and lights the LED strip (Port B). Each card always gives the
-// same surprise: it is chosen from the card UID, so no setup is needed.
+// same surprise: cards get the surprises in the order they are first shown, no setup needed.
 //
 // Without the RFID2 reader, touching the screen plays a random surprise instead.
 //
@@ -10,6 +10,7 @@
 
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
+#include <Preferences.h>
 
 namespace {
 
@@ -455,10 +456,44 @@ void StepLeds(uint32_t now) {
     ShowStrip();
 }
 
+// Cards get the surprises in the order they are first seen (first card: sun, second: moon...),
+// remembered in flash so a card keeps its surprise after a restart. Hashing the UID gave the same
+// surprise to every card: NTAG215 cards of one batch have very close UIDs.
+constexpr int kMaxCards = 40;
+uint8_t known[kMaxCards][7];
+uint8_t known_count = 0;
+Preferences prefs;
+
+void LoadCards() {
+    prefs.begin("cartes", false);
+    known_count = prefs.getUChar("count", 0);
+    if (known_count > kMaxCards) known_count = 0;
+    if (known_count) prefs.getBytes("uids", known, sizeof(known));
+}
+
 int SurpriseFor(const uint8_t* uid, uint8_t len) {
-    uint32_t h = 2166136261u;  // FNV-1a: the same card always gives the same surprise
-    for (uint8_t i = 0; i < len; ++i) h = (h ^ uid[i]) * 16777619u;
-    return h % kSurpriseCount;
+    uint8_t key[7] = {0};
+    memcpy(key, uid, len);
+    for (int i = 0; i < known_count; ++i) {
+        if (memcmp(known[i], key, 7) == 0) return i % kSurpriseCount;
+    }
+    int index = known_count % kMaxCards;
+    memcpy(known[index], key, 7);
+    if (known_count < kMaxCards) ++known_count;
+    prefs.putBytes("uids", known, sizeof(known));
+    prefs.putUChar("count", known_count);
+    return index % kSurpriseCount;
+}
+
+void ShowUid(const uint8_t* uid, uint8_t len) {
+    char hex[15];
+    for (uint8_t i = 0; i < len; ++i) sprintf(hex + i * 2, "%02X", uid[i]);
+    hex[len * 2] = '\0';
+    Serial.printf("Carte %s\n", hex);
+    M5.Display.setTextDatum(top_left);
+    M5.Display.setTextSize(1);
+    M5.Display.setTextColor(C(120, 120, 120));
+    M5.Display.drawString(hex, 4, 4);
 }
 
 bool reader_ok = false;
@@ -484,6 +519,7 @@ void setup() {
         s.show();
     }
 
+    LoadCards();
     M5.Ex_I2C.begin();
     reader_ok = InitReader();
     Serial.println(reader_ok ? "Lecteur RFID2 pret" : "Lecteur RFID2 absent : touche l'ecran pour une surprise");
@@ -508,6 +544,7 @@ void loop() {
                 memcpy(current_uid, uid, len);
                 current_len = len;
                 Start(SurpriseFor(uid, len));
+                ShowUid(uid, len);
             }
         } else if (current_len > 0 && ++misses >= kMissesBeforeRemoved) {
             current_len = 0;
