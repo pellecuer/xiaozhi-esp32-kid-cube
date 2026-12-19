@@ -45,15 +45,22 @@ float ChunkLevel(const int16_t* s, size_t n) {
     return constrain(sqrtf(sum / max<size_t>(n, 1)) / 3000.0f, 0.0f, 1.0f);
 }
 
+// The microphone fills queued 100 ms buffers on its own: queue the next one as soon as there is
+// room, so drawing the parrot in between never leaves a gap in the sentence.
+constexpr size_t kRecChunk = kRate / 10;
+
 void RecordChunk() {
-    if (voice_len + kChunk > kMaxSamples) return;
-    M5.Mic.record(voice + voice_len, kChunk, kRate);
-    while (M5.Mic.isRecording()) delay(1);
-    level = 0.6f * level + 0.4f * ChunkLevel(voice + voice_len, kChunk);
-    voice_len += kChunk;
+    if (voice_len + kRecChunk > kMaxSamples) return;
+    if (M5.Mic.record(voice + voice_len, kRecChunk, kRate)) {
+        voice_len += kRecChunk;
+        if (voice_len >= 3 * kRecChunk) {  // the oldest of the queued buffers is complete
+            level = 0.5f * level + 0.5f * ChunkLevel(voice + voice_len - 3 * kRecChunk, kRecChunk);
+        }
+    }
 }
 
 void StartPlayback() {
+    while (M5.Mic.isRecording()) delay(1);  // let the last buffers fill
     M5.Mic.end();
     M5.Speaker.begin();
     M5.Speaker.setVolume(70);  // moderate, out of 255
@@ -218,7 +225,7 @@ void loop() {
             level *= 0.9f;
             break;
         case Mode::kRecording:
-            if (touching && voice_len + kChunk <= kMaxSamples) RecordChunk();
+            if (touching && voice_len + kRecChunk <= kMaxSamples) RecordChunk();
             else StartPlayback();
             break;
         case Mode::kPlaying:
@@ -226,12 +233,7 @@ void loop() {
             break;
     }
 
-    // While recording, each chunk takes 16 ms: draw every few chunks so no sound is missed.
-    static uint32_t last_draw = 0;
-    if (mode != Mode::kRecording || now - last_draw > 80) {
-        last_draw = now;
-        ShowStrip(now);
-        DrawParrot(now);
-    }
-    if (mode != Mode::kRecording) delay(10);
+    ShowStrip(now);
+    DrawParrot(now);
+    delay(5);
 }
