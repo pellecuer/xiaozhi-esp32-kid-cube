@@ -60,6 +60,9 @@ L'entrée 9–24 V de la DinBase ne sert pas pour ces tests.
 
 ## 2. Câblage
 
+> **Avant tout : mettre l'interrupteur du socle du bas (DIN Base) sur ON.** C'est lui qui relie la batterie
+> de 500 mAh. Sur OFF, la boîte s'éteint dès qu'on débranche l'USB-C. Vérification : `etat_batterie/`.
+
 ```
                  CoreS3 + DinBase
   ┌──────────────────────────────────────────┐

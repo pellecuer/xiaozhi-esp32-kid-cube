@@ -312,7 +312,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 23 | **Le feu d'artifice** : on touche le ciel nocturne au-dessus d'une ville, une fusée part en sifflant et explose à l'endroit touché (pivoine, cœur, étoile ou saule doré) avec un « boum » doux ; la bande LED éclate de la même couleur puis des étincelles y retombent ; secouer lance un bouquet final de 10 fusées. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/feu_artifice/`) : étincelles lissées dans un sprite, sons synthétisés, volume modéré | Board | Fluide même pendant le bouquet final ; rien n'est compté |
 | 24 | **La marchande** — ⚠️ **À retravailler** : l'enfant pose des cartes jouets (chacune a un prix), le total monte au fur et à mesure, puis il paie avec des cartes pièces et billets ; la caisse rend la monnaie en l'expliquant (barre et pièces dessinées). Version actuelle validée telle quelle par le parent le 19 décembre, en mode d'essai à 2 cartes (ballon 3 € et billet de 10 €, le reste touché à l'écran) (`cubekid/hardware-tests/marchande/`). **Reste à faire** : prix adaptés au niveau CP, CE1 ou CE2 ; version complète avec les 19 cartes (8 jouets, 11 pièces et billets) ; finitions à revoir | Board | Parcours complet sans erreur de calcul ; rien n'est compté ni noté |
 | 25 | **Le nombre mystère** : un nombre à trouver et 4 ou 5 petits nombres ; l'enfant touche un nombre, une opération puis un autre nombre, chacun une seule fois. Chaque calcul s'affiche sur sa propre ligne (« 3 + 2 = 5 ») et son résultat reste touchable ; les nombres déjà utilisés restent visibles, barrés. Trois niveaux (+ −, puis ×, puis ÷), partie toujours faisable avec des entiers positifs (vérifiée par un solveur), « Annuler », indice doux en deux temps, « tout près » sans pénalité, fête quand c'est trouvé. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/nombre_mystere/`) | Board | 4 lignes de calcul tiennent à l'écran ; rien n'est compté, pas de chrono |
-| 26 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 26 | **Indicateur de batterie discret** : la batterie de 500 mAh est dans le socle DIN Base, dont l'interrupteur doit être sur ON (sinon la boîte s'éteint sans USB-C). Petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge ; bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte sonore répétée ; le niveau exact va dans l'app parent. Test validé par le parent le 19 décembre (`cubekid/hardware-tests/etat_batterie/`) | Board + service | L'icône apparaît sous 20 % et en charge, disparaît sinon ; niveau visible dans l'app parent |
+| 27 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
@@ -347,11 +348,6 @@ Notées pendant les essais, à ne pas coder dans la V1.
     (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
   - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
     de 500 mAh de la CoreS3, donc il reste toujours branché.
-- **Indicateur de batterie discret** (demande du parent, 19 décembre) : la batterie de 500 mAh est dans le socle DinBase
-  (la partie du bas de la CoreS3) ; sans ce socle, la boîte s'éteint dès qu'on débranche l'USB-C. Dans CubeKid, rester discret :
-  une petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge,
-  et un bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte
-  sonore répétée. Le niveau exact va dans l'app parent. Test : `cubekid/hardware-tests/etat_batterie/`.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
