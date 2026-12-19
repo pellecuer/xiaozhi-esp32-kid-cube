@@ -97,7 +97,8 @@ Suivre `docs/custom-board.md` et la chaîne de AGENTS.md :
 - `CMakeLists.txt` : bloc `elseif(CONFIG_BOARD_TYPE_M5STACK_CUBEKID)` calqué sur `STACKCHAN`, qui ajoute
   `boards/m5stack/core-s3/cores3_audio_codec.cc` aux sources.
 - Classe `CubeKidBoard : public WifiBoard` reprenant l'init de `M5StackCoreS3Board`
-  (PMIC, AW9523, écran, tactile, codec), **sans caméra** (`GetCamera()` renvoie `nullptr`).
+  (PMIC, AW9523, écran, tactile, codec), **sans caméra** (`GetCamera()` renvoie `nullptr`) jusqu'à l'étape 11 (caméléon), où la board pilote la caméra
+  elle-même, sans l'exposer à l'IA.
 - Un seul `DECLARE_BOARD(CubeKidBoard)`.
 
 Garde-fous à coder dans la board :
@@ -315,7 +316,8 @@ Notées pendant les essais, à ne pas coder dans la V1.
   avec ampli (module Grove ou I2S) logé dans la coque.
 - **Projecteur d'étoiles au plafond** : piste peu coûteuse, un couvercle perforé au-dessus de la bande LED
   en mode « veilleuse », imprimé avec la coque.
-- **Caméra** : exclue de la V1 par le cahier des charges ; les images partiraient chez le fournisseur cloud.
+- **Autres usages de la caméra** : seul le caméléon (étape 11, image traitée dans la boîte) est prévu ; tout usage qui
+  enverrait des images au fournisseur cloud reste exclu.
 - **Autres voix** : Manon, Léa et Camille sont refusées par le modèle TTS actuel de Mistral.
 - **Volume appliqué tout de suite** : aujourd'hui il change au prochain appui sur un bouton.
 - **Serveur toujours allumé** : déménager le serveur du PC vers un Raspberry Pi 5 (8 Go, SSD, câble, adresse fixe).
