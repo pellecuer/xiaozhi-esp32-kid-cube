@@ -37,7 +37,7 @@ def tr(x, y, z):
 
 t = np.radians(TILT)
 F_IN = (SH + S_C * np.cos(t) + WALL * np.sin(t), ZS + S_C * np.sin(t) - WALL * np.cos(t))
-MOD_TF = tr(0, F_IN[0], F_IN[1]) @ rx(-(90 - TILT)) @ tr(0, -WALL, -MZC)
+MOD_TF = tr(0, F_IN[0], F_IN[1]) @ rx(-(90 - TILT)) @ tr(0, -WALL + 0.1, -MZC)   # 0.1 = MOD_GAP
 FLAT = np.array([[1, 0, 0, MXC], [0, -1, 0, WALL + YF], [0, 0, -1, MZC], [0, 0, 0, 1]], float)
 
 tmp = tempfile.mkdtemp()

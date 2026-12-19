@@ -28,7 +28,10 @@ D        = 156;   // profondeur : 2 x 2 boutons devant, module écran derrière 
 WALL     = 3;     // parois
 FLOOR    = 3;     // fond
 R_OUT    = 12;    // rayon des arêtes verticales
-R_EDGE   = 5;     // rayon des arêtes du profil (bord avant, haut de la pente)
+R_FRONT  = 8;     // arrondi du bord avant de la tablette (appui des poignets)
+R_TOP    = 15;    // arrondi du haut de la pente
+R_BACK   = 5;     // arrondi du haut du dos
+R_SIDE   = 6;     // arrondi des arêtes entre les flancs et le dessus (tablette, pente, dos)
 FIT      = 0.2;   // jeu d'assemblage entre pièces imprimées
 
 TRAY_H   = 40;    // hauteur du socle
@@ -54,11 +57,12 @@ function mY(y) = WALL + (M5_Y_FRONT - y);
 function mZ(z) = MZc - z;
 MOD_BACK = mY(M5_Y_BACK);           // 34.5
 FOAM     = 1.5;
+MOD_GAP  = 0.1;   // jeu entre le verre et la face intérieure de la pente
 S_C      = 32;    // centre de l'écran, compté le long de la pente depuis son pied
 // point de la face intérieure de la pente où se trouve le centre du verre
 F_IN     = [SH + S_C * cos(TILT) + WALL * sin(TILT), ZS + S_C * sin(TILT) - WALL * cos(TILT)];
 module mod_tf() {   // repère module à plat -> boîte (bascule de 90 - TILT)
-    translate([0, F_IN[0], F_IN[1]]) rotate([-(90 - TILT), 0, 0]) translate([0, -WALL, -MZc]) children();
+    translate([0, F_IN[0], F_IN[1]]) rotate([-(90 - TILT), 0, 0]) translate([0, -WALL + MOD_GAP, -MZc]) children();
 }
 module slope_frame() {   // (x, s le long de la pente, h vers l'extérieur ; h = 0 sur la face)
     translate([0, SH, ZS]) rotate([TILT, 0, 0]) children();
@@ -75,7 +79,7 @@ SHELF_T  = WALL;                    // épaisseur de la tablette (les boutons se
 
 /* ---------- Lutrin à carte et RFID2 ---------- */
 CARD      = [87, 56];                // zone carte (carte 85,6 x 54)
-CARD_X0   = 81;
+CARD_X0   = 79;
 CARD_S0   = 8;                       // bas de la zone, le long de la pente
 CARD_DEPTH= 1.2;                     // creux : il reste 1,8 mm de plastique devant l'antenne
 LEDGE     = [4, 5];                  // rebord du lutrin : épaisseur, hauteur
@@ -129,21 +133,47 @@ module ring2d(a, b) { difference() { outline(a); outline(b); } }
 module slot2d(l, w) { hull() for (s = [-1, 1]) translate([s * (l - w) / 2, 0]) circle(d = w); }
 module box_at(p0, p1) { translate(p0) cube(p1 - p0); }
 
+// profil (y, z) : deux blocs convexes, chacun enveloppe de ses arrondis
+function top_center() =
+    [SH + (cos(TILT) * (ZT - R_TOP - ZS) + R_TOP) / sin(TILT), ZT - R_TOP];
 module profile2d() {
-    offset(r = R_EDGE) offset(delta = -R_EDGE)
-        polygon([[0, -10], [0, ZS], [SH, ZS], [SH + RUN, ZT], [D, ZT], [D, -10]]);
+    hull() {   // tablette
+        translate([0, -10]) square([0.01, 1]);
+        translate([R_FRONT, ZS - R_FRONT]) circle(r = R_FRONT, $fn = 64);
+        translate([SH + 5, -10]) square([0.01, ZS + 10]);
+    }
+    hull() {   // pente et dos
+        translate([SH, -10]) square([0.01, ZS + 10]);
+        translate(top_center()) circle(r = R_TOP, $fn = 96);
+        translate([D - R_BACK, ZT - R_BACK]) circle(r = R_BACK, $fn = 48);
+        translate([D - 0.01, -10]) square([0.01, 1]);
+    }
 }
+// arêtes latérales arrondies : le profil est rentré, tranche par tranche, près des flancs
+SIDE_N = 10;
+function side_inset(x, r) = x >= r ? 0 : r - sqrt(r * r - (r - x) * (r - x));
+
 module in_x(w = W) { rotate([90, 0, 90]) linear_extrude(w) children(); }   // profil (y, z) extrudé en X
 module outer_solid() {
     intersection() {
-        translate([-1, 0, 0]) in_x(W + 2) profile2d();
+        side_body(0);
         linear_extrude(ZT + 1) outline();
     }
 }
 module inner_solid() {
     intersection() {
-        translate([-1, 0, 0]) in_x(W + 2) offset(delta = -WALL) profile2d();
+        side_body(WALL);
         translate([0, 0, FLOOR]) linear_extrude(ZT) outline(WALL);
+    }
+}
+module side_body(extra) {   // corps central + tranches arrondies près des flancs
+    r = R_SIDE - extra;
+    translate([extra + r, 0, 0]) in_x(W - 2 * (extra + r)) offset(delta = -extra) profile2d();
+    for (side = [0, 1], k = [0 : SIDE_N - 1]) {
+        x0 = extra + k * r / SIDE_N; x1 = extra + (k + 1) * r / SIDE_N;
+        ins = side_inset((x0 + x1) / 2 - extra, r);
+        translate([side == 0 ? x0 - (k == 0 ? 1 : 0) : W - x1, 0, 0])
+            in_x(x1 - x0 + (k == 0 ? 1 : 0) + 0.01) offset(delta = -extra - ins) profile2d();
     }
 }
 module grip_box(g = 0) {
@@ -249,8 +279,8 @@ module card_zone() {
     }
 }
 module card_ledge() {   // rebord du lutrin : la carte s'y pose, le bas de la carte ne glisse pas
-    slope_frame() translate([CARD_X0 - 2, CARD_S0 - LEDGE[0], -0.5])
-        hull() { cube([CARD[0] + 4, LEDGE[0], 0.5 + LEDGE[1] - 1]); translate([0, 1, 0]) cube([CARD[0] + 4, LEDGE[0] - 1, 0.5 + LEDGE[1]]); }
+    slope_frame() translate([CARD_X0 - 1, CARD_S0 - LEDGE[0], -0.5])
+        hull() { cube([CARD[0] + 2, LEDGE[0], 0.5 + LEDGE[1] - 1]); translate([0, 1, 0]) cube([CARD[0] + 2, LEDGE[0] - 1, 0.5 + LEDGE[1]]); }
 }
 module rfid_guides() {   // 4 équerres qui calent le RFID2, face antenne contre la pente
     slope_frame() translate([RFID_C[0], RFID_C[1], -WALL]) for (sx = [-1, 1], sy = [-1, 1])
