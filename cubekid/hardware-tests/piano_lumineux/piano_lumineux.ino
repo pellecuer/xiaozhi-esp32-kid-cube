@@ -6,7 +6,8 @@
 // "Chanson lumineuse" mode: touch the title to choose a song. The next note glows on the screen and
 // on the LEDs; the child plays it at her own pace. A wrong key simply plays its note: nothing is lost,
 // nothing is counted. At the end, a little rainbow, then the song starts again.
-// Songs: traditional, public domain (Au clair de la lune, Ah ! vous dirai-je, maman, Frere Jacques).
+// Songs, all public domain: Au clair de la lune, Ah ! vous dirai-je, maman, Frere Jacques, Ode a la joie,
+// Jingle Bells (tune only) and the Brahms lullaby.
 //
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
@@ -36,11 +37,21 @@ const uint8_t kMaman[] = {0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0, 4, 4, 3, 3, 
                           4, 4, 3, 3, 2, 2, 1, 0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0};
 // Frere Jacques (short version: the last line goes below this keyboard).
 const uint8_t kJacques[] = {0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0};
+// Ode a la joie (Beethoven).
+const uint8_t kJoie[] = {2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 1, 1, 2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 1, 0, 0};
+// Jingle Bells (the tune only, chorus; the French lyrics are not public domain).
+const uint8_t kJingle[] = {2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4,
+                           2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0};
+// Berceuse de Brahms.
+const uint8_t kBrahms[] = {2, 2, 4, 2, 2, 4, 2, 4, 7, 6, 5, 5, 4, 1, 2, 3, 1, 1, 2, 3, 1, 3, 6, 5, 4, 6, 7};
 const Song kSongs[] = {
     {"Jeu libre", nullptr, 0},
     {"Au clair de la lune", kClair, sizeof(kClair)},
     {"Vous dirai-je, maman", kMaman, sizeof(kMaman)},
     {"Fr\xC3\xA8re Jacques", kJacques, sizeof(kJacques)},
+    {"Ode \xC3\xA0 la joie", kJoie, sizeof(kJoie)},
+    {"Jingle Bells", kJingle, sizeof(kJingle)},
+    {"Berceuse de Brahms", kBrahms, sizeof(kBrahms)},
 };
 constexpr int kSongCount = sizeof(kSongs) / sizeof(kSongs[0]);
 
