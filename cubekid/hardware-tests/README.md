@@ -33,6 +33,7 @@ si le câblage marche, en une soirée.
 | [`toupie/`](toupie/toupie.ino) | Pour s'amuser : on fait tourner la boîte à plat, les couleurs tourbillonnent selon la vitesse et le sens, une petite mélodie accélère puis ralentit |
 | [`couleurs_echo/`](couleurs_echo/couleurs_echo.ino) | Pour s'amuser : la boîte montre une suite de couleurs et de notes, l'enfant la refait sur 4 zones ; une erreur fait juste rejouer la suite, ni score ni chrono |
 | [`feu_artifice/`](feu_artifice/feu_artifice.ino) | Pour s'amuser : on touche le ciel, une fusée siffle et explose en pivoine, cœur, étoile ou saule ; secouer lance un bouquet final |
+| [`marchande/`](marchande/marchande.ino) | Jeu de la marchande : 8 cartes jouets avec prix et 11 cartes pièces et billets ; total en direct, paiement, rendu de monnaie expliqué ; mode « apprendre » au premier lancement |
 
 ## 1. Ce qu'il faut acheter
 
