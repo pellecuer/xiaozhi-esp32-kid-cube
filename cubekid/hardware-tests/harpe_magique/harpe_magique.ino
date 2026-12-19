@@ -1,5 +1,7 @@
 // CubeKid, just for fun: "la harpe magique". Move a hand above the CoreS3 proximity sensor (top
 // edge of the screen, next to the camera): closer plays higher notes, further plays lower ones.
+// The sensor only sees straight above itself, in a narrow cone, and cannot tell left from right:
+// the hand moves up and down above it, and the screen shows where to put it.
 // Notes come from a pentatonic scale, so any movement sounds nice. Each note is a soft harp pluck
 // that fades in and out and rings over the previous ones. The LED strip (Port B) and the screen
 // light up with the colour of the note.
