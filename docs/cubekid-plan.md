@@ -167,6 +167,11 @@ Enregistrés dans la board avec `McpServer::AddTool` (voir `docs/mcp-usage.md`) 
 |---|---|---|
 | `self.cubekid.set_leds` | `pattern` (string : `off`, `calme`, `mission`, `impression`, `erreur`, `veilleuse`), `r`, `g`, `b` (0–255) | Motif de la bande LED |
 
+**LEDs qui dansent** (choisi par le parent après l'essai `cubekid/hardware-tests/leds_voix/`) : la bande suit
+le volume de la voix de la boîte et des berceuses (niveau du son joué, sans micro), et celui de la voix de
+l'enfant **seulement pendant l'appui sur Parle** (le micro est déjà ouvert). Le niveau est calculé dans la board
+et jamais conservé. Aucune écoute en dehors de Parle (règle 4). À faire avec l'étape 3.
+
 Outils réservés au greffon, cachés au LLM (`AddUserOnlyTool`), avec les valeurs saisies dans l'app parent :
 
 | Outil | Paramètres | Effet |
@@ -310,3 +315,8 @@ Notées pendant les essais, à ne pas coder dans la V1.
   ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
 - **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
   En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
+- **Mode adulte** (demandé par le parent) : une carte NFC « adulte » + un code à 4 chiffres tapé sur l'écran
+  débloque des fonctions hors règles enfant, d'abord le **mode fête** (LEDs qui dansent sur les claps et la musique,
+  micro ouvert, rien n'est envoyé ni gardé). Garde-fous : signe visible tant que le mode est actif (LED ou écran),
+  retour automatique en mode enfant après 30 minutes et à chaque redémarrage, code choisi et changé dans l'app parent
+  (stocké haché), la carte seule ne suffit pas. Le cahier des charges sera complété par le parent avant de le coder.
