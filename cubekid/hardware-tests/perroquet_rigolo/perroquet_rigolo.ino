@@ -122,7 +122,7 @@ void StartPlayback() {
         work_in[i] = float(voice[i] - mean);
         work_out[i] = 0;
     }
-    PitchShift(work_in, work_out, voice_len, mouse ? 1.6f : 0.68f);
+    PitchShift(work_in, work_out, voice_len, mouse ? 1.35f : 0.8f);  // mild: more natural than x1.6 / x0.68
 
     // Louder up to a fixed peak, first and last 10 ms softened, back into the int16 buffer.
     float peak = 1;
