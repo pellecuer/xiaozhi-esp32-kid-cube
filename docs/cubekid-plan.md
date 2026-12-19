@@ -178,6 +178,27 @@ Outils réservés à l'app parent (`AddUserOnlyTool`) :
 L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont
 à choisir parmi celles que l'écran gère déjà, puis remplacées plus tard par les dessins de l'enfant (assets).
 
+### 4.6 Page de mise en route (portail Wi-Fi de la boîte)
+
+Décidé le 19/12/2026 : on reprend le portail de configuration que XiaoZhi fournit déjà
+(`78/esp-wifi-connect`, groupes `advanced_groups` construits dans `main/boards/common/portal_settings.cc`),
+sans serveur web permanent.
+
+- Nom du réseau `CubeKid-XXXX` (`ssid_prefix`), page en français.
+- Groupes propres à CubeKid, ajoutés par la board : adresse du serveur de la maison (URL OTA),
+  volume maximal (`cubekid.max_vol`), luminosité maximale des LEDs (≈ 20 % par défaut),
+  état en lecture seule (batterie, version, dernier Wi-Fi).
+- Retirer les groupes Tavily et Firecrawl : pas de recherche web dans CubeKid.
+- Ouverture au premier démarrage ou en tenant **Parle + Créer** à l'allumage ; fermeture automatique
+  après 10 minutes. Aucun mot de passe universel, aucune donnée de l'enfant sur la page.
+- Un QR code collé sous la boîte mène au réseau.
+- Le Pi fait foi : la boîte garde en NVS une copie de ses propres réglages pour fonctionner sans lui.
+- Si la board ne peut pas ajouter ses groupes sans toucher au cœur, prévoir un petit point d'extension
+  générique dans `WifiBoard` (justifié dans la PR).
+
+Plus tard (après le mois de test) : page permanente protégée par le code parent (pause, volume,
+lumière, état), joignable hors de la maison sans le Pi.
+
 ## 5. Serveur xiaozhi-server (auto-hébergé)
 
 - Déploiement « serveur seul » (sans manager-api ni base MySQL) avec Docker, à partir de la doc du dépôt
