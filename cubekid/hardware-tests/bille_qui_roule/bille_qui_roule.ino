@@ -182,6 +182,17 @@ void DrawScreen(uint32_t now) {
     canvas.pushSprite(0, 0);
 }
 
+// The more the box leans, the harder the marble is pushed: a slight tilt rolls it slowly, a steep
+// one makes it race. A tiny dead zone keeps it still when the box lies flat.
+constexpr float kMaxSpeed = 20.0f;
+
+float TiltPush(float g) {
+    float a = fabsf(g);
+    if (a < 0.04f) return 0;
+    float push = 0.5f * a + 2.5f * a * a;  // grows faster than the tilt
+    return g < 0 ? -push : push;
+}
+
 }  // namespace
 
 void setup() {
@@ -213,10 +224,15 @@ void loop() {
     float ax = 0, ay = 0, az = 0;
     M5.Imu.getAccel(&ax, &ay, &az);
     float gx = kSwapXY ? ay : ax, gy = kSwapXY ? ax : ay;
-    vx += kSignX * gx * 0.9f;
-    vy += kSignY * gy * 0.9f;
+    vx += kSignX * TiltPush(gx);
+    vy += kSignY * TiltPush(gy);
     vx *= 0.985f;  // gentle rolling friction
     vy *= 0.985f;
+    float speed = hypotf(vx, vy);
+    if (speed > kMaxSpeed) {  // keeps the marble from jumping over a star in one frame
+        vx *= kMaxSpeed / speed;
+        vy *= kMaxSpeed / speed;
+    }
     bx += vx;
     by += vy;
 
