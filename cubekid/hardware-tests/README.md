@@ -19,6 +19,7 @@ si le câblage marche, en une soirée.
 | [`animations_leds/`](animations_leds/animations_leds.ino) | Les ambiances prévues (calme, mission, impression, veilleuse, erreur) plus arc-en-ciel et étoiles ; toucher l'écran passe à la suite |
 | [`leds_voix/`](leds_voix/leds_voix.ino) | Pour s'amuser : la bande s'allume selon le volume capté par le micro, un clap change la couleur (rien n'est enregistré) |
 | [`cartes_magiques/`](cartes_magiques/cartes_magiques.ino) | Pour s'amuser : une carte posée sur le RFID2 affiche un dessin, joue un petit air et colore la bande ; chaque carte a toujours la même surprise (sans lecteur, toucher l'écran) |
+| [`cameleon/`](cameleon/cameleon.ino) | Pour s'amuser : la bande prend la couleur de l'objet montré à la caméra (rien n'est enregistré ; la caméra reste exclue de CubeKid) |
 
 ## 1. Ce qu'il faut acheter
 
