@@ -335,13 +335,17 @@ Notées pendant les essais, à ne pas coder dans la V1.
     marche mais limite le courant de ses ports USB). La CoreS3 se charge en USB-C 5 V sur n'importe quelle prise USB.
   - **L'impression ne marchera pas** (pas d'imprimante dans la voiture) : les missions qui impriment sont à mettre de côté
     ou à remplacer par une version orale courte ; les jeux hors ligne des étapes 11 à 25 marchent sans rien d'autre.
-- **Boîte tout-en-un** (idée du parent, 19 décembre) : intégrer le Raspberry Pi dans la coque 3D que le parent va dessiner.
-  Le Pi pourrait créer son propre Wi-Fi (point d'accès) pour la boîte : plus besoin de retrouver le serveur sur un autre réseau,
-  et le Pi garde l'accès Internet (Wi-Fi de la maison ou partage de connexion) pour l'IA cloud. À prévoir :
-  - **taille** : environ 9 × 6 cm pour le Pi 5, plus le boîtier, le ventilateur et les câbles ;
-  - **chaleur** : aérations dans la coque et ventilateur actif (le Pi 5 chauffe), loin des mains de l'enfant ;
-  - **énergie** : le Pi 5 consomme trop pour la batterie de 500 mAh de la CoreS3 ; la boîte tout-en-un serait surtout
-    utilisée branchée (secteur ou prise USB de voiture d'au moins 3 A), les jeux hors ligne restant possibles sur batterie.
+- **Pi amovible, maison et voyage** (idée du parent, 19 décembre) : un seul Raspberry Pi, qui change de place.
+  - **À la maison**, le Pi reste près de la box internet, branché au secteur.
+  - **En voyage**, il se loge dans un emplacement prévu dans la coque 3D, ou s'accroche à la boîte avec une fixation spéciale
+    (glissière ou clip), alimenté par une prise USB de voiture d'au moins 3 A. Il peut alors créer son propre Wi-Fi pour la boîte
+    et passer par le partage de connexion du téléphone pour l'IA cloud.
+  - **Peu de chaleur et silence** : refroidissement passif de préférence (boîtier aluminium qui sert de dissipateur,
+    aérations dans la coque), pas de ventilateur bruyant ; garder la partie chaude loin des mains de l'enfant.
+  - **La boîte retrouve le Pi toute seule** dans les deux cas : réseaux Wi-Fi mémorisés et découverte automatique
+    (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
+  - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
+    de 500 mAh de la CoreS3, donc il reste toujours branché.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
