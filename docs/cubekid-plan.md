@@ -294,7 +294,9 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 8 | App parent : profil, niveau, cartes (via `get_last_card`), quotas, volume max, validation des histoires, effacement | `cubekid/service/` | Le parent configure tout sans toucher au code ; « tout effacer » vide la base |
 | 9 | Consigne système, filtre de sortie, histoires et blagues | `cubekid/content/`, greffon | Sur 20 essais, aucune réponse de plus de 3 phrases ni hors sujet ; histoires sensibles bloquées tant que non validées |
 | 10 | Écran : prénom + 6 émotions ; messages hors ligne (Wi-Fi ou serveur absent) | Board | L'enfant comprend l'état de la boîte sans lire de texte |
-| 11 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 11 | **Le caméléon** : l'enfant montre un objet à la caméra, la bande LED prend sa couleur (essai `cubekid/hardware-tests/cameleon/`) | Board | Caméra allumée seulement pendant ce jeu (lancé par une carte ou un bouton), signe visible tant qu'elle est allumée ; image analysée dans la boîte puis jetée, rien n'est envoyé ni gardé |
+| 12 | **La boîte qu'on secoue** : la centrale inertielle de la CoreS3 détecte une secousse, LEDs en boule à neige, puis un dé ou une petite surprise à l'écran | Board | Une secousse = un seul déclenchement ; pas de score ni de compte |
+| 13 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
@@ -325,13 +327,6 @@ Notées pendant les essais, à ne pas coder dans la V1.
   ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
 - **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
   En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
-- **Le caméléon** (essai réussi, `cubekid/hardware-tests/cameleon/`) : l'enfant montre un objet à la caméra et la bande
-  LED prend sa couleur. Tout est calculé dans la boîte, image jetée aussitôt, rien n'est envoyé. Demande de changer la
-  règle 4 (caméra exclue) dans le cahier des charges et `CLAUDE.md` avant de le coder ; caméra allumée seulement pendant
-  le jeu, avec un signe visible.
-- **La boîte qu'on secoue** : la centrale inertielle de la CoreS3 détecte une secousse, les LEDs font une boule à neige,
-  puis un dé ou une petite surprise s'affiche. Aucun capteur sensible, compatible avec les règles actuelles
-  (pas de score). Un croquis d'essai reste à écrire.
 - **Mode adulte** (demandé par le parent) : une carte NFC « adulte » + un code à 4 chiffres tapé sur l'écran
   débloque des fonctions hors règles enfant, d'abord le **mode fête** (LEDs qui dansent sur les claps et la musique,
   micro ouvert, rien n'est envoyé ni gardé). Garde-fous : signe visible tant que le mode est actif (LED ou écran),

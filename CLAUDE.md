@@ -32,7 +32,8 @@ Si une demande les contredit, signale-le avant d'écrire le code.
    entourage, peurs). Rien n'est déduit de ce que dit l'enfant : pas de module mémoire, pas d'extraction
    d'informations depuis les transcriptions.
 4. **Micro actif seulement pendant l'appui sur le bouton « Parle ».** Pas de mot d'éveil, pas d'écoute
-   permanente, pas de mode « realtime ». La caméra n'est pas utilisée.
+   permanente, pas de mode « realtime ». La caméra ne sert qu'au jeu du caméléon (couleur de l'objet montré) :
+   allumée seulement pendant ce jeu, image analysée dans la boîte puis effacée, rien n'est envoyé.
 5. **Aucune donnée de l'enfant vers un serveur tiers par défaut.** La boîte ne parle qu'au serveur de la
    maison, jamais au serveur public XiaoZhi (`api.tenclass.net`). Aucun audio conservé, transcriptions
    effacées après la réponse. Le fournisseur d'IA cloud doit s'engager à ne pas entraîner sur les données.
@@ -51,7 +52,8 @@ Si une demande les contredit, signale-le avant d'écrire le code.
 - Une seule matière : les **maths en 3 niveaux** (CP, CE1, CE2).
 - Impression de PDF A4 sur l'imprimante Wi-Fi de la maison.
 - App parent : profil enfant, niveau, cartes, quotas.
-- Hors V1 : caméra, dessin → BD, musique générée, mode copains, autres matières.
+- Fin de parcours (étapes 11 et 12 du plan) : le caméléon (caméra) et la boîte qu'on secoue.
+- Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
 Si une tâche sort de ce périmètre, dis-le et propose de la noter pour « plus tard » plutôt que de la coder.
 
