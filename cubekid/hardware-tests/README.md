@@ -39,6 +39,7 @@ si le câblage marche, en une soirée.
 | [`appel_papa/`](appel_papa/appel_papa.ino) | Carte « Appeler papa », palier 1 : la carte de contact envoie une notification au téléphone du parent par ntfy (service `ntfy` du `docker-compose.yml`, sur le PC). Sans prénom ni donnée de l'enfant ; heures permises, écart minimal et nombre par heure réglés par le parent dans `config_local.h` (copie de `config_local.example.h`, ignoré par git) |
 | [`sable_magique/`](sable_magique/sable_magique.ino) | Le sable magique : du sable coloré qui coule grain par grain du côté où l'on penche la boîte ; toucher l'écran verse du sable dont la couleur change doucement (couches arc-en-ciel) ; secouer vide la boîte. CoreS3 seule, sans câble ni Wi-Fi |
 | [`kaleidoscope/`](kaleidoscope/kaleidoscope.ino) | Le kaléidoscope musical : le trait du doigt se reflète 12 fois en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs, secouer efface ; seul, il rêve sans bruit. CoreS3 seule |
+| [`piano_lumineux/`](piano_lumineux/piano_lumineux.ino) | Le piano lumineux : 8 touches à l'écran (do à do), une couleur et un nom par note, la bande LED s'allume dans la couleur jouée ; mode « chanson lumineuse » (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, domaine public) où la note suivante brille, au rythme de l'enfant, sans score |
 
 ## 1. Ce qu'il faut acheter
 
