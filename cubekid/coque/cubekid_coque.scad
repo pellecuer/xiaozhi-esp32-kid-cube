@@ -3,7 +3,7 @@
 // Usage :
 //   openscad -o capot.stl -D 'part="capot"' cubekid_coque.scad
 //   parties : assembly, socle, capot, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
-//             pi_tray, pi_blank, test_coupon, theme_plate, pochette, pochette_capuchon
+//             pi_tray, pi_blank, test_coupon, theme_plate, sacoche, rail, pochette, pochette_capuchon
 //
 // Forme : devant, une tablette basse porte les 4 boutons en carré 2 x 2 (près des mains) ;
 // derrière, un plan incliné à 50° porte l'écran (à gauche) et le lutrin à carte avec le
@@ -112,6 +112,7 @@ SPK_POS  = [128, 74];  // (Y, Z)
 GRIP     = [76, 150, 96, 116, 18];   // x0, x1, z0, z1, profondeur
 
 /* ---------- Thèmes : frise sous le liseré ---------- */
+SIDE     = 0;                    // sacoche : 0 = gauche, 1 = droite
 THEME    = "licorne";            // "sobre", "licorne", "etoiles", "feuilles", "vierge"
 PLATE    = [W / 2 - 50, W / 2 + 50, 8];         // x0, x1, z0 de la poche (ouverte en haut du socle)
 PLATE_D  = 1.6;
@@ -195,6 +196,7 @@ module socle() {
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
             pi_bosses();
         }
+        rail_slots();
         for (p = POSTS) translate([p[0], p[1], -1]) {
             cylinder(d = M3_CLR, h = Z_CAP + 2);
             cylinder(d = 6.6, h = 9);                    // lamage : vis M3 x 50
@@ -476,6 +478,67 @@ module motif(t) {   // dessins originaux, environ 46 x 52 mm (réduits à 52 % d
     }
 }
 
+/* ================= Sacoches à cartes (flancs gauche et droit) ================= */
+// 15 cartes debout dans chaque sacoche, glissées par le haut (elles dépassent de 8 mm).
+// La sacoche s'enfile par le haut sur 2 rails en queue d'aronde, glissés de l'intérieur
+// dans 2 fentes de chaque flanc du socle (des rails moulés feraient 183 mm de large, trop
+// pour un plateau de 180) : la semelle intérieure les retient. Elle s'enlève pour le transport. Elle laisse 2,2 mm au flanc : la coque souple
+// (2 mm) peut rester en place, les rails passent par ses fenêtres.
+PK_IN   = [14.5, 89, 46];        // intérieur : épaisseur (X), longueur (Y), profondeur (Z)
+PK_T    = 1.8;                   // paroi extérieure
+PK_WALL = 4;                     // paroi côté boîte, qui porte les rainures
+PK_GAP  = 2.2;
+PK_Y0   = 50;                    // vers l'arrière : les mains restent libres devant
+PK_Z0   = 2;
+PK_RAIL = [110, 134];            // Y des rails : en arrière des unités posées contre les flancs
+PK_RZ   = [PK_Z0 + 2, 30];       // les rails : bas (butée de la sacoche) et haut
+function pk_len() = PK_IN[1] + 2 * PK_T;
+function pk_th() = PK_GAP + PK_WALL + PK_IN[0] + PK_T;      // 22,5 mm
+module rail2d(clr) {   // queue d'aronde, de la paroi (x = 0) vers l'extérieur (x < 0)
+    polygon([[0.5, -3 - clr], [0.5, 3 + clr], [-5 - clr, 4.5 + clr], [-5 - clr, -4.5 - clr]]);
+}
+RAIL_SLOT = [9.4, PK_RZ[1] - PK_RZ[0] + 0.4];     // fente dans la paroi (Y, Z)
+RAIL_FLANGE = [16, 2];                             // semelle intérieure : largeur (Y), épaisseur (X)
+module rail_piece_left(y) {   // une glissière, posée sur le flanc gauche
+    h = PK_RZ[1] - PK_RZ[0];
+    translate([0, y, PK_RZ[0]]) {
+        linear_extrude(h) rail2d(0);              // tête en queue d'aronde
+        translate([-0.5, -4.5, 0]) cube([WALL + 0.6, 9, h]);             // tenon dans la fente
+        translate([WALL + 0.1, -RAIL_FLANGE[0] / 2, 0]) cube([RAIL_FLANGE[1], RAIL_FLANGE[0], h + 2]);
+    }
+}
+module rail_slots() {
+    for (sd = [0, 1]) translate([sd == 0 ? 0 : W, 0, 0]) mirror([sd, 0, 0])
+        for (y = PK_RAIL) translate([-1, y - RAIL_SLOT[0] / 2, PK_RZ[0] - 0.2]) cube([WALL + 2, RAIL_SLOT[0], RAIL_SLOT[1]]);
+}
+module rails_asm() {
+    for (sd = [0, 1]) translate([sd == 0 ? 0 : W, 0, 0]) mirror([sd, 0, 0]) for (y = PK_RAIL) rail_piece_left(y);
+}
+module sacoche_left() {
+    x1 = -PK_GAP; x0 = -pk_th();
+    difference() {
+        translate([x0, PK_Y0, PK_Z0]) cube([x1 - x0, pk_len(), PK_IN[2] + PK_T]);
+        translate([x0 + PK_T, PK_Y0 + PK_T, PK_Z0 + PK_T]) cube([PK_IN[0], PK_IN[1], PK_IN[2] + 1]);
+        for (y = PK_RAIL) translate([0, y, PK_RZ[0] - 0.01]) linear_extrude(PK_IN[2] + 2) rail2d(0.25);
+        // encoche pour le pouce, sur la face extérieure
+        translate([x0 - 1, PK_Y0 + pk_len() / 2, PK_Z0 + PK_IN[2] + PK_T]) rotate([0, 90, 0]) scale([1, 1.6, 1]) cylinder(r = 11, h = PK_T + 2);
+    }
+    // motif du thème en relief sur la face extérieure (2e couleur)
+    if (THEME != "vierge")
+        translate([x0 + 0.01, PK_Y0 + pk_len() / 2, PK_Z0 + 20]) rotate([90, 0, -90]) linear_extrude(RELIEF + 0.01)
+            intersection() { square([pk_len() - 8, 34], center = true); scale(0.62) motif(THEME); }
+}
+module pk_cards_left() {   // visuel : 15 cartes debout, en 5 paquets
+    for (i = [0 : 4]) translate([-pk_th() + PK_T + 0.6 + i * 2.6, PK_Y0 + PK_T + 1.5, PK_Z0 + PK_T]) cube([2.2, CARD[0] - 1.4, CARD[1] - 2]);
+}
+module sacoche(side) {   // 0 = gauche, 1 = droite : pièce symétrique (le motif regarde vers l'avant des deux côtés)
+    if (side == 0) sacoche_left(); else translate([W, 0, 0]) mirror([1, 0, 0]) sacoche_left();
+}
+module pocket_cuts_sleeve() {   // fenêtres de la coque souple et du pare-chocs autour des rails
+    for (sd = [0, 1]) translate([sd == 0 ? 0 : W, 0, 0]) mirror([sd, 0, 0])
+        for (y = PK_RAIL) translate([-6, y - 5.5, PK_RZ[0] - 0.5]) cube([6.5, 11, PK_RZ[1] - PK_RZ[0] + 1]);
+}
+
 /* ================= Pare-chocs TPU (dessous) ================= */
 SOCK_T = 2; SOCK_H = 9; SOCK_LIP = 7;
 module bumper() {
@@ -485,6 +548,7 @@ module bumper() {
         translate([0, 0, -1]) linear_extrude(SOCK_T + 2) outline(SOCK_LIP);
         translate([PI_X0 - 9.5, D - 5, SOCK_T]) cube([PI_OPEN[0] + 19, 10, SOCK_H]);
         for (p = POSTS) translate([p[0], p[1], -1]) cylinder(d = 8, h = SOCK_T + 2);   // accès aux vis
+        translate([0, 0, SOCK_T]) pocket_cuts_sleeve();
     }
 }
 
@@ -507,6 +571,7 @@ module sleeve() {
         // frise de thème, tiroir du Pi
         translate([PLATE[0] - 2, -10, PLATE[2] - 2]) cube([PLATE[1] - PLATE[0] + 4, 14, TRAY_H]);
         translate([PI_X0 - 10, D - 4, -SLV_T - 1]) cube([PI_OPEN[0] + 20, 14, FLOOR + PI_OPEN[1] + 5 + SLV_T + 1]);
+        pocket_cuts_sleeve();
     }
 }
 
@@ -642,6 +707,10 @@ else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) p
 else if (part == "test_coupon") test_coupon();
 else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
 else if (part == "pochette") pochette();
+else if (part == "sacoche") translate([0, -PK_Y0, -PK_Z0])    // fond sur le plateau ; SIDE = 0 gauche, 1 droite
+    if (SIDE == 0) translate([pk_th(), 0, 0]) sacoche_left(); else mirror([1, 0, 0]) translate([pk_th(), 0, 0]) sacoche_left();
+else if (part == "rail") for (i = [0 : 3]) translate([0, i * 20, 0])   // les 4 glissières, semelle sur le plateau
+    rotate([0, 90, 0]) translate([-WALL - 2.1, 0, -PK_RZ[0]]) rail_piece_left(0);
 else if (part == "pochette_capuchon") pochette_capuchon();
 else if (part == "module_ref") m5_module_ref();
 else if (part == "units_ref") units_ref();
@@ -650,6 +719,10 @@ else if (part == "capot_asm") capot();
 else if (part == "diffuser_asm") diffuser();
 else if (part == "bumper_asm") bumper();
 else if (part == "sleeve_asm") sleeve();
+else if (part == "sacoche_g_asm") sacoche(0);
+else if (part == "rails_asm") rails_asm();
+else if (part == "pk_cards") { if (SIDE == 0) pk_cards_left(); else translate([W, 0, 0]) mirror([1, 0, 0]) pk_cards_left(); }
+else if (part == "sacoche_d_asm") sacoche(1);
 else if (part == "clamp_asm") mod_tf() clamp();
 else if (part == "plunger_asm") mod_tf() plunger();
 else if (part == "pwr_clip_asm") mod_tf() pwr_clip();

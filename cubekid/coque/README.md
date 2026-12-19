@@ -34,7 +34,9 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `plunger.stl` + `pwr_clip.stl` | PETG | Gros bouton marche (Ø 12) sur le flanc gauche ; la fourchette le rend imperdable |
 | `plaque_*.stl` | PETG, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
 | `pi_tray.stl` / `pi_blank.stl` | PETG | Tiroir Raspberry Pi 4/5 ou cache plein |
-| `pochette.stl` / `pochette_capuchon.stl` | TPU | Pochette pour les 30 cartes |
+| `sacoche_g_*.stl` / `sacoche_d_*.stl` | PETG, 2 couleurs | Sacoches à cartes des flancs gauche et droit, 15 cartes chacune, enfilées par le haut et amovibles. Même thèmes que la frise (`vierge` = sans motif). Changer de couleur au niveau du motif. Avec les sacoches, la boîte fait environ 22 cm de large |
+| `rail.stl` | PETG | Les 4 glissières des sacoches. Chacune passe de l'intérieur par une fente du flanc du socle, avant de poser le capot ; sa semelle la retient (une goutte de colle si elle a du jeu). Elles sont séparées parce que des glissières moulées porteraient le socle à 183 mm, trop pour un plateau de 180 |
+| `pochette.stl` / `pochette_capuchon.stl` | TPU | Ancienne pochette pour les 30 cartes, remplacée par les sacoches (gardée en option) |
 
 Visserie : 4 vis M3 × 50 par-dessous (socle → capot), 4 inserts M3 dans le capot,
 2 inserts + 2 vis M3 × 8 pour la bride, 2 inserts + 2 vis pour le tiroir du Pi.
