@@ -37,6 +37,7 @@ si le câblage marche, en une soirée.
 | [`nombre_mystere/`](nombre_mystere/nombre_mystere.ino) | Le nombre mystère : atteindre un nombre en combinant des petits nombres (+ −, puis ×, puis ÷), chacun une seule fois ; chaque calcul sur sa ligne, nombres utilisés barrés ; puzzle toujours faisable (vérifié par un solveur), « Annuler », indice doux, « tout près » sans pénalité, fête quand c'est trouvé ; ni chrono ni score |
 | [`etat_batterie/`](etat_batterie/etat_batterie.ino) | État de la batterie : niveau, tension, USB branché ou non, charge en cours ; la bande LED montre le niveau (vert, orange, rouge) |
 | [`appel_papa/`](appel_papa/appel_papa.ino) | Carte « Appeler papa », palier 1 : la carte de contact envoie une notification au téléphone du parent par ntfy (service `ntfy` du `docker-compose.yml`, sur le PC). Sans prénom ni donnée de l'enfant ; heures permises, écart minimal et nombre par heure réglés par le parent dans `config_local.h` (copie de `config_local.example.h`, ignoré par git) |
+| [`sable_magique/`](sable_magique/sable_magique.ino) | Le sable magique : du sable coloré qui coule grain par grain du côté où l'on penche la boîte ; toucher l'écran verse du sable dont la couleur change doucement (couches arc-en-ciel) ; secouer vide la boîte. CoreS3 seule, sans câble ni Wi-Fi |
 
 ## 1. Ce qu'il faut acheter
 
