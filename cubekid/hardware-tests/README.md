@@ -36,6 +36,7 @@ si le câblage marche, en une soirée.
 | [`marchande/`](marchande/marchande.ino) | Jeu de la marchande : 8 cartes jouets avec prix et 11 cartes pièces et billets ; total en direct, paiement, rendu de monnaie expliqué ; mode « apprendre » au premier lancement |
 | [`nombre_mystere/`](nombre_mystere/nombre_mystere.ino) | Le nombre mystère : atteindre un nombre en combinant des petits nombres (+ −, puis ×, puis ÷), chacun une seule fois ; chaque calcul sur sa ligne, nombres utilisés barrés ; puzzle toujours faisable (vérifié par un solveur), « Annuler », indice doux, « tout près » sans pénalité, fête quand c'est trouvé ; ni chrono ni score |
 | [`etat_batterie/`](etat_batterie/etat_batterie.ino) | État de la batterie : niveau, tension, USB branché ou non, charge en cours ; la bande LED montre le niveau (vert, orange, rouge) |
+| [`appel_papa/`](appel_papa/appel_papa.ino) | Carte « Appeler papa », palier 1 : la carte de contact envoie une notification au téléphone du parent par ntfy (service `ntfy` du `docker-compose.yml`, sur le PC). Sans prénom ni donnée de l'enfant ; heures permises, écart minimal et nombre par heure réglés par le parent dans `config_local.h` (copie de `config_local.example.h`, ignoré par git) |
 
 ## 1. Ce qu'il faut acheter
 

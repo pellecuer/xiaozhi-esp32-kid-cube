@@ -41,3 +41,23 @@ services:
       - ./service-data:/data
       # The PC's CUPS converts PDF for the printer, which does not take PDF itself.
       - /run/cups/cups.sock:/run/cups/cups.sock
+
+  # "Appeler papa" card, step 1: notifications to the parent's phone (ntfy app), served from this PC.
+  # The box posts to http://<PC>:8095/<topic>; the phone subscribes to the same server and topic.
+  ntfy:
+    image: binwiederhier/ntfy
+    container_name: cubekid-ntfy
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      - TZ=Europe/Paris
+      - NTFY_BASE_URL=http://${CUBEKID_PC_IP:-localhost}:8095
+      # iPhone only: Apple needs a push relay to wake the app. ntfy.sh then receives only a wake-up
+      # with a hash of the message id, never the text. Remove this line if the phone is Android.
+      - NTFY_UPSTREAM_BASE_URL=https://ntfy.sh
+      - NTFY_CACHE_FILE=/var/cache/ntfy/cache.db
+      - NTFY_CACHE_DURATION=12h # messages are deleted after 12 hours
+    ports:
+      - "8095:80"
+    volumes:
+      - ./ntfy-cache:/var/cache/ntfy
