@@ -135,30 +135,31 @@ void MakeSprites() {
     for (int i = 0; i < 40; ++i) sky.fillCircle(random(320), random(240), 1, TFT_WHITE);
 }
 
-// The strings are horizontal, low notes at the bottom: the hand goes up and down, never sideways.
+// The strings are horizontal and the sensor is at the bottom edge of the screen as it is shown:
+// the highest note is the string nearest to the sensor. The hand comes closer or goes away.
 void DrawScreen(float hand, bool present) {
     sky.pushSprite(&canvas, 0, 0);
-    const int top = 55, step = 18;  // string 9 (highest) at y=55, string 0 at y=217
+    const int top = 25, step = 19;  // string 0 (lowest) at y=25, string 9 (highest) at y=196
     for (int i = 0; i < kNoteCount; ++i) {
         string_glow[i] *= 0.9f;
-        int y = top + (kNoteCount - 1 - i) * step;
+        int y = top + i * step;
         int h = 2 + int(string_glow[i] * 6);
         canvas.fillRect(30, y - h / 2, 260, h, Rgb565FromHue(NoteHue(i), 120 + uint8_t(135 * string_glow[i])));
     }
-    // Arrow towards the sensor, at the top edge, a little left of the centre where the camera is.
-    canvas.fillTriangle(140, 4, 128, 22, 152, 22, TFT_WHITE);
-    canvas.setTextDatum(top_left);
+    // Arrow pointing down to the sensor, at the bottom edge.
+    canvas.fillTriangle(160, 238, 148, 220, 172, 220, TFT_WHITE);
+    canvas.setTextDatum(bottom_left);
     canvas.setTextColor(TFT_WHITE);
     canvas.setTextSize(1);
-    canvas.drawString("main au-dessus d'ici", 160, 10);
+    canvas.drawString("main en face d'ici", 180, 234);
     if (present) {
-        int y = top + int((1 - hand) * (kNoteCount - 1) * step);
+        int y = top + int(hand * (kNoteCount - 1) * step);
         canvas.fillCircle(160, y, 13, TFT_WHITE);
         canvas.fillCircle(160, y, 9, Rgb565FromHue(NoteHue(int(hand * (kNoteCount - 1) + 0.5f)), 255));
     } else {
         canvas.setTextDatum(middle_center);
         canvas.setTextSize(2);
-        canvas.drawString("Monte et descends ta main", 160, 135);
+        canvas.drawString("Approche ou eloigne ta main", 160, 110);
     }
     canvas.pushSprite(0, 0);
 }
