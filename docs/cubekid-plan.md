@@ -282,7 +282,7 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
-**Règle graphique des étapes 11 à 27** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+**Règle graphique des étapes 11 à 28** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -314,7 +314,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 25 | **Le nombre mystère** : un nombre à trouver et 4 ou 5 petits nombres ; l'enfant touche un nombre, une opération puis un autre nombre, chacun une seule fois. Chaque calcul s'affiche sur sa propre ligne (« 3 + 2 = 5 ») et son résultat reste touchable ; les nombres déjà utilisés restent visibles, barrés. Trois niveaux (+ −, puis ×, puis ÷), partie toujours faisable avec des entiers positifs (vérifiée par un solveur), « Annuler », indice doux en deux temps, « tout près » sans pénalité, fête quand c'est trouvé. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/nombre_mystere/`) | Board | 4 lignes de calcul tiennent à l'écran ; rien n'est compté, pas de chrono |
 | 26 | **Indicateur de batterie discret** : la batterie de 500 mAh est dans le socle DIN Base, dont l'interrupteur doit être sur ON (sinon la boîte s'éteint sans USB-C). Petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge ; bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte sonore répétée ; le niveau exact va dans l'app parent. Test validé par le parent le 19 décembre (`cubekid/hardware-tests/etat_batterie/`) | Board + service | L'icône apparaît sous 20 % et en charge, disparaît sinon ; niveau visible dans l'app parent |
 | 27 | **Le kaléidoscope musical** : le trait du doigt se reflète 12 fois autour du centre (6 rotations × 2 miroirs) en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche sur une gamme pentatonique (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs (spirales), secouer efface sur un accord doux ; laissé seul, il dessine sans bruit. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/kaleidoscope/`) | Board | Fluide, sons doux sans saturation ; rien n'est compté |
-| 28 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 28 | **Le piano lumineux** : 8 touches à l'écran de do à do, un nom et une couleur fixe par note ; chaque note allume sa zone de la bande LED ; deux doigts et glissando possibles. Mode « chanson lumineuse » : la note suivante brille à l'écran et sur les LEDs, l'enfant la joue à son rythme, une fausse note joue simplement sa note, arc-en-ciel à la fin. Chansons du domaine public seulement (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells en air seul, Berceuse de Brahms). Version validée par le parent le 19 décembre (`cubekid/hardware-tests/piano_lumineux/`) | Board | Mélodies justes, sons doux ; aucun score, aucun chrono |
+| 29 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
