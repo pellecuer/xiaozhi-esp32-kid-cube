@@ -5,8 +5,8 @@
 //
 // Like the Parle button of CubeKid, the microphone only listens while the finger is down. The
 // sentence stays in RAM (5 s at most), is played once and wiped right after. Wi-Fi stays off.
-// The voice change is a simple speed change: faster and higher for the mouse, slower and deeper
-// for the giant.
+// The voice is made higher (mouse) or deeper (giant) without changing its speed, by overlap-adding
+// short grains (WSOLA), computed in about a quarter of a second after the finger is lifted.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
@@ -59,30 +59,86 @@ void RecordChunk() {
     }
 }
 
+// ---- Changing the pitch without changing the speed ---------------------------------------------
+// Overlap-add of 40 ms grains (WSOLA): each grain is read faster (higher voice) or slower (deeper
+// voice) from the same moment of the sentence, and its exact start is nudged by up to 10 ms so that
+// it lines up with the previous grain. The sentence keeps its length and rhythm.
+// PITCH_SHIFT_BEGIN
+constexpr int kGrain = 640;            // 40 ms at 16 kHz
+constexpr int kHop = kGrain / 2;       // 50 % overlap: Hann windows add up to 1
+constexpr int kSearch = 160;           // +-10 ms alignment search
+float hann[kGrain];
+
+void InitHann() {
+    for (int i = 0; i < kGrain; ++i) hann[i] = 0.5f - 0.5f * cosf(2 * 3.14159265f * i / kGrain);
+}
+
+inline float ReadAt(const float* in, size_t len, float x) {
+    if (x < 0) return 0;
+    size_t i = size_t(x);
+    if (i + 1 >= len) return 0;
+    float f = x - i;
+    return in[i] + (in[i + 1] - in[i]) * f;
+}
+
+// in: offset-free samples; out: same length, zeroed by the caller; ratio > 1 is higher.
+void PitchShift(const float* in, float* out, size_t len, float ratio) {
+    for (size_t o = 0; o + kGrain <= len; o += kHop) {
+        long best = long(o);
+        if (o >= size_t(kHop)) {
+            // Pick the start whose first half matches what the previous grain left in out[o .. o+hop).
+            float best_score = -1e30f;
+            for (long s = long(o) - kSearch; s <= long(o) + kSearch; s += 4) {
+                if (s < 0 || s + long(kGrain * ratio) + 2 >= long(len)) continue;
+                float score = 0;
+                for (int j = 0; j < kHop; j += 2) score += out[o + j] * ReadAt(in, len, s + j * ratio);
+                if (score > best_score) {
+                    best_score = score;
+                    best = s;
+                }
+            }
+        }
+        for (int j = 0; j < kGrain; ++j) out[o + j] += hann[j] * ReadAt(in, len, best + j * ratio);
+    }
+}
+// PITCH_SHIFT_END
+
+float* work_in = nullptr;   // PSRAM scratch buffers, kMaxSamples floats each
+float* work_out = nullptr;
+
 void StartPlayback() {
     while (M5.Mic.isRecording()) delay(1);  // let the last buffers fill
     M5.Mic.end();
     M5.Speaker.begin();
-    M5.Speaker.setVolume(70);  // moderate, out of 255
-    if (voice_len < kRate / 4) {  // shorter than 0.25 s: nothing to repeat
+    M5.Speaker.setVolume(140);  // louder than before, still under the speaker's maximum
+    if (voice_len < kRate / 4 || !work_in || !work_out) {  // shorter than 0.25 s: nothing to repeat
         mode = Mode::kIdle;
         return;
     }
-    // Remove the offset, make it louder up to a fixed peak, and soften the first and last 10 ms.
     long mean = 0;
     for (size_t i = 0; i < voice_len; ++i) mean += voice[i];
     mean /= long(voice_len);
-    int peak = 1;
-    for (size_t i = 0; i < voice_len; ++i) peak = max(peak, abs(voice[i] - int(mean)));
-    float gain = min(12000.0f / peak, 8.0f);
+    for (size_t i = 0; i < voice_len; ++i) {
+        work_in[i] = float(voice[i] - mean);
+        work_out[i] = 0;
+    }
+    PitchShift(work_in, work_out, voice_len, mouse ? 1.6f : 0.68f);
+
+    // Louder up to a fixed peak, first and last 10 ms softened, back into the int16 buffer.
+    float peak = 1;
+    for (size_t i = 0; i < voice_len; ++i) peak = max(peak, fabsf(work_out[i]));
+    float gain = min(20000.0f / peak, 10.0f);
     size_t fade = kRate / 100;
     for (size_t i = 0; i < voice_len; ++i) {
-        float v = (voice[i] - mean) * gain;
+        float v = work_out[i] * gain;
         if (i < fade) v *= float(i) / fade;
         if (voice_len - i < fade) v *= float(voice_len - i) / fade;
         voice[i] = int16_t(constrain(v, -32000.0f, 32000.0f));
     }
-    play_rate = mouse ? kRate * 17 / 10 : kRate * 13 / 20;  // x1.7 or x0.65
+    memset(work_in, 0, voice_len * sizeof(float));  // nothing of the sentence stays around
+    memset(work_out, 0, voice_len * sizeof(float));
+
+    play_rate = kRate;
     play_ms = uint32_t(1000ull * voice_len / play_rate);
     M5.Speaker.playRaw(voice, voice_len, play_rate, false, 1, 0, true);
     play_start = millis();
@@ -99,7 +155,7 @@ void StepPlayback(uint32_t now) {
         return;
     }
     size_t pos = size_t(uint64_t(t) * play_rate / 1000);
-    if (pos + kChunk < voice_len) level = 0.5f * level + 0.5f * min(ChunkLevel(voice + pos, kChunk) * 0.4f, 1.0f);
+    if (pos + kChunk < voice_len) level = 0.5f * level + 0.5f * min(ChunkLevel(voice + pos, kChunk) * 0.25f, 1.0f);
     else level *= 0.8f;
 }
 
@@ -201,10 +257,13 @@ void setup() {
     M5.begin(cfg);
     Serial.begin(115200);
     voice = (int16_t*)heap_caps_calloc(kMaxSamples, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    work_in = (float*)heap_caps_calloc(kMaxSamples, sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    work_out = (float*)heap_caps_calloc(kMaxSamples, sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    InitHann();
     canvas.setPsram(true);
     canvas.setColorDepth(16);
     canvas.createSprite(kW, kH);
-    M5.Speaker.setVolume(70);
+    M5.Speaker.setVolume(140);
     for (auto& s : strips) {
         s.begin();
         s.setBrightness(60);
