@@ -347,6 +347,11 @@ Notées pendant les essais, à ne pas coder dans la V1.
     (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
   - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
     de 500 mAh de la CoreS3, donc il reste toujours branché.
+- **Indicateur de batterie discret** (demande du parent, 19 décembre) : la batterie de 500 mAh est dans le socle DinBase
+  (la partie du bas de la CoreS3) ; sans ce socle, la boîte s'éteint dès qu'on débranche l'USB-C. Dans CubeKid, rester discret :
+  une petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge,
+  et un bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte
+  sonore répétée. Le niveau exact va dans l'app parent. Test : `cubekid/hardware-tests/etat_batterie/`.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.

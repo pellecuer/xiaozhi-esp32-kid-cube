@@ -35,6 +35,7 @@ si le câblage marche, en une soirée.
 | [`feu_artifice/`](feu_artifice/feu_artifice.ino) | Pour s'amuser : on touche le ciel, une fusée siffle et explose en pivoine, cœur, étoile ou saule ; secouer lance un bouquet final |
 | [`marchande/`](marchande/marchande.ino) | Jeu de la marchande : 8 cartes jouets avec prix et 11 cartes pièces et billets ; total en direct, paiement, rendu de monnaie expliqué ; mode « apprendre » au premier lancement |
 | [`nombre_mystere/`](nombre_mystere/nombre_mystere.ino) | Le nombre mystère : atteindre un nombre en combinant des petits nombres (+ −, puis ×, puis ÷), chacun une seule fois ; chaque calcul sur sa ligne, nombres utilisés barrés ; puzzle toujours faisable (vérifié par un solveur), « Annuler », indice doux, « tout près » sans pénalité, fête quand c'est trouvé ; ni chrono ni score |
+| [`etat_batterie/`](etat_batterie/etat_batterie.ino) | État de la batterie : niveau, tension, USB branché ou non, charge en cours ; la bande LED montre le niveau (vert, orange, rouge) |
 
 ## 1. Ce qu'il faut acheter
 
