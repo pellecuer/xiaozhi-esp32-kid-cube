@@ -26,6 +26,7 @@ si le câblage marche, en une soirée.
 | [`ciel_magique/`](ciel_magique/ciel_magique.ino) | Pour s'amuser : lumière éteinte ou main sur le haut de la boîte, la nuit tombe, les étoiles et la Grande Ourse apparaissent ; le soleil se lève au retour de la lumière |
 | [`peinture_lumineuse/`](peinture_lumineuse/peinture_lumineuse.ino) | Pour s'amuser : on dessine du doigt en arc-en-ciel avec des notes douces, la bande reprend la couleur ; secouer efface comme une ardoise magique |
 | [`perroquet_rigolo/`](perroquet_rigolo/perroquet_rigolo.ino) | Pour s'amuser : doigt posé, on parle ; au lâcher, le perroquet répète en voix de souris (à gauche) ou de géant (à droite), rien n'est gardé |
+| [`boussole_tresor/`](boussole_tresor/boussole_tresor.ino) | Pour s'amuser : une boussole montre le nord, la bande passe du froid au chaud quand on se tourne vers un trésor caché (calibration en huit au premier lancement) |
 
 ## 1. Ce qu'il faut acheter
 
