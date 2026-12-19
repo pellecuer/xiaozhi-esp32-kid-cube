@@ -325,6 +325,13 @@ Notées pendant les essais, à ne pas coder dans la V1.
   ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
 - **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
   En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
+- **Le caméléon** (essai réussi, `cubekid/hardware-tests/cameleon/`) : l'enfant montre un objet à la caméra et la bande
+  LED prend sa couleur. Tout est calculé dans la boîte, image jetée aussitôt, rien n'est envoyé. Demande de changer la
+  règle 4 (caméra exclue) dans le cahier des charges et `CLAUDE.md` avant de le coder ; caméra allumée seulement pendant
+  le jeu, avec un signe visible.
+- **La boîte qu'on secoue** : la centrale inertielle de la CoreS3 détecte une secousse, les LEDs font une boule à neige,
+  puis un dé ou une petite surprise s'affiche. Aucun capteur sensible, compatible avec les règles actuelles
+  (pas de score). Un croquis d'essai reste à écrire.
 - **Mode adulte** (demandé par le parent) : une carte NFC « adulte » + un code à 4 chiffres tapé sur l'écran
   débloque des fonctions hors règles enfant, d'abord le **mode fête** (LEDs qui dansent sur les claps et la musique,
   micro ouvert, rien n'est envoyé ni gardé). Garde-fous : signe visible tant que le mode est actif (LED ou écran),
