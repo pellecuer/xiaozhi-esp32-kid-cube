@@ -78,6 +78,15 @@ PI_STANDOFF = 5;
 SPK_D    = 40;    // haut-parleur rond de 40 mm
 SPK_POS  = [70, 40];  // (Y, Z) sur la paroi droite
 
+/* ---------- Thèmes ---------- */
+// Plaque de façade interchangeable, glissée par le haut dans une queue d'aronde
+// (couvercle et liseré retirés), relief de 0,8 mm à imprimer dans une 2e couleur.
+THEME    = "licorne";            // "sobre", "licorne", "etoiles", "feuilles", "vierge"
+PLATE    = [95, 145, 12];        // x0, x1, z0 de la poche (elle monte jusqu'au haut de la base)
+PLATE_D  = 1.6;                  // profondeur de la poche
+PLATE_UC = 0.8;                  // contre-dépouille de chaque côté
+RELIEF   = 0.8;
+
 /* ---------- Divers ---------- */
 INSERT_D = 4.0;   // insert fileté M3 à chaud
 INSERT_L = 6;
@@ -131,6 +140,8 @@ module base() {
         back_vents();
         spk_grille();
         rail_notch();
+        plate_pocket(0);
+        power_icon_cut();
         // trous pour inserts
         for (p = POSTS) translate([p[0], p[1], H_BASE + DIFF_H - INSERT_L]) cylinder(d = INSERT_D, h = INSERT_L + 1);
         for (x = CLAMP_X) translate([x, 40, 22 - INSERT_L]) cylinder(d = INSERT_D, h = INSERT_L + 1);
@@ -192,7 +203,7 @@ module plunger_guide() {
 }
 module plunger_hole() {
     translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = 6.6, h = WALL + 12);
-    translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = 11, h = 1 + 1.2);
+    translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) cylinder(d = PWR_CAP + 1, h = 1 + 2);
 }
 
 module module_rails() {
@@ -279,6 +290,62 @@ module pi_bosses() {
     }
 }
 
+/* ================= Plaque de thème ================= */
+module plate_section(clr) {   // queue d'aronde : plus large au fond de la poche
+    w0 = PLATE[1] - PLATE[0] - 2 * clr;
+    polygon([[-w0 / 2 - PLATE_UC, PLATE_D - clr], [w0 / 2 + PLATE_UC, PLATE_D - clr], [w0 / 2, 0], [-w0 / 2, 0]]);
+}
+module plate_pocket(clr) {
+    translate([(PLATE[0] + PLATE[1]) / 2, -0.01, PLATE[2] + clr]) linear_extrude(H_BASE + 1) plate_section(clr);
+}
+module theme_plate() {
+    h = H_BASE - PLATE[2] - 0.3;
+    w = PLATE[1] - PLATE[0] - 2 * FIT;
+    cx = (PLATE[0] + PLATE[1]) / 2;
+    translate([cx, 0, PLATE[2] + FIT]) {
+        linear_extrude(h) plate_section(FIT);
+        if (THEME != "vierge")
+            translate([0, 0.01, h / 2]) rotate([90, 0, 0]) linear_extrude(RELIEF + 0.01)
+                intersection() { square([w - 4, h - 4], center = true); motif(THEME); }
+    }
+}
+module star(r, n = 5, ri = 0.45) {
+    polygon([for (i = [0 : 2 * n - 1]) let(a = 90 + i * 180 / n, rr = i % 2 == 0 ? r : r * ri) [rr * cos(a), rr * sin(a)]]);
+}
+module motif(t) {   // dessins originaux, environ 46 x 52 mm
+    if (t == "sobre") for (i = [-4 : 4]) translate([0, i * 7.5]) rotate(30) square([80, 2.2], center = true);
+    else if (t == "licorne") {
+        difference() {
+            union() {
+                polygon([[-12, -26], [-6, -4], [-4, 6], [0, 12], [6, 13], [11, 10], [17, 2], [19, -3], [16, -6], [10, -5], [5, -6], [2, -12], [4, -26]]);
+                translate([17.5, -1.5]) circle(r = 3.2);
+                polygon([[2, 12], [4, 19], [7, 12.5]]);
+                polygon([[6.5, 13], [14, 30], [9.8, 11.5]]);
+            }
+            translate([9, 5]) circle(r = 1.4);
+            for (i = [0 : 3]) translate([7.3 + i * 1.6, 15 + i * 3.6]) rotate(-24) square([5, 0.6], center = true);
+            translate([16, -1.5]) circle(r = 0.8);
+        }
+        for (p = [[-4, 12, 4.5], [-9, 6, 4.2], [-12, -1, 4], [-14, -9, 3.8], [-15, -17, 3.5]])
+            translate([p[0], p[1]]) difference() { circle(r = p[2]); translate([3.2, 0]) circle(r = p[2]); }
+        translate([-14, 22]) star(4); translate([17, 20]) star(2.5); translate([-17, -24]) star(2.2);
+    } else if (t == "etoiles") {
+        translate([-10, 10]) star(9); translate([12, -4]) star(6); translate([-8, -14]) star(4);
+        translate([14, 16]) star(3); translate([2, 22]) star(2.2);
+        translate([12, -20]) difference() { circle(r = 7); translate([3.5, 2.5]) circle(r = 6.2); }
+    } else if (t == "feuilles") {
+        for (i = [0 : 4]) translate([0, -21 + i * 9.5]) rotate(i % 2 == 0 ? 35 : 145) translate([8.5, 0]) scale([1, 0.42]) circle(r = 8.5);
+        translate([-0.6, -26]) square([1.2, 50]);
+    }
+}
+// pictogramme marche/arrêt gravé à côté du poussoir
+module power_icon_cut() {
+    translate([-0.01, PWR_C[0] + 10, PWR_C[1]]) rotate([90, 0, 90]) linear_extrude(0.7) {
+        difference() { circle(r = 3.4); circle(r = 2.4); translate([-1.3, 0]) square([2.6, 4]); }
+        translate([-0.5, -0.4]) square([1, 4.2]);
+    }
+}
+
 /* ================= Couvercle ================= */
 module lid() {
     z0 = H_BASE + DIFF_H;
@@ -360,11 +427,22 @@ module clamp() {
 }
 
 /* ================= Poussoir du bouton d'alimentation ================= */
+// Gros bouton marche : chapeau de 12 mm qui dépasse de 1 mm, tige clipsée par l'extérieur
+// (deux ergots fendus passent le guide puis s'écartent), pointe à 0,5 mm du bouton de la CoreS3.
+PWR_CAP = 12;
 module plunger() {
-    translate([1.2, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) {
-        cylinder(d = 6.0, h = 11.8);
-        translate([0, 0, 11.8]) cylinder(d = 8.5, h = 1.5);
-        translate([0, 0, 13.3]) cylinder(d = 3.5, h = MX0 - 0.5 - 1.2 - 13.3);
+    translate([-1, PWR_C[0], PWR_C[1]]) rotate([0, 90, 0]) difference() {
+        union() {
+            cylinder(d = PWR_CAP, h = 2.2);                          // chapeau (X -1 .. 1.2)
+            cylinder(d = 6.0, h = 13.6);                             // tige dans le guide (jusqu'à X 12.6)
+            translate([0, 0, 13.6]) cylinder(d1 = 7.4, d2 = 6.0, h = 1.2);   // ergots
+            translate([0, 0, 14.8]) cylinder(d = 3.5, h = MX0 - 0.5 + 1 - 14.8);
+        }
+        translate([-0.7, -5, 8]) cube([1.4, 10, 7.0]);               // fente : les ergots se serrent au montage
+        translate([0, 0, -0.01]) linear_extrude(0.5) {               // pictogramme marche/arrêt sur le chapeau
+            difference() { circle(r = 3.4); circle(r = 2.5); translate([-1.2, 0]) square([2.4, 4]); }
+            translate([-0.45, -0.3]) square([0.9, 4.0]);
+        }
     }
 }
 
@@ -443,6 +521,7 @@ module assembly() {
     color("#777") clamp();
     color("#777") plunger();
     color("#777") pi_tray();
+    color("#c9b6e4") theme_plate();
     if (show_ref) { m5_module_ref(); units_ref(); }
 }
 
@@ -453,10 +532,11 @@ else if (part == "lid") translate([0, 0, -(H_BASE + DIFF_H)]) lid();
 else if (part == "diffuser") translate([0, 0, -H_BASE]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
-else if (part == "plunger") rotate([0, -90, 0]) translate([-1.2, -PWR_C[0], -PWR_C[1]]) plunger();
+else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[1]]) plunger();
 else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_tray();
 else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
 else if (part == "test_coupon") test_coupon();
+else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
 else if (part == "module_ref") m5_module_ref();
 else if (part == "units_ref") units_ref();
 // pièces dans le repère de la boîte (pour vérifier les collisions)
@@ -466,3 +546,4 @@ else if (part == "bumper_asm") bumper();
 else if (part == "clamp_asm") clamp();
 else if (part == "plunger_asm") plunger();
 else if (part == "pi_tray_asm") pi_tray();
+else if (part == "theme_plate_asm") theme_plate();

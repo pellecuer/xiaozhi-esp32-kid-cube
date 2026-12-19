@@ -14,7 +14,7 @@ import trimesh
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAD = os.path.join(HERE, "cubekid_coque.scad")
-PARTS = ["base", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pi_tray_asm", "units_ref"]
+PARTS = ["base", "theme_plate_asm", "lid_asm", "diffuser_asm", "bumper_asm", "clamp_asm", "plunger_asm", "pi_tray_asm", "units_ref"]
 MXC, WALL, YF, MZC = 44, 3, 11.2, 33   # doivent suivre cubekid_coque.scad
 
 tmp = tempfile.mkdtemp()

@@ -6,3 +6,7 @@ for p in base lid diffuser bumper clamp plunger pi_tray pi_blank test_coupon; do
     openscad -o "stl/$p.stl" -D "part=\"$p\"" cubekid_coque.scad &
 done
 wait
+for t in sobre licorne etoiles feuilles vierge; do
+    openscad -o "stl/plaque_$t.stl" -D 'part="theme_plate"' -D "THEME=\"$t\"" cubekid_coque.scad &
+done
+wait

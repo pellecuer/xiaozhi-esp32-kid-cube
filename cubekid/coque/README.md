@@ -24,7 +24,8 @@ ce dossier contient les sources.
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux, 2 parois en mode « vase » possible |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, à enfiler sous la base |
 | `clamp.stl` | PETG | Bride qui plaque le module contre la façade |
-| `plunger.stl` | PETG | Poussoir du bouton d'alimentation |
+| `plunger.stl` | PETG | Gros bouton marche (Ø 12) qui pousse le bouton d'alimentation, clipsé par l'extérieur |
+| `plaque_*.stl` | PETG, 2 couleurs | Plaque de façade interchangeable : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm pour le relief |
 | `pi_tray.stl` / `pi_blank.stl` | PETG | Tiroir Raspberry Pi 4/5 ou cache plein |
 
 ## Régénérer
