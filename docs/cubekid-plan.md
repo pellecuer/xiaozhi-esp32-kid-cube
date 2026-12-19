@@ -282,7 +282,7 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
-**Règle graphique des étapes 11 à 24** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+**Règle graphique des étapes 11 à 25** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -311,7 +311,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 22 | **Les couleurs en écho** : la boîte montre une suite de couleurs, chacune avec sa note, sur 4 grandes zones de l'écran et sur la bande LED ; l'enfant la refait en touchant les zones ; réussite : petite mélodie, arc-en-ciel et une couleur de plus ; erreur : note douce et la même suite remontrée calmement, plus courte d'une couleur après deux essais ratés ; à 10 couleurs, petite fête puis nouvelle suite courte. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/couleurs_echo/`) : zones aux bords lissés, rond central « Regarde » / « À toi ! » | Board | Ni score, ni chrono, ni longueur affichée, aucune pénalité |
 | 23 | **Le feu d'artifice** : on touche le ciel nocturne au-dessus d'une ville, une fusée part en sifflant et explose à l'endroit touché (pivoine, cœur, étoile ou saule doré) avec un « boum » doux ; la bande LED éclate de la même couleur puis des étincelles y retombent ; secouer lance un bouquet final de 10 fusées. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/feu_artifice/`) : étincelles lissées dans un sprite, sons synthétisés, volume modéré | Board | Fluide même pendant le bouquet final ; rien n'est compté |
 | 24 | **La marchande** — ⚠️ **À retravailler** : l'enfant pose des cartes jouets (chacune a un prix), le total monte au fur et à mesure, puis il paie avec des cartes pièces et billets ; la caisse rend la monnaie en l'expliquant (barre et pièces dessinées). Version actuelle validée telle quelle par le parent le 19 décembre, en mode d'essai à 2 cartes (ballon 3 € et billet de 10 €, le reste touché à l'écran) (`cubekid/hardware-tests/marchande/`). **Reste à faire** : prix adaptés au niveau CP, CE1 ou CE2 ; version complète avec les 19 cartes (8 jouets, 11 pièces et billets) ; finitions à revoir | Board | Parcours complet sans erreur de calcul ; rien n'est compté ni noté |
-| 25 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 25 | **Le nombre mystère** : un nombre à trouver et 4 ou 5 petits nombres ; l'enfant touche un nombre, une opération puis un autre nombre, chacun une seule fois. Chaque calcul s'affiche sur sa propre ligne (« 3 + 2 = 5 ») et son résultat reste touchable ; les nombres déjà utilisés restent visibles, barrés. Trois niveaux (+ −, puis ×, puis ÷), partie toujours faisable avec des entiers positifs (vérifiée par un solveur), « Annuler », indice doux en deux temps, « tout près » sans pénalité, fête quand c'est trouvé. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/nombre_mystere/`) | Board | 4 lignes de calcul tiennent à l'écran ; rien n'est compté, pas de chrono |
+| 26 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
@@ -324,6 +325,12 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 ## 10. Idées pour plus tard (après le test d'un mois)
 
 Notées pendant les essais, à ne pas coder dans la V1.
+
+- **Usage en voiture** (question du parent, 19 décembre) : mémoriser plusieurs réseaux Wi-Fi, dont le partage de connexion
+  du téléphone. Attention : la boîte ne parle qu'au serveur de la maison, qui n'est pas joignable depuis le téléphone ;
+  il faudrait un accès sécurisé au serveur depuis l'extérieur (VPN type WireGuard ou Tailscale), sinon seuls des
+  **jeux hors ligne** (étapes 11 à 25, qui tournent dans la boîte) marchent sans Wi-Fi. Recharge : la CoreS3 se
+  charge en USB-C 5 V, une prise USB de voiture convient (câble USB-C, prise d'au moins 1 A).
 
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
