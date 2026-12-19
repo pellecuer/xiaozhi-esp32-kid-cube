@@ -1,6 +1,9 @@
 // CubeKid, just for fun: "le nombre mystere". The box shows a number to find and a few small
-// numbers. The child touches a number, an operation, then another number: the result replaces the
-// two. Each number is used once. The goal is to land on the mystery number.
+// numbers. The child touches a number, an operation, then another number: the result appears on a
+// new line. Each number is used once. The goal is to land on the mystery number.
+//
+// Each calculation gets its own line below the first row ("7 x 3 = 21"); the result can be used
+// again, and every number already used stays visible, crossed out.
 //
 // Three levels, chosen with the pill at the top left: + and -, then x, then :.
 // Every puzzle is checked by a solver before it is shown, so it can always be found, with whole
@@ -209,21 +212,30 @@ bool FirstMove(const int* v, int n, int target, int& fi, int& fj, int& fop) {
 }
 
 // ---- Game state -------------------------------------------------------------------------------
+// Tiles 0..start_n-1 are the numbers given at the start (first row). Each calculation adds one
+// tile, its result, shown at the end of its own line below. A used tile stays visible, crossed out.
 
-struct Board {
-    int vals[kMaxNums];
-    int n;
+constexpr int kMaxTiles = kMaxNums * 2;
+
+struct Tile {
+    int value;
+    bool used;
+};
+
+struct Calc {
+    int a, op, b;  // tile indices; the result is tile start_n + line number
 };
 
 int level = 0;  // 0, 1, 2
 int target = 0;
-Board cur;
-Board history[kMaxNums];
-int history_len = 0;
+Tile tiles[kMaxTiles];
+int start_n = 0, tile_n = 0;
+Calc calcs[kMaxNums];
+int calc_n = 0;
 
-int sel_num = -1;  // index of the first number touched
+int sel_num = -1;  // tile touched first
 int sel_op = -1;
-int fresh = -1;  // index of the number just made, for a little glow
+int fresh = -1;  // tile just made, for a little glow
 uint32_t fresh_at = 0;
 int hint_a = -1, hint_b = -1, hint_level = 0;
 bool found = false;
@@ -232,20 +244,23 @@ char msg[80] = "";
 
 const char* const kOpText[4] = {"+", "-", "\xC3\x97", "\xC3\xB7"};  // + - × ÷ (UTF-8)
 
+void SetTargetMessage() { snprintf(msg, sizeof(msg), "Trouve %d avec ces nombres", target); }
+
 void NewPuzzle() {
     ops_allowed = level + 2;
     const int counts[3] = {4, 5, 5};
     const int lo[3] = {10, 15, 20}, hi[3] = {30, 60, 100};
     const int max_steps[3] = {3, 3, 4};
+    int v[kMaxNums];
+    int n = counts[level];
     for (int attempt = 0; attempt < 60; ++attempt) {
-        cur.n = counts[level];
-        for (int k = 0; k < cur.n; ++k) cur.vals[k] = 1 + random(level == 0 ? 9 : 10);
+        for (int k = 0; k < n; ++k) v[k] = 1 + random(level == 0 ? 9 : 10);
         if (level == 2) {  // one rounder number makes divisions more interesting
             const int round_nums[3] = {10, 20, 25};
-            cur.vals[random(cur.n)] = round_nums[random(3)];
+            v[random(n)] = round_nums[random(3)];
         }
         memset(min_ops, 255, sizeof(min_ops));
-        Explore(cur.vals, cur.n, 0);
+        Explore(v, n, 0);
         int candidates[200], c = 0;
         for (int t = lo[level]; t <= hi[level] && c < 200; ++t)
             if (min_ops[t] >= 2 && min_ops[t] <= max_steps[level]) candidates[c++] = t;
@@ -254,42 +269,55 @@ void NewPuzzle() {
             break;
         }
     }
-    history_len = 0;
+    start_n = tile_n = n;
+    for (int k = 0; k < n; ++k) tiles[k] = {v[k], false};
+    calc_n = 0;
     sel_num = sel_op = fresh = -1;
     hint_a = hint_b = -1;
     hint_level = 0;
     found = false;
-    snprintf(msg, sizeof(msg), "Trouve %d avec ces nombres", target);
+    rainbow_until = 0;
+    SetTargetMessage();
+}
+
+int FreeCount() {
+    int c = 0;
+    for (int k = 0; k < tile_n; ++k) c += !tiles[k].used;
+    return c;
 }
 
 // ---- Layout -----------------------------------------------------------------------------------
+// Left: the first row of numbers, then one line per calculation (4 at most, so it always fits).
+// Right: a column with the operations, "Annuler" and "Indice".
 
 LGFX_Sprite canvas(&M5.Display);
 constexpr int kW = 320, kH = 240;
-const lgfx::IFont* kText = &fonts::efontJA_16_b;  // has accented letters and × ÷
+const lgfx::IFont* kText = &fonts::efontJA_14_b;  // has accented letters and × ÷
 
 struct Rect {
     int x, y, w, h;
     bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
 
-const Rect kLevelPill = {4, 10, 100, 40};
-const Rect kTargetBox = {112, 4, 96, 56};
-const Rect kNewButton = {216, 10, 100, 40};
-const Rect kUndoButton = {16, 204, 136, 32};
-const Rect kHintButton = {168, 204, 136, 32};
-constexpr int kTileY = 94, kTileW = 52, kTileH = 56, kTileGap = 10;
-constexpr int kOpY = 160, kOpW = 62, kOpH = 38, kOpGap = 12;
+const Rect kLevelPill = {4, 6, 96, 34};
+const Rect kTargetBox = {114, 2, 92, 42};
+const Rect kNewButton = {220, 6, 96, 34};
+constexpr int kColX = 250, kColW = 66, kColH = 28;
+const Rect kUndoButton = {kColX, 176, kColW, kColH};
+const Rect kHintButton = {kColX, 208, kColW, kColH};
+constexpr int kLeftW = 244;
+constexpr int kRowY = 66, kRowH = 40, kRowTileW = 42, kRowGap = 6;
+constexpr int kLineY = 112, kLineStep = 31, kLineH = 28, kResultX = 168, kResultW = 60;
 
-Rect TileRect(int k, int n) {
-    int total = n * kTileW + (n - 1) * kTileGap;
-    return {(kW - total) / 2 + k * (kTileW + kTileGap), kTileY, kTileW, kTileH};
+Rect TileRect(int k) {
+    if (k < start_n) {
+        int total = start_n * kRowTileW + (start_n - 1) * kRowGap;
+        return {(kLeftW - total) / 2 + k * (kRowTileW + kRowGap), kRowY, kRowTileW, kRowH};
+    }
+    return {kResultX, kLineY + (k - start_n) * kLineStep, kResultW, kLineH};
 }
 
-Rect OpRect(int op) {
-    int total = ops_allowed * kOpW + (ops_allowed - 1) * kOpGap;
-    return {(kW - total) / 2 + op * (kOpW + kOpGap), kOpY, kOpW, kOpH};
-}
+Rect OpRect(int op) { return {kColX, 48 + op * 32, kColW, kColH}; }
 
 // Operation symbols drawn as smooth shapes, so they look the same at every size.
 void DrawOp(int op, int cx, int cy, float s, uint16_t col) {
@@ -345,68 +373,100 @@ void StartConfetti() {
 
 // ---- Drawing ----------------------------------------------------------------------------------
 
+constexpr uint16_t Rgb(int r, int g, int b) { return uint16_t(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)); }
+
+const uint16_t kBg = Rgb(24, 26, 40);
+const uint16_t kInk = Rgb(40, 40, 60);
+const uint16_t kCream = Rgb(245, 240, 230);
+const uint16_t kAmber = Rgb(250, 200, 90);
+const uint16_t kWhite = Rgb(255, 255, 255);
+const uint16_t kUsed = Rgb(70, 72, 96);
+const uint16_t kUsedInk = Rgb(140, 142, 165);
+
+void DrawTile(int k, uint32_t now) {
+    Rect t = TileRect(k);
+    const Tile& tile = tiles[k];
+    if (!tile.used && !found && (k == hint_a || k == hint_b)) {  // soft pulsing halo
+        float p = 0.5f + 0.5f * sinf(now / 180.0f);
+        canvas.fillSmoothRoundRect(t.x - 4, t.y - 4, t.w + 8, t.h + 8, 14,
+                                   canvas.color565(60 + 40 * p, 150 + 60 * p, 140 + 50 * p));
+    }
+    if (k == fresh && now - fresh_at < 500) {  // the new number glows for a moment
+        int g = 7 - (now - fresh_at) * 7 / 500;
+        canvas.fillSmoothRoundRect(t.x - g, t.y - g, t.w + 2 * g, t.h + 2 * g, 12 + g, kAmber);
+    }
+    bool win = found && !tile.used && tile.value == target;
+    uint16_t fill = tile.used ? kUsed : k == sel_num ? kAmber : win ? canvas.color565(120, 210, 140) : kCream;
+    canvas.fillSmoothRoundRect(t.x, t.y, t.w, t.h, 10, fill);
+    bool big = k < start_n && tile.value < 100;
+    canvas.setFont(big ? &fonts::FreeSansBold18pt7b : &fonts::FreeSansBold12pt7b);
+    canvas.setTextDatum(middle_center);
+    canvas.setTextColor(tile.used ? kUsedInk : kInk);
+    canvas.drawNumber(tile.value, t.x + t.w / 2, t.y + t.h / 2 + 1);
+    if (tile.used) {  // crossed out, but still readable
+        canvas.drawWedgeLine(t.x + 6, t.y + t.h - 8, t.x + t.w - 6, t.y + 8, 1.6f, 1.6f, kUsedInk);
+    }
+}
+
+// "7 x 3 =" right-aligned before the result tile of that line.
+void DrawCalcLine(int i) {
+    const Calc& c = calcs[i];
+    int cy = kLineY + i * kLineStep + kLineH / 2 + 1;
+    canvas.setFont(&fonts::FreeSansBold12pt7b);
+    canvas.setTextColor(canvas.color565(225, 225, 240));
+    canvas.setTextDatum(middle_right);
+    int x = kResultX - 8;
+    canvas.drawString("=", x, cy);
+    x -= canvas.textWidth("=") + 8;
+    canvas.drawNumber(tiles[c.b].value, x, cy);
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%d", tiles[c.b].value);
+    x -= canvas.textWidth(buf) + 14;
+    DrawOp(c.op, x, cy, 13, canvas.color565(225, 225, 240));
+    x -= 14;
+    canvas.drawNumber(tiles[c.a].value, x, cy);
+}
+
 void Draw(uint32_t now) {
-    const uint16_t bg = canvas.color565(24, 26, 40);
-    const uint16_t ink = canvas.color565(40, 40, 60);
-    const uint16_t cream = canvas.color565(245, 240, 230);
-    const uint16_t amber = canvas.color565(250, 200, 90);
-    const uint16_t white = canvas.color565(255, 255, 255);
-    canvas.fillScreen(bg);
+    canvas.fillScreen(kBg);
 
     // Level pill: shows the operations of this level. Touch it to change level.
-    canvas.fillSmoothRoundRect(kLevelPill.x, kLevelPill.y, kLevelPill.w, kLevelPill.h, 20, canvas.color565(60, 64, 96));
-    int step = 22, start = kLevelPill.x + kLevelPill.w / 2 - (ops_allowed - 1) * step / 2;
-    for (int op = 0; op < ops_allowed; ++op) DrawOp(op, start + op * step, kLevelPill.y + kLevelPill.h / 2, 13, white);
+    canvas.fillSmoothRoundRect(kLevelPill.x, kLevelPill.y, kLevelPill.w, kLevelPill.h, 17, canvas.color565(60, 64, 96));
+    int step = 21, start = kLevelPill.x + kLevelPill.w / 2 - (ops_allowed - 1) * step / 2;
+    for (int op = 0; op < ops_allowed; ++op) DrawOp(op, start + op * step, kLevelPill.y + kLevelPill.h / 2, 12, kWhite);
 
     // The mystery number.
     uint16_t target_col = found ? canvas.color565(90, 190, 120) : canvas.color565(235, 120, 85);
-    canvas.fillSmoothRoundRect(kTargetBox.x, kTargetBox.y, kTargetBox.w, kTargetBox.h, 16, target_col);
-    canvas.setFont(&fonts::FreeSansBold24pt7b);
+    canvas.fillSmoothRoundRect(kTargetBox.x, kTargetBox.y, kTargetBox.w, kTargetBox.h, 14, target_col);
+    canvas.setFont(&fonts::FreeSansBold18pt7b);
     canvas.setTextDatum(middle_center);
-    canvas.setTextColor(white);
+    canvas.setTextColor(kWhite);
     canvas.drawNumber(target, kTargetBox.x + kTargetBox.w / 2, kTargetBox.y + kTargetBox.h / 2 + 2);
 
-    Button(kNewButton, found ? amber : canvas.color565(60, 64, 96), "Nouveau", found ? ink : white);
+    Button(kNewButton, found ? kAmber : canvas.color565(60, 64, 96), "Nouveau", found ? kInk : kWhite);
 
-    // Message line.
+    // Message line, above the numbers.
     canvas.setFont(kText);
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(canvas.color565(225, 225, 240));
-    canvas.drawString(msg, kW / 2, 77);
+    canvas.drawString(msg, kLeftW / 2, 56);
 
-    // Numbers.
-    for (int k = 0; k < cur.n; ++k) {
-        Rect t = TileRect(k, cur.n);
-        bool hinted = (k == hint_a || k == hint_b) && !found;
-        if (hinted) {  // soft pulsing halo
-            float p = 0.5f + 0.5f * sinf(now / 180.0f);
-            canvas.fillSmoothRoundRect(t.x - 5, t.y - 5, t.w + 10, t.h + 10, 18,
-                                       canvas.color565(60 + 40 * p, 150 + 60 * p, 140 + 50 * p));
-        }
-        if (k == fresh && now - fresh_at < 500) {  // the new number glows for a moment
-            int g = 8 - (now - fresh_at) * 8 / 500;
-            canvas.fillSmoothRoundRect(t.x - g, t.y - g, t.w + 2 * g, t.h + 2 * g, 16 + g, amber);
-        }
-        bool win = found && cur.vals[k] == target;
-        uint16_t fill = k == sel_num ? amber : win ? canvas.color565(120, 210, 140) : cream;
-        canvas.fillSmoothRoundRect(t.x, t.y, t.w, t.h, 14, fill);
-        canvas.setFont(cur.vals[k] >= 100 ? &fonts::FreeSansBold12pt7b : &fonts::FreeSansBold18pt7b);
-        canvas.setTextColor(ink);
-        canvas.drawNumber(cur.vals[k], t.x + t.w / 2, t.y + t.h / 2 + 2);
-    }
+    // Calculation lines, a thin separator under the first row, then every tile.
+    if (calc_n > 0) canvas.drawFastHLine(16, kRowY + kRowH + 3, kLeftW - 32, canvas.color565(60, 64, 96));
+    for (int i = 0; i < calc_n; ++i) DrawCalcLine(i);
+    for (int k = 0; k < tile_n; ++k) DrawTile(k, now);
 
-    // Operations.
+    // Operations column.
     for (int op = 0; op < ops_allowed; ++op) {
         Rect r = OpRect(op);
         bool on = op == sel_op;
         bool hinted = hint_level >= 2 && op == hint_level - 2 && !found;
-        uint16_t fill = on ? amber : hinted ? canvas.color565(70, 170, 150) : canvas.color565(70, 100, 170);
-        canvas.fillSmoothRoundRect(r.x, r.y, r.w, r.h, 14, fill);
-        DrawOp(op, r.x + r.w / 2, r.y + r.h / 2, 20, on ? ink : white);
+        uint16_t fill = on ? kAmber : hinted ? canvas.color565(70, 170, 150) : canvas.color565(70, 100, 170);
+        canvas.fillSmoothRoundRect(r.x, r.y, r.w, r.h, 12, fill);
+        DrawOp(op, r.x + r.w / 2, r.y + r.h / 2, 16, on ? kInk : kWhite);
     }
-
-    Button(kUndoButton, canvas.color565(85, 85, 115), "Annuler", white);
-    Button(kHintButton, canvas.color565(70, 140, 115), "Indice", white);
+    Button(kUndoButton, canvas.color565(85, 85, 115), "Annuler", kWhite);
+    Button(kHintButton, canvas.color565(70, 140, 115), "Indice", kWhite);
 
     // Celebration.
     if (found && now - found_at < 4000) {
@@ -430,28 +490,26 @@ void ClearHint() {
 
 void Combine(int a, int op, int b, uint32_t now) {
     int r;
-    if (!Apply(cur.vals[a], cur.vals[b], op, r, false)) {
+    if (!Apply(tiles[a].value, tiles[b].value, op, r, false)) {
         Play(snd_oops);
         if (op == 1)
-            snprintf(msg, sizeof(msg), "Commence par le plus grand nombre");
+            snprintf(msg, sizeof(msg), "Commence par le plus grand");
         else if (op == 3)
-            snprintf(msg, sizeof(msg), "\xC3\x87" "a ne tombe pas juste, essaie autre chose");
+            snprintf(msg, sizeof(msg), "\xC3\x87" "a ne tombe pas juste");
         else
             snprintf(msg, sizeof(msg), "Ce nombre est trop grand");
         sel_num = sel_op = -1;
         return;
     }
-    history[history_len++] = cur;
-    snprintf(msg, sizeof(msg), "%d %s %d = %d", cur.vals[a], kOpText[op], cur.vals[b], r);
-    // The result takes the place of the second number; the first one goes away.
-    cur.vals[b] = r;
-    for (int k = a; k < cur.n - 1; ++k) cur.vals[k] = cur.vals[k + 1];
-    --cur.n;
-    fresh = b > a ? b - 1 : b;
+    tiles[a].used = tiles[b].used = true;
+    calcs[calc_n++] = {a, op, b};
+    tiles[tile_n] = {r, false};
+    fresh = tile_n++;
     fresh_at = now;
     sel_num = sel_op = -1;
     ClearHint();
     flash_until = now + 400;
+    SetTargetMessage();
 
     if (r == target) {
         found = true;
@@ -464,46 +522,53 @@ void Combine(int a, int op, int b, uint32_t now) {
     }
     Play(snd_join);
     PlayLater(now + 110, snd_join2);
-    int diff = abs(r - target);
-    if (diff <= (level == 0 ? 2 : 3)) {
+    if (abs(r - target) <= (level == 0 ? 2 : 3)) {
         snprintf(msg, sizeof(msg), "Tout pr\xC3\xA8s : %d pour %d !", r, target);
-    } else if (cur.n == 1) {
-        snprintf(msg, sizeof(msg), "Bien cherch\xC3\xA9 ! Essaie Annuler ou Indice");
+    } else if (FreeCount() == 1) {
+        snprintf(msg, sizeof(msg), "Bien cherch\xC3\xA9 ! Annuler ou Indice");
     }
 }
 
 void Undo() {
-    if (history_len == 0) {
+    if (calc_n == 0) {
         Play(snd_oops);
         return;
     }
     Play(snd_tap);
-    cur = history[--history_len];
+    const Calc& c = calcs[--calc_n];
+    tiles[c.a].used = tiles[c.b].used = false;
+    --tile_n;
     sel_num = sel_op = fresh = -1;
     ClearHint();
     found = false;
     rainbow_until = 0;
-    snprintf(msg, sizeof(msg), "Trouve %d avec ces nombres", target);
+    SetTargetMessage();
 }
 
 void Hint() {
     if (found) return;
+    int v[kMaxNums], map[kMaxNums], n = 0;
+    for (int k = 0; k < tile_n && n < kMaxNums; ++k) {
+        if (tiles[k].used) continue;
+        map[n] = k;
+        v[n++] = tiles[k].value;
+    }
     int i, j, op;
-    if (!FirstMove(cur.vals, cur.n, target, i, j, op)) {
+    if (!FirstMove(v, n, target, i, j, op)) {
         Play(snd_oops);
-        snprintf(msg, sizeof(msg), "Reviens en arri\xC3\xA8re avec Annuler");
+        snprintf(msg, sizeof(msg), "Reviens en arri\xC3\xA8re : Annuler");
         return;
     }
     Play(snd_tap);
     sel_num = sel_op = -1;
-    hint_a = i;
-    hint_b = j;
+    hint_a = map[i];
+    hint_b = map[j];
     if (hint_level == 0) {
         hint_level = 1;
         snprintf(msg, sizeof(msg), "Essaie avec ces deux nombres");
     } else {
         hint_level = 2 + op;
-        snprintf(msg, sizeof(msg), "Essaie : %d %s %d", cur.vals[i], kOpText[op], cur.vals[j]);
+        snprintf(msg, sizeof(msg), "Essaie : %d %s %d", v[i], kOpText[op], v[j]);
     }
 }
 
@@ -528,8 +593,11 @@ void OnTouch(int x, int y, uint32_t now) {
         return;
     }
     if (found) return;
-    for (int k = 0; k < cur.n; ++k) {
-        if (!TileRect(k, cur.n).Hit(x, y)) continue;
+    for (int k = 0; k < tile_n; ++k) {
+        Rect t = TileRect(k);
+        Rect grow = {t.x - 3, t.y - 2, t.w + 6, t.h + 4};  // a little more room for small fingers
+        if (!grow.Hit(x, y)) continue;
+        if (tiles[k].used) return;  // crossed out: already used
         if (sel_num >= 0 && sel_op >= 0 && k != sel_num) {
             Combine(sel_num, sel_op, k, now);
         } else {
