@@ -38,28 +38,51 @@ void ShowStrip(uint8_t base_blue) {
     for (auto& s : strips) s.show();
 }
 
+void DrawBackground();
+void DrawFlakes(int count);
+
 void ShowWaiting() {
-    M5.Display.fillScreen(TFT_BLACK);
+    DrawBackground();
+    DrawFlakes(20);
     M5.Display.setTextDatum(middle_center);
     M5.Display.setTextColor(TFT_WHITE);
-    M5.Display.setTextSize(2);
+    M5.Display.setTextSize(3);
     M5.Display.drawString("Secoue la boite !", 160, 120);
 }
 
-void DrawSnowScreen() {
-    M5.Display.fillScreen(M5.Display.color565(10, 20, 50));
-    for (int i = 0; i < 60; ++i) {
-        M5.Display.fillCircle(random(320), random(240), random(1, 4), TFT_WHITE);
+// Night-sky gradient, from deep blue at the top to violet at the bottom.
+void DrawBackground() {
+    for (int y = 0; y < 240; ++y) {
+        float k = y / 239.0f;
+        M5.Display.drawFastHLine(0, y, 320, M5.Display.color565(20 + 70 * k, 30 + 10 * k, 90 + 40 * k));
     }
 }
 
+const uint16_t kFlakeColours[] = {0xFFFF, 0x9FFF, 0xFDDF, 0xFFD3, 0xAFF5, 0xFE79};  // white, sky, pink, lemon, mint, peach
+
+void DrawFlakes(int count) {
+    for (int i = 0; i < count; ++i) {
+        M5.Display.fillCircle(random(320), random(240), random(2, 6), kFlakeColours[random(6)]);
+    }
+}
+
+void DrawSnowScreen() {
+    DrawBackground();
+    DrawFlakes(70);
+}
+
 void DrawDie(int value) {
-    M5.Display.fillScreen(M5.Display.color565(10, 20, 50));
+    // A different bright colour each throw, white pips, a soft shadow and a few flakes around.
+    const uint16_t kDieColours[] = {0xF8A6, 0xFC60, 0x2E9F, 0x5F0C, 0xA15F, 0xFE40};  // coral, orange, blue, green, violet, gold
+    DrawBackground();
+    DrawFlakes(25);
     const int x = 85, y = 45, size = 150, r = 14;
-    M5.Display.fillRoundRect(x, y, size, size, 22, TFT_WHITE);
+    M5.Display.fillRoundRect(x + 6, y + 8, size, size, 24, M5.Display.color565(15, 15, 45));
+    M5.Display.fillRoundRect(x, y, size, size, 24, kDieColours[random(6)]);
+    M5.Display.drawRoundRect(x, y, size, size, 24, TFT_WHITE);
     const int a = x + 38, b = x + size / 2, c = x + size - 38;
     const int top = y + 38, mid = y + size / 2, bottom = y + size - 38;
-    auto pip = [&](int px, int py) { M5.Display.fillCircle(px, py, r, M5.Display.color565(30, 30, 40)); };
+    auto pip = [&](int px, int py) { M5.Display.fillCircle(px, py, r, TFT_WHITE); };
     if (value % 2) pip(b, mid);
     if (value >= 2) {
         pip(a, top);
@@ -75,10 +98,23 @@ void DrawDie(int value) {
     }
 }
 
+// A soft sine wave instead of the default square one, so the notes sound like a little chime.
+uint8_t kSine[32];
+
+void InitSine() {
+    for (int i = 0; i < 32; ++i) kSine[i] = uint8_t(128 + 100 * sinf(i * 2 * PI / 32));
+}
+
+void Chime(float freq, uint32_t ms) {
+    M5.Speaker.tone(freq, ms, -1, true, kSine, sizeof(kSine));
+}
+
 void PlayDing() {
-    M5.Speaker.tone(1319, 90);
-    delay(110);
-    M5.Speaker.tone(1760, 160);
+    Chime(784, 120);  // G5
+    delay(130);
+    Chime(988, 120);  // B5
+    delay(130);
+    Chime(1175, 260);  // D6
 }
 
 }  // namespace
@@ -88,7 +124,8 @@ void setup() {
     M5.begin(cfg);
     Serial.begin(115200);
     randomSeed(esp_random());
-    M5.Speaker.setVolume(110);
+    M5.Speaker.setVolume(50);  // gentle, out of 255
+    InitSine();
     for (auto& s : strips) {
         s.begin();
         s.setBrightness(kBrightness);
