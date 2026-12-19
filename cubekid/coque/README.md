@@ -24,9 +24,9 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 
 | STL | Matière | Remarque |
 |---|---|---|
-| `test_coupon.stl` | PETG | **À imprimer d'abord** (25 min) : trou de bouton 30 mm dans 3 mm, 1,8 mm devant le RFID2, tunnel USB-C |
-| `socle.stl` | PETG | Bac du bas, fond sur le plateau. Supports « sur le plateau seulement » pour l'ouverture du tiroir (95 mm) |
-| `capot.stl` | PETG | Dos sur le plateau (156 mm de haut). Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
+| `test_coupon.stl` | PETG | **À imprimer d'abord** (30 min) : trou de bouton 30 mm dans 3 mm, 1,8 mm devant le RFID2, tunnel USB-C, et un bout de rainure de sacoche avec un bout de glissière pour régler le jeu et le cran |
+| `socle.stl` | PETG | Bac du bas, fond sur le plateau. Dessous : 4 logements de 13 mm pour des patins adhésifs (3 mm d'épaisseur ou plus pour dépasser du pare-chocs). Supports « sur le plateau seulement » pour l'ouverture du tiroir (95 mm) |
+| `capot.stl` | PETG | Dos sur le plateau (156 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher). Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux entre socle et capot |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, laisse passer les 4 vis |
 | `sleeve.stl` | TPU 85A ou 95A | Coque souple du socle (comme une coque de téléphone), remplace le pare-chocs |
@@ -35,8 +35,7 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `plaque_*.stl` | PETG, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
 | `pi_tray.stl` / `pi_blank.stl` | PETG | Tiroir Raspberry Pi 4/5 ou cache plein |
 | `sacoche_g_*.stl` / `sacoche_d_*.stl` | PETG, 2 couleurs | Sacoches à cartes des flancs gauche et droit, 15 cartes chacune, enfilées par le haut et amovibles. Même thèmes que la frise (`vierge` = sans motif). Changer de couleur au niveau du motif. Avec les sacoches, la boîte fait environ 22 cm de large |
-| `rail.stl` | PETG | Les 4 glissières des sacoches. Chacune passe de l'intérieur par une fente du flanc du socle, avant de poser le capot ; sa semelle la retient (une goutte de colle si elle a du jeu). Elles sont séparées parce que des glissières moulées porteraient le socle à 183 mm, trop pour un plateau de 180 |
-| `pochette.stl` / `pochette_capuchon.stl` | TPU | Ancienne pochette pour les 30 cartes, remplacée par les sacoches (gardée en option) |
+| `rail.stl` | PETG | Les 4 glissières des sacoches. Chacune passe de l'intérieur par une fente du flanc du socle, avant de poser le capot ; sa semelle la retient (une goutte de colle si elle a du jeu). Un cran les retient en bas de course. Elles sont séparées parce que des glissières moulées porteraient le socle à 183 mm, trop pour un plateau de 180 |
 
 Visserie : 4 vis M3 × 50 par-dessous (socle → capot), 4 inserts M3 dans le capot,
 2 inserts + 2 vis M3 × 8 pour la bride, 2 inserts + 2 vis pour le tiroir du Pi.

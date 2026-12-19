@@ -3,7 +3,7 @@
 // Usage :
 //   openscad -o capot.stl -D 'part="capot"' cubekid_coque.scad
 //   parties : assembly, socle, capot, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
-//             pi_tray, pi_blank, test_coupon, theme_plate, sacoche, rail, pochette, pochette_capuchon
+//             pi_tray, pi_blank, test_coupon, theme_plate, sacoche, rail
 //
 // Forme : devant, une tablette basse porte les 4 boutons en carré 2 x 2 (près des mains) ;
 // derrière, un plan incliné à 50° porte l'écran (à gauche) et le lutrin à carte avec le
@@ -202,6 +202,7 @@ module socle() {
             cylinder(d = 6.6, h = 9);                    // lamage : vis M3 x 50
         }
         floor_vents();
+        for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // logements des patins
         pi_opening();
         rail_notch();
         plate_pocket(0);
@@ -231,6 +232,10 @@ module pi_bosses() {
         box_at([x - 4, D - WALL - 0.5, FLOOR - 0.01], [x + 4, D - WALL + 0.01, PI_BOSS_Z + 11]);
     }
 }
+// Patins adhésifs : logements de 13 mm, 1 mm de creux, hors de la lèvre du pare-chocs
+// et de la coque souple (7 mm), donc les mêmes patins servent avec ou sans elles.
+PAD  = [13.4, 1];
+PADS = [[24, 16], [W - 24, 16], [30, D - 15], [W - 45, D - 15]];
 module floor_vents() {
     for (y = [96 : 6 : 140]) translate([W / 2, y, -1]) linear_extrude(FLOOR + 2) slot2d(60, 2.5);
 }
@@ -261,16 +266,20 @@ module capot() {
             card_ledge();
             rfid_guides();
             spk_ring();
+            shelf_ribs();
+            // symboles en relief (10 mm, 0,8 mm) : on les reconnaît au toucher sans savoir lire
+            for (i = [0 : 3]) let(b = BTNS[i], sx = b[0] < W / 2 ? -1 : 1)
+                translate([b[0] + sx * (BTN_BEZEL / 2 + 7), b[1], ZS - 0.01]) linear_extrude(ICON_H + 0.01) scale(ICON_S) icon(i);
         }
         translate([0, 0, Z_CAP - 1]) linear_extrude(2) ring2d(-1, DIFF_T + FIT);
         for (p = POSTS) translate([p[0], p[1], Z_CAP - 1]) cylinder(d = INSERT_D, h = INSERT_L + 1);
         for (b = BTNS) translate([b[0], b[1], ZS - SHELF_T - 1]) cylinder(d = BTN_HOLE, h = SHELF_T + 2, $fn = 96);
-        for (i = [0 : 3]) let(b = BTNS[i], sx = b[0] < W / 2 ? -1 : 1)
-            translate([b[0] + sx * (BTN_BEZEL / 2 + 5), b[1], ZS - 0.6]) linear_extrude(1) icon(i);
         mod_tf() { screen_window(); mic_slots(); duct_grille(); usb_opening(); plunger_hole(); power_icon_cut(); clamp_holes(); }
         card_zone();
         spk_grille();
         back_vents();
+        // trait gravé sous la poignée : « on porte ici »
+        translate([(GRIP[0] + GRIP[1]) / 2, D - 0.6, GRIP[2] - 6]) rotate([-90, 0, 0]) linear_extrude(1) slot2d(40, 2);
     }
 }
 module card_zone() {
@@ -300,6 +309,21 @@ module spk_ring() {
 }
 module back_vents() {   // derrière le module
     for (z = [66 : 6 : 108]) translate([42, D + 1, z]) rotate([90, 0, 0]) linear_extrude(WALL + 2) slot2d(40, 2.4);
+}
+// Nervures en croix sous la tablette : elles passent entre les écrous des boutons
+// (1 mm de jeu de chaque côté) et la raidissent quand on tape fort.
+RIB = [2, 6];   // épaisseur, hauteur
+ICON_S = 1.45;  // symboles de 7 mm portés à 10 mm
+ICON_H = 0.8;
+module shelf_ribs() {
+    z0 = ZS - SHELF_T - RIB[1];
+    intersection() {
+        union() {
+            box_at([W / 2 - RIB[0] / 2, WALL - 0.5, z0], [W / 2 + RIB[0] / 2, SH + 10, ZS - SHELF_T + 0.01]);
+            box_at([WALL - 0.5, (BTNS[0][1] + BTNS[2][1]) / 2 - RIB[0] / 2, z0], [W - WALL + 0.5, (BTNS[0][1] + BTNS[2][1]) / 2 + RIB[0] / 2, ZS - SHELF_T + 0.01]);
+        }
+        inner_solid();
+    }
 }
 module icon(i) {   // 7 mm, trait de 1 mm, sobres
     if (i == 0) {          // Histoire : livre ouvert
@@ -499,8 +523,11 @@ module rail2d(clr) {   // queue d'aronde, de la paroi (x = 0) vers l'extérieur 
 }
 RAIL_SLOT = [9.4, PK_RZ[1] - PK_RZ[0] + 0.4];     // fente dans la paroi (Y, Z)
 RAIL_FLANGE = [16, 2];                             // semelle intérieure : largeur (Y), épaisseur (X)
+DETENT = [4, 1.0, 0.25];   // cran : hauteur au-dessus du bas du rail, rayon, saillie dans la rainure
+module detent(r) { translate([-5.25 - DETENT[2] + DETENT[1], 0, PK_RZ[0] + DETENT[0]]) sphere(r = r, $fn = 24); }
 module rail_piece_left(y) {   // une glissière, posée sur le flanc gauche
     h = PK_RZ[1] - PK_RZ[0];
+    translate([0, y, 0]) detent(DETENT[1]);   // la sacoche « clique » en bas de course
     translate([0, y, PK_RZ[0]]) {
         linear_extrude(h) rail2d(0);              // tête en queue d'aronde
         translate([-0.5, -4.5, 0]) cube([WALL + 0.6, 9, h]);             // tenon dans la fente
@@ -520,6 +547,7 @@ module sacoche_left() {
         translate([x0, PK_Y0, PK_Z0]) cube([x1 - x0, pk_len(), PK_IN[2] + PK_T]);
         translate([x0 + PK_T, PK_Y0 + PK_T, PK_Z0 + PK_T]) cube([PK_IN[0], PK_IN[1], PK_IN[2] + 1]);
         for (y = PK_RAIL) translate([0, y, PK_RZ[0] - 0.01]) linear_extrude(PK_IN[2] + 2) rail2d(0.25);
+        for (y = PK_RAIL) translate([0, y, 0]) detent(DETENT[1] + 0.25);
         // encoche pour le pouce, sur la face extérieure
         translate([x0 - 1, PK_Y0 + pk_len() / 2, PK_Z0 + PK_IN[2] + PK_T]) rotate([0, 90, 0]) scale([1, 1.6, 1]) cylinder(r = 11, h = PK_T + 2);
     }
@@ -604,30 +632,9 @@ module pi_tray() {
 }
 module pi_blank() { pi_plate(false); }
 
-/* ================= Pochette à cartes (TPU) ================= */
-// 30 cartes NTAG215 au format carte bancaire ; elles dépassent de 8 mm pour être saisies.
-POUCH_IN = [89, 29, 46];
-POUCH_T  = 2;
-function pouch_out() = [POUCH_IN[0] + 2 * POUCH_T, POUCH_IN[1] + 2 * POUCH_T, POUCH_IN[2] + POUCH_T];
-module pochette() {
-    o = pouch_out();
-    difference() {
-        linear_extrude(o[2]) rrect(o[0], o[1], 4);
-        translate([POUCH_T, POUCH_T, POUCH_T]) linear_extrude(o[2]) rrect(POUCH_IN[0], POUCH_IN[1], 2);
-        translate([o[0] / 2, -1, o[2]]) rotate([-90, 0, 0]) scale([1.4, 1, 1]) cylinder(r = 12, h = POUCH_T + 2);
-    }
-}
-module pochette_capuchon() {
-    o = pouch_out();
-    h = 14 + 8 + 2;
-    difference() {
-        linear_extrude(h + POUCH_T) offset(0.15 + POUCH_T) rrect(o[0], o[1], 4);
-        translate([0, 0, POUCH_T]) linear_extrude(h + 1) offset(0.15) rrect(o[0], o[1], 4);
-    }
-}
-
 /* ================= Pièce d'essai (25 min) ================= */
-// trou de bouton 30 mm dans 3 mm, 1,8 mm de plastique devant le RFID2, tunnel USB-C
+// trou de bouton 30 mm dans 3 mm, 1,8 mm de plastique devant le RFID2, tunnel USB-C,
+// et un bout de rainure de sacoche avec son cran, plus un bout de glissière à y glisser
 module test_coupon() {
     difference() {
         union() {
@@ -637,6 +644,19 @@ module test_coupon() {
         translate([22, 22, -1]) cylinder(d = BTN_HOLE, h = SHELF_T + 2, $fn = 96);
         translate([42, 6, SHELF_T - CARD_DEPTH]) cube([8, 32, 3]);
         translate([51, 8.5, 6.5]) rotate([0, 90, 0]) linear_extrude(20) rrect_c(USB_HOLE[1], USB_HOLE[0], 3);
+    }
+    // rainure de sacoche, même jeu et même cran ; face ouverte en x = 10 (= face intérieure de la sacoche)
+    translate([0, 48, 0]) difference() {
+        cube([10, 14, 16]);
+        translate([10 + PK_GAP, 7, 0]) {
+            translate([0, 0, -1]) linear_extrude(18) rail2d(0.25);
+            translate([0, 0, 8 - PK_RZ[0] - DETENT[0]]) detent(DETENT[1] + 0.25);
+        }
+    }
+    // bout de glissière (14 mm) avec son cran, semelle sur le plateau
+    translate([24, 55, 0]) {
+        translate([-6, -8, 0]) cube([12, 16, 2]);
+        translate([0, 0, 2]) rotate([0, 0, 90]) { linear_extrude(14) rail2d(0); translate([0, 0, 7 - PK_RZ[0] - DETENT[0]]) detent(DETENT[1]); }
     }
 }
 
@@ -706,12 +726,10 @@ else if (part == "pi_tray") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi
 else if (part == "pi_blank") rotate([-90, 0, 0]) translate([0, -(D + 2.5), 0]) pi_blank();
 else if (part == "test_coupon") test_coupon();
 else if (part == "theme_plate") rotate([-90, 0, 0]) translate([0, -PLATE_D, 0]) theme_plate();
-else if (part == "pochette") pochette();
 else if (part == "sacoche") translate([0, -PK_Y0, -PK_Z0])    // fond sur le plateau ; SIDE = 0 gauche, 1 droite
     if (SIDE == 0) translate([pk_th(), 0, 0]) sacoche_left(); else mirror([1, 0, 0]) translate([pk_th(), 0, 0]) sacoche_left();
 else if (part == "rail") for (i = [0 : 3]) translate([0, i * 20, 0])   // les 4 glissières, semelle sur le plateau
     rotate([0, 90, 0]) translate([-WALL - 2.1, 0, -PK_RZ[0]]) rail_piece_left(0);
-else if (part == "pochette_capuchon") pochette_capuchon();
 else if (part == "module_ref") m5_module_ref();
 else if (part == "units_ref") units_ref();
 // pièces en position d'assemblage (rendus et vérificateur)

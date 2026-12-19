@@ -2,7 +2,7 @@
 # Régénère tous les STL d'impression dans stl/ (OpenSCAD 2021.01 ou plus récent).
 cd "$(dirname "$0")"
 mkdir -p stl
-for p in socle capot diffuser bumper sleeve clamp plunger pwr_clip pi_tray pi_blank test_coupon pochette pochette_capuchon rail; do
+for p in socle capot diffuser bumper sleeve clamp plunger pwr_clip pi_tray pi_blank test_coupon rail; do
     openscad -o "stl/$p.stl" -D "part=\"$p\"" cubekid_coque.scad &
 done
 wait
