@@ -16,6 +16,8 @@ si le câblage marche, en une soirée.
 | [`test_boutons/`](test_boutons/test_boutons.ino) | Les 4 boutons arcade : un appui = un seul événement (anti-rebond 30 ms) |
 | [`test_rfid/`](test_rfid/test_rfid.ino) | Le lecteur RFID2 sur le port A : UID des cartes NTAG215, une seule détection par pose |
 | [`test_leds/`](test_leds/test_leds.ino) | La bande SK6812 A093 sur le port B : couleurs puis chenillard sur les 30 LEDs (bibliothèque Adafruit NeoPixel) |
+| [`animations_leds/`](animations_leds/animations_leds.ino) | Les ambiances prévues (calme, mission, impression, veilleuse, erreur) plus arc-en-ciel et étoiles ; toucher l'écran passe à la suite |
+| [`leds_voix/`](leds_voix/leds_voix.ino) | Pour s'amuser : la bande s'allume selon le volume capté par le micro, un clap change la couleur (rien n'est enregistré) |
 
 ## 1. Ce qu'il faut acheter
 
