@@ -32,6 +32,7 @@ si le câblage marche, en une soirée.
 | [`aquarium/`](aquarium/aquarium.ino) | Pour s'amuser : des poissons suivent le doigt, l'eau et les bulles suivent l'inclinaison, la bande ondule en bleu-vert ; formes lissées |
 | [`toupie/`](toupie/toupie.ino) | Pour s'amuser : on fait tourner la boîte à plat, les couleurs tourbillonnent selon la vitesse et le sens, une petite mélodie accélère puis ralentit |
 | [`couleurs_echo/`](couleurs_echo/couleurs_echo.ino) | Pour s'amuser : la boîte montre une suite de couleurs et de notes, l'enfant la refait sur 4 zones ; une erreur fait juste rejouer la suite, ni score ni chrono |
+| [`feu_artifice/`](feu_artifice/feu_artifice.ino) | Pour s'amuser : on touche le ciel, une fusée siffle et explose en pivoine, cœur, étoile ou saule ; secouer lance un bouquet final |
 
 ## 1. Ce qu'il faut acheter
 
