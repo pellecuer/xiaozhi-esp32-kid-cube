@@ -326,12 +326,15 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 
 Notées pendant les essais, à ne pas coder dans la V1.
 
-- **Usage en voiture** (question du parent, 19 décembre) : mémoriser plusieurs réseaux Wi-Fi, dont le partage de connexion
-  du téléphone. Attention : la boîte ne parle qu'au serveur de la maison, qui n'est pas joignable depuis le téléphone ;
-  il faudrait un accès sécurisé au serveur depuis l'extérieur (VPN type WireGuard ou Tailscale), sinon seuls des
-  **jeux hors ligne** (étapes 11 à 25, qui tournent dans la boîte) marchent sans Wi-Fi. Recharge : la CoreS3 se
-  charge en USB-C 5 V, une prise USB de voiture convient (câble USB-C, prise d'au moins 1 A).
-
+- **Usage en voiture** (question du parent, 19 décembre) : le parent compte emmener le Raspberry Pi.
+  - Le Pi et la boîte se connectent tous les deux au **partage de connexion du téléphone** : la boîte mémorise
+    plusieurs réseaux Wi-Fi (maison et téléphone), le Pi aussi. L'IA cloud passe par les données mobiles du téléphone.
+  - La boîte doit **retrouver le serveur sur ce réseau** : adresse fixe du Pi sur le partage de connexion si le téléphone
+    le permet, sinon découverte automatique (mDNS, par exemple `cubekid.local`) plutôt qu'une adresse IP codée en dur.
+  - **Alimentation** : le Pi 5 sur une prise USB-C de voiture d'au moins 3 A (le bloc officiel fait 5 A ; à 3 A le Pi
+    marche mais limite le courant de ses ports USB). La CoreS3 se charge en USB-C 5 V sur n'importe quelle prise USB.
+  - **L'impression ne marchera pas** (pas d'imprimante dans la voiture) : les missions qui impriment sont à mettre de côté
+    ou à remplacer par une version orale courte ; les jeux hors ligne des étapes 11 à 25 marchent sans rien d'autre.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
