@@ -335,6 +335,13 @@ Notées pendant les essais, à ne pas coder dans la V1.
     marche mais limite le courant de ses ports USB). La CoreS3 se charge en USB-C 5 V sur n'importe quelle prise USB.
   - **L'impression ne marchera pas** (pas d'imprimante dans la voiture) : les missions qui impriment sont à mettre de côté
     ou à remplacer par une version orale courte ; les jeux hors ligne des étapes 11 à 25 marchent sans rien d'autre.
+- **Boîte tout-en-un** (idée du parent, 19 décembre) : intégrer le Raspberry Pi dans la coque 3D que le parent va dessiner.
+  Le Pi pourrait créer son propre Wi-Fi (point d'accès) pour la boîte : plus besoin de retrouver le serveur sur un autre réseau,
+  et le Pi garde l'accès Internet (Wi-Fi de la maison ou partage de connexion) pour l'IA cloud. À prévoir :
+  - **taille** : environ 9 × 6 cm pour le Pi 5, plus le boîtier, le ventilateur et les câbles ;
+  - **chaleur** : aérations dans la coque et ventilateur actif (le Pi 5 chauffe), loin des mains de l'enfant ;
+  - **énergie** : le Pi 5 consomme trop pour la batterie de 500 mAh de la CoreS3 ; la boîte tout-en-un serait surtout
+    utilisée branchée (secteur ou prise USB de voiture d'au moins 3 A), les jeux hors ligne restant possibles sur batterie.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
