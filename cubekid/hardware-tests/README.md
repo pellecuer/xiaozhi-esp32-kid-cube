@@ -30,6 +30,7 @@ si le câblage marche, en une soirée.
 | [`souffle_magique/`](souffle_magique/souffle_magique.ino) | Pour s'amuser : doigt sur l'écran, on souffle et les bougies du gâteau s'éteignent une à une (la voix ne compte pas), puis des fleurs poussent ; rien n'est enregistré |
 | [`batterie/`](batterie/batterie.ino) | Pour s'amuser : on tapote la boîte, chaque tape joue un tambour selon le côté tapé (ou les 4 pads de l'écran), avec un flash de couleur |
 | [`aquarium/`](aquarium/aquarium.ino) | Pour s'amuser : des poissons suivent le doigt, l'eau et les bulles suivent l'inclinaison, la bande ondule en bleu-vert ; formes lissées |
+| [`toupie/`](toupie/toupie.ino) | Pour s'amuser : on fait tourner la boîte à plat, les couleurs tourbillonnent selon la vitesse et le sens, une petite mélodie accélère puis ralentit |
 
 ## 1. Ce qu'il faut acheter
 
