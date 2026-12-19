@@ -55,7 +55,7 @@ Si une demande les contredit, signale-le avant d'écrire le code.
 - Fin de parcours (étapes 11 à 25 du plan) : le caméléon (caméra), la boîte qu'on secoue, la bille qui roule, le ciel magique,
   la peinture lumineuse, le perroquet rigolo, la boussole au trésor, le souffle magique, la batterie, l'aquarium, la toupie,
   les couleurs en écho, le feu d'artifice, la marchande (à retravailler), le nombre mystère,
-  et un indicateur de batterie discret (étape 26).
+  un indicateur de batterie discret (étape 26) et le kaléidoscope musical (étape 27).
 - Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
 Si une tâche sort de ce périmètre, dis-le et propose de la noter pour « plus tard » plutôt que de la coder.

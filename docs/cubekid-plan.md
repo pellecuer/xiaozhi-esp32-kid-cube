@@ -282,7 +282,7 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
-**Règle graphique des étapes 11 à 25** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+**Règle graphique des étapes 11 à 27** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -313,7 +313,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 24 | **La marchande** — ⚠️ **À retravailler** : l'enfant pose des cartes jouets (chacune a un prix), le total monte au fur et à mesure, puis il paie avec des cartes pièces et billets ; la caisse rend la monnaie en l'expliquant (barre et pièces dessinées). Version actuelle validée telle quelle par le parent le 19 décembre, en mode d'essai à 2 cartes (ballon 3 € et billet de 10 €, le reste touché à l'écran) (`cubekid/hardware-tests/marchande/`). **Reste à faire** : prix adaptés au niveau CP, CE1 ou CE2 ; version complète avec les 19 cartes (8 jouets, 11 pièces et billets) ; finitions à revoir | Board | Parcours complet sans erreur de calcul ; rien n'est compté ni noté |
 | 25 | **Le nombre mystère** : un nombre à trouver et 4 ou 5 petits nombres ; l'enfant touche un nombre, une opération puis un autre nombre, chacun une seule fois. Chaque calcul s'affiche sur sa propre ligne (« 3 + 2 = 5 ») et son résultat reste touchable ; les nombres déjà utilisés restent visibles, barrés. Trois niveaux (+ −, puis ×, puis ÷), partie toujours faisable avec des entiers positifs (vérifiée par un solveur), « Annuler », indice doux en deux temps, « tout près » sans pénalité, fête quand c'est trouvé. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/nombre_mystere/`) | Board | 4 lignes de calcul tiennent à l'écran ; rien n'est compté, pas de chrono |
 | 26 | **Indicateur de batterie discret** : la batterie de 500 mAh est dans le socle DIN Base, dont l'interrupteur doit être sur ON (sinon la boîte s'éteint sans USB-C). Petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge ; bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte sonore répétée ; le niveau exact va dans l'app parent. Test validé par le parent le 19 décembre (`cubekid/hardware-tests/etat_batterie/`) | Board + service | L'icône apparaît sous 20 % et en charge, disparaît sinon ; niveau visible dans l'app parent |
-| 27 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 27 | **Le kaléidoscope musical** : le trait du doigt se reflète 12 fois autour du centre (6 rotations × 2 miroirs) en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche sur une gamme pentatonique (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs (spirales), secouer efface sur un accord doux ; laissé seul, il dessine sans bruit. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/kaleidoscope/`) | Board | Fluide, sons doux sans saturation ; rien n'est compté |
+| 28 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
