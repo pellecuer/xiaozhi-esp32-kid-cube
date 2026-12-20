@@ -3,7 +3,7 @@
 //
 // The menu shows one big card per game. Keep a finger on the card to play (a ring fills up), touch
 // it twice quickly for the next game (a short 3D page turn); a swipe also turns the page.
-// Back to the menu: two quick touches on the small house in the top-left corner, or a short press on
+// Back to the menu: touch the house in the top-left corner, then "Menu"; or a short press on
 // the power button (left side). Leaving a game restarts the box, which always opens on the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
@@ -264,39 +264,74 @@ void MenuLoop() {
     delay(10);
 }
 
-// Inside a game: a small house in the top-left corner leads back to the menu with two quick touches
-// on it (the parent's choice). Council: only on the house, never two touches anywhere, because the
-// drums, the piano, the keypad or a drawing are full of quick touches; one touch on the house does
-// nothing, so a stray touch never ends a game. The house is drawn into each frame of the game before
-// the frame is shown (BoxPush), so it does not flicker. A short press on the power button also goes
-// back to the menu.
+// Inside a game: one touch on the house in the top-left corner opens a full-screen question with two
+// huge answers, "Menu" (with a house) and "Continuer" (with a play sign); without an answer the game
+// comes back after a few seconds. Council: one touch is what a child does naturally (the double touch
+// and the long hold were hard for the parent); the full-screen question means a stray touch never
+// ends a game; pictures as well as words for children who do not read yet; never two touches
+// anywhere on the screen, because the drums, the piano, the keypad or a drawing are full of quick
+// touches. The house is drawn into each frame of the game before the frame is shown (BoxPush), so it
+// does not flicker. A short press on the power button also goes back to the menu.
 constexpr int kHomeX = 28, kHomeY = 28, kHomeR = 25;  // big enough for a child's finger
 bool frames_have_home = false;  // the game shows its frames through BoxPush()
-uint32_t home_tap_at = 0;  // first touch on the house, waiting for the second one
+template <class T>
+void DrawHouse(T& d, int x, int y, float k, uint16_t ink, uint16_t bg) {
+    auto at = [&](float v) { return int(v * k); };
+    d.fillTriangle(x - at(14), y - 1, x + at(14), y - 1, x, y - at(15), ink);  // roof
+    d.fillRect(x - at(9), y - 1, at(18), at(14), ink);                         // walls
+    d.fillRect(x - at(3), y + at(5), at(6), at(8), bg);                        // door
+}
 
-// The house; right after a first touch it grows a little and turns green, so the child sees that
-// her touch was felt and that one more touch takes her home.
 template <class T>
 void DrawHome(T& d) {
-    bool lit = home_tap_at && millis() - home_tap_at < kDoubleTapMs;
-    float k = lit ? 1.25f : 1.0f;
-    auto at = [&](float v) { return int(v * k); };
-    uint16_t ink = d.color565(235, 236, 250), bg = lit ? d.color565(60, 160, 95) : d.color565(40, 44, 70);
-    d.fillSmoothCircle(kHomeX, kHomeY, at(kHomeR), bg);
-    d.fillTriangle(kHomeX - at(14), kHomeY - 1, kHomeX + at(14), kHomeY - 1, kHomeX, kHomeY - at(15), ink);  // roof
-    d.fillRect(kHomeX - at(9), kHomeY - 1, at(18), at(14), ink);                                            // walls
-    d.fillRect(kHomeX - at(3), kHomeY + at(5), at(6), at(8), bg);                                           // door
+    uint16_t bg = d.color565(40, 44, 70);
+    d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, bg);
+    DrawHouse(d, kHomeX, kHomeY, 1.0f, d.color565(235, 236, 250), bg);
+}
+
+// The full-screen question. Returns only to go on with the game.
+void Ask() {
+    auto& d = M5.Display;
+    const Rect menu_half = {0, 0, kW / 2, kH}, play_half = {kW / 2, 0, kW / 2, kH};
+    uint16_t green = d.color565(60, 150, 95), blue = d.color565(60, 90, 160), white = TFT_WHITE;
+    d.fillRect(menu_half.x, menu_half.y, menu_half.w, menu_half.h, green);
+    d.fillRect(play_half.x, play_half.y, play_half.w, play_half.h, blue);
+    d.fillRect(kW / 2 - 2, 0, 4, kH, d.color565(22, 24, 36));
+    DrawHouse(d, kW / 4, 95, 2.6f, white, green);
+    d.fillTriangle(3 * kW / 4 - 22, 60, 3 * kW / 4 - 22, 130, 3 * kW / 4 + 34, 95, white);  // play
+    d.setFont(&fonts::efontJA_16_b);
+    d.setTextSize(1.6f);
+    d.setTextDatum(middle_center);
+    d.setTextColor(white);
+    d.drawString("Menu", kW / 4, 180);
+    d.drawString("Continuer", 3 * kW / 4, 180);
+    d.setTextSize(1);
+    bool was_down = true;  // wait for the finger of the touch on the house to lift first
+    uint32_t since = millis();
+    while (millis() - since < 6000) {  // no answer: back to the game
+        M5.update();
+        bool down = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
+        if (down && !was_down) {
+            auto t = M5.Touch.getDetail(0);
+            if (menu_half.Hit(t.x, t.y)) ESP.restart();  // the menu comes back after the restart
+            break;                                       // "Continuer"
+        }
+        was_down = down;
+        if (M5.BtnPWR.wasClicked()) ESP.restart();
+        delay(10);
+    }
+    while (M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed()) {  // the game gets no stray touch
+        M5.update();
+        delay(10);
+    }
+    d.fillScreen(TFT_BLACK);  // the game draws its next frame over it
 }
 
 void CheckBackToMenu() {
     if (!frames_have_home) DrawHome(M5.Display);  // games that draw straight on the screen
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        if (t.wasPressed() && t.x < 64 && t.y < 64) {  // a little more than the house itself
-            uint32_t now = millis();
-            if (home_tap_at && now - home_tap_at < kDoubleTapMs) ESP.restart();  // the menu comes back
-            home_tap_at = now;
-        }
+        if (t.wasPressed() && t.x < 64 && t.y < 64) Ask();  // a little more than the house itself
     }
     if (M5.BtnPWR.wasClicked()) ESP.restart();
 }
