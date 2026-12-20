@@ -203,6 +203,10 @@ void BuildTemplates() {
     TBegin(); TArc(0.5f, 0.5f, 0.32f, 0.5f, -90, 270); TAdd(k0);
     TBegin(); TLine(0.5f, 0, 0.5f, 1); TAdd(k1);
     { TBegin(); const float f[] = {0.25f, 0.25f, 0.5f, 0, 0.5f, 1}; TPoly(f, 3); TAdd(k1); }
+    // The school "1": a long up-stroke from the middle, then straight down (read as 4 without these).
+    { TBegin(); const float f[] = {0.1f, 0.5f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
+    { TBegin(); const float f[] = {0.05f, 0.65f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
+    { TBegin(); const float f[] = {0.15f, 0.35f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
     TBegin(); TArc(0.5f, 0.3f, 0.32f, 0.3f, -170, 20, false); { const float t[] = {0.78f, 0.45f, 0.15f, 1, 0.88f, 1}; TPoly(t, 3); } TAdd(k2);
     TBegin(); TArc(0.48f, 0.26f, 0.3f, 0.26f, -150, 90, false); TArc(0.48f, 0.74f, 0.34f, 0.26f, -90, 150); TAdd(k3);
     TBegin(); TArc(0.5f, 0.25f, 0.3f, 0.25f, -165, 90, false); TArc(0.5f, 0.75f, 0.3f, 0.25f, -90, 165); TAdd(k3);
