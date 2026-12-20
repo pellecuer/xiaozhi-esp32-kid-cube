@@ -1,7 +1,8 @@
 // CubeKid, "la boite a jeux": every game that runs on the CoreS3 alone (no arcade buttons), behind
 // one touch menu, so they can all be tried without uploading each one.
 //
-// Touch a game in the menu: the box restarts straight into it (each game starts clean).
+// The menu shows one big card per game; arrows or a swipe turn the page (a short 3D page turn).
+// Touch the card: the box restarts straight into the game (each game starts clean).
 // Back to the menu: a short press on the power button (left side), or keep a finger 3 seconds in the
 // top-left corner of the screen. Any restart also comes back to the menu.
 //
@@ -18,11 +19,8 @@
 namespace {
 
 constexpr int kW = 320, kH = 240;
-constexpr int kPerPage = 10;  // 2 columns x 5 rows
-const int kPages = (kGameCount + kPerPage - 1) / kPerPage;
 
 int current = -1;  // game running, -1 = menu
-int page = 0;
 uint32_t corner_since = 0;
 
 int ReadChoice() {
@@ -44,72 +42,178 @@ void StartGame(int i) {
     ESP.restart();
 }
 
-// ---- Menu -----------------------------------------------------------------------------------------
+// ---- Menu: one big card per game, turned like the page of a book ---------------------------------
+//
+// The council's choices (20 December): one card at a time, big, in the game's colour, with its name
+// and "Touche pour jouer" (child, designer); big arrows on both sides and a finger swipe to turn
+// (designer); a short 3D page turn, no sound, no counter of games or pages (mum, teacher); the box
+// opens again on the last card seen.
 
 LGFX_Sprite menu(&M5.Display);
+LGFX_Sprite card_a(&M5.Display), card_b(&M5.Display);  // the two pages of a turn
 
 struct Rect {
     int x, y, w, h;
     bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
-const Rect kPrev = {4, 2, 56, 30};
-const Rect kNext = {260, 2, 56, 30};
+constexpr int kCardW = 216, kCardH = 184, kCardX = (kW - kCardW) / 2, kCardY = 36;
+const Rect kCard = {kCardX, kCardY, kCardW, kCardH};
+const Rect kPrev = {0, 30, kCardX, 200};
+const Rect kNext = {kCardX + kCardW, 30, kW - kCardX - kCardW, 200};
+constexpr uint16_t kKey = 0x0120;  // "transparent" colour around the rounded card
+constexpr uint32_t kTurnMs = 420;
 
-Rect Tile(int slot) { return {6 + (slot % 2) * 157, 38 + (slot / 2) * 40, 151, 36}; }
+int shown = 0;  // game on the card
 
-void DrawMenu() {
+uint16_t Shade(const Game& g, float k) {
+    return menu.color565(uint8_t(min(255.0f, g.r * k)), uint8_t(min(255.0f, g.g * k)), uint8_t(min(255.0f, g.b * k)));
+}
+
+// Draws game i on a card sprite: its colour, its name (on two lines if needed), "Touche pour jouer".
+void PaintCard(LGFX_Sprite& c, int i) {
+    const Game& g = kGames[i];
+    c.fillScreen(kKey);
+    c.fillSmoothRoundRect(0, 0, kCardW, kCardH, 24, Shade(g, 0.8f));
+    c.fillSmoothRoundRect(0, 0, kCardW, kCardH - 6, 24, Shade(g, 1.0f));
+    c.fillSmoothRoundRect(10, 8, kCardW - 20, 54, 18, Shade(g, 1.15f));  // a soft light at the top
+    c.setFont(&fonts::efontJA_16_b);
+    c.setTextSize(1.5f);
+    c.setTextDatum(middle_center);
+    c.setTextColor(TFT_WHITE);
+    const char* name = g.name;
+    if (c.textWidth(name) <= kCardW - 24) {
+        c.drawString(name, kCardW / 2, 82);
+    } else {  // two lines, cut at the space nearest the middle
+        int len = strlen(name), cut = -1;
+        for (int k = 0; k < len; ++k)
+            if (name[k] == ' ' && (cut < 0 || abs(k - len / 2) < abs(cut - len / 2))) cut = k;
+        char first[48] = "";
+        snprintf(first, sizeof(first), "%.*s", cut > 0 ? cut : len, name);
+        c.drawString(first, kCardW / 2, 66);
+        if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, 98);
+    }
+    c.setTextSize(1);
+    c.fillSmoothRoundRect(36, kCardH - 50, kCardW - 72, 32, 16, Shade(g, 0.62f));
+    c.setFont(&fonts::efontJA_12);
+    c.drawString("Touche pour jouer", kCardW / 2, kCardH - 34);
+}
+
+void DrawFrame() {
     menu.fillScreen(menu.color565(22, 24, 36));
     menu.setFont(&fonts::efontJA_16_b);
     menu.setTextDatum(middle_center);
-    menu.setTextColor(TFT_WHITE);
-    menu.drawString("Bo\xC3\xAE" "te \xC3\xA0 jeux", kW / 2, 18);
-    uint16_t arrow = menu.color565(160, 165, 200);
-    if (kPages > 1) {
-        menu.fillSmoothRoundRect(kPrev.x, kPrev.y + 2, kPrev.w, kPrev.h - 4, 12, menu.color565(55, 60, 90));
-        menu.fillSmoothRoundRect(kNext.x, kNext.y + 2, kNext.w, kNext.h - 4, 12, menu.color565(55, 60, 90));
-        menu.fillTriangle(24, 17, 38, 9, 38, 25, arrow);
-        menu.fillTriangle(296, 17, 282, 9, 282, 25, arrow);
+    menu.setTextColor(menu.color565(200, 202, 225));
+    menu.drawString("Bo\xC3\xAE" "te \xC3\xA0 jeux", kW / 2, 17);
+    uint16_t arrow = menu.color565(190, 195, 230), disc = menu.color565(48, 52, 80);
+    int cy = kCardY + kCardH / 2, lx = kCardX / 2, rx = kW - kCardX / 2;
+    menu.fillSmoothCircle(lx, cy, 20, disc);
+    menu.fillSmoothCircle(rx, cy, 20, disc);
+    menu.fillTriangle(lx - 8, cy, lx + 5, cy - 11, lx + 5, cy + 11, arrow);
+    menu.fillTriangle(rx + 8, cy, rx - 5, cy - 11, rx - 5, cy + 11, arrow);
+}
+
+// A card lying flat.
+void PutFlat(LGFX_Sprite& c) { c.pushSprite(&menu, kCardX, kCardY, kKey); }
+
+// A page turning around its left edge (the spine), seen in perspective. angle 0 = flat on the right,
+// PI = flat on the left; past PI/2 the back of the page shows, in a darker shade.
+void PutTurning(LGFX_Sprite& c, float angle, uint16_t back) {
+    const float d = 1600, w = kCardW, cs = cosf(angle), sn = sinf(angle);
+    uint16_t* src = (uint16_t*)c.getBuffer();
+    uint16_t* dst = (uint16_t*)menu.getBuffer();
+    if (!src || !dst) return;
+    uint16_t back_sw = __builtin_bswap16(back);  // the sprite buffers hold byte-swapped RGB565
+    int spine = kCardX;
+    for (int x = 0; x < kW; ++x) {
+        float big_x = x - spine;
+        float denom = w * (cs * d + big_x * sn);
+        if (fabsf(denom) < 1e-3f) continue;
+        float u = big_x * d / denom;  // 0 at the spine, 1 at the free edge
+        if (u < 0 || u > 1) continue;
+        float p = d / (d - u * w * sn);  // nearer = bigger
+        float h = kCardH * p;
+        int top = int(kCardY + kCardH / 2.0f - h / 2), bottom = int(kCardY + kCardH / 2.0f + h / 2);
+        int sx = min(kCardW - 1, int(u * w));
+        if (cs < 0) sx = kCardW - 1 - sx;  // the back is the front seen from behind
+        for (int y = max(0, top); y < min(kH, bottom); ++y) {
+            int sy = min(kCardH - 1, int((y - top) * kCardH / h));
+            uint16_t px = src[sy * kCardW + sx];
+            if (px == __builtin_bswap16(kKey)) continue;
+            dst[y * kW + x] = cs >= 0 ? px : back_sw;
+        }
     }
-    for (int slot = 0; slot < kPerPage; ++slot) {
-        int i = page * kPerPage + slot;
-        if (i >= kGameCount) break;
-        Rect t = Tile(slot);
-        const Game& g = kGames[i];
-        menu.fillSmoothRoundRect(t.x, t.y, t.w, t.h, 12, menu.color565(g.r, g.g, g.b));
-        menu.setTextColor(TFT_WHITE);
-        menu.drawString(g.name, t.x + t.w / 2, t.y + t.h / 2 + 1);
-    }
+}
+
+void ShowCard() {
+    DrawFrame();
+    PutFlat(card_a);
     menu.pushSprite(0, 0);
+}
+
+// Turns to the next (dir = 1) or previous (dir = -1) game. Next: the page lifts from the right and
+// goes over to the left, showing the next card underneath. Previous: the page comes back.
+void Turn(int dir) {
+    int to = (shown + dir + kGameCount) % kGameCount;
+    PaintCard(card_b, to);
+    LGFX_Sprite& under = dir > 0 ? card_b : card_a;
+    LGFX_Sprite& page = dir > 0 ? card_a : card_b;
+    uint16_t back = Shade(kGames[dir > 0 ? shown : to], 0.45f);
+    uint32_t t0 = millis();
+    for (;;) {
+        float k = min(1.0f, (millis() - t0) / float(kTurnMs));
+        float ease = k * k * (3 - 2 * k);
+        float angle = PI * (dir > 0 ? ease : 1 - ease);
+        DrawFrame();
+        PutFlat(under);
+        PutTurning(page, angle, back);
+        menu.pushSprite(0, 0);
+        if (k >= 1) break;
+    }
+    shown = to;
+    PaintCard(card_a, shown);
+    Preferences prefs;
+    prefs.begin("boite_jeux", false);
+    prefs.putInt("vu", shown);
+    prefs.end();
+    ShowCard();
 }
 
 void MenuSetup() {
     auto cfg = M5.config();
     M5.begin(cfg);
     M5.Speaker.setVolume(70);
-    menu.setPsram(true);
-    menu.setColorDepth(16);
+    for (LGFX_Sprite* s : {&menu, &card_a, &card_b}) {
+        s->setPsram(true);
+        s->setColorDepth(16);
+    }
     menu.createSprite(kW, kH);
-    DrawMenu();
+    card_a.createSprite(kCardW, kCardH);
+    card_b.createSprite(kCardW, kCardH);
+    Preferences prefs;
+    prefs.begin("boite_jeux", false);
+    shown = prefs.getInt("vu", 0);
+    prefs.end();
+    if (shown < 0 || shown >= kGameCount) shown = 0;
+    PaintCard(card_a, shown);
+    ShowCard();
 }
+
+int down_x = -1, down_y = -1, last_x = 0;
 
 void MenuLoop() {
     M5.update();
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        if (t.wasPressed()) {
-            if (kPages > 1 && kPrev.Hit(t.x, t.y)) {
-                page = (page + kPages - 1) % kPages;
-                DrawMenu();
-            } else if (kPages > 1 && kNext.Hit(t.x, t.y)) {
-                page = (page + 1) % kPages;
-                DrawMenu();
-            } else {
-                for (int slot = 0; slot < kPerPage; ++slot) {
-                    int i = page * kPerPage + slot;
-                    if (i < kGameCount && Tile(slot).Hit(t.x, t.y)) StartGame(i);
-                }
-            }
-        }
+        if (t.wasPressed()) down_x = t.x, down_y = t.y;
+        if (t.isPressed()) last_x = t.x;
+    } else if (down_x >= 0) {  // finger lifted: a swipe turns, a tap plays or turns
+        int dx = last_x - down_x;
+        if (dx <= -40) Turn(1);  // swipe to the left: next, like a book
+        else if (dx >= 40) Turn(-1);
+        else if (kPrev.Hit(down_x, down_y)) Turn(-1);
+        else if (kNext.Hit(down_x, down_y)) Turn(1);
+        else if (kCard.Hit(down_x, down_y)) StartGame(shown);
+        down_x = -1;
     }
     delay(10);
 }
