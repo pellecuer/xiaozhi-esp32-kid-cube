@@ -3,8 +3,9 @@
 //
 // The menu shows one big card per game. Keep a finger on the card to play (a ring fills up), touch
 // it twice quickly for the next game (a short 3D page turn); a swipe also turns the page.
-// Back to the menu: touch the house in the top-left corner, then "Menu"; or a short press on
-// the power button (left side). Leaving a game restarts the box, which always opens on the menu.
+// In a game, touch the house in the top-left corner: "Jeu suivant" (double arrow) or "Reprendre"
+// (single arrow). Back to the menu: a short press on the power button (left side). Leaving a game
+// restarts the box, which opens on the menu, or straight on the next game.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
@@ -265,7 +266,7 @@ void MenuLoop() {
 }
 
 // Inside a game: one touch on the house in the top-left corner opens a full-screen question with two
-// huge answers, "Menu" (with a house) and "Continuer" (with a play sign); without an answer the game
+// huge answers, "Jeu suivant" (double arrow) and "Reprendre" (single arrow), as the parent asked; without an answer the game
 // comes back after a few seconds. Council: one touch is what a child does naturally (the double touch
 // and the long hold were hard for the parent); the full-screen question means a stray touch never
 // ends a game; pictures as well as words for children who do not read yet; never two touches
@@ -292,19 +293,21 @@ void DrawHome(T& d) {
 // The full-screen question. Returns only to go on with the game.
 void Ask() {
     auto& d = M5.Display;
-    const Rect menu_half = {0, 0, kW / 2, kH}, play_half = {kW / 2, 0, kW / 2, kH};
+    const Rect next_half = {0, 0, kW / 2, kH}, play_half = {kW / 2, 0, kW / 2, kH};
     uint16_t green = d.color565(60, 150, 95), blue = d.color565(60, 90, 160), white = TFT_WHITE;
-    d.fillRect(menu_half.x, menu_half.y, menu_half.w, menu_half.h, green);
+    d.fillRect(next_half.x, next_half.y, next_half.w, next_half.h, green);
     d.fillRect(play_half.x, play_half.y, play_half.w, play_half.h, blue);
     d.fillRect(kW / 2 - 2, 0, 4, kH, d.color565(22, 24, 36));
-    DrawHouse(d, kW / 4, 95, 2.6f, white, green);
-    d.fillTriangle(3 * kW / 4 - 22, 60, 3 * kW / 4 - 22, 130, 3 * kW / 4 + 34, 95, white);  // play
+    int nx = kW / 4;
+    d.fillTriangle(nx - 46, 60, nx - 46, 130, nx + 2, 95, white);  // double arrow: next game
+    d.fillTriangle(nx - 2, 60, nx - 2, 130, nx + 46, 95, white);
+    d.fillTriangle(3 * kW / 4 - 22, 60, 3 * kW / 4 - 22, 130, 3 * kW / 4 + 34, 95, white);  // resume
     d.setFont(&fonts::efontJA_16_b);
     d.setTextSize(1.6f);
     d.setTextDatum(middle_center);
     d.setTextColor(white);
-    d.drawString("Menu", kW / 4, 180);
-    d.drawString("Continuer", 3 * kW / 4, 180);
+    d.drawString("Jeu suivant", kW / 4, 180);
+    d.drawString("Reprendre", 3 * kW / 4, 180);
     d.setTextSize(1);
     bool was_down = true;  // wait for the finger of the touch on the house to lift first
     uint32_t since = millis();
@@ -313,8 +316,16 @@ void Ask() {
         bool down = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
         if (down && !was_down) {
             auto t = M5.Touch.getDetail(0);
-            if (menu_half.Hit(t.x, t.y)) ESP.restart();  // the menu comes back after the restart
-            break;                                       // "Continuer"
+            if (next_half.Hit(t.x, t.y)) {  // "Jeu suivant": the box restarts straight on it
+                int next = (current + 1) % kGameCount;
+                Preferences prefs;
+                prefs.begin("boite_jeux", false);
+                prefs.putInt("vu", next);
+                prefs.putInt("lance", next);
+                prefs.end();
+                ESP.restart();
+            }
+            break;  // "Reprendre"
         }
         was_down = down;
         if (M5.BtnPWR.wasClicked()) ESP.restart();
@@ -346,6 +357,12 @@ void BoxPush(LGFX_Sprite& frame) {
 
 void setup() {
     MenuSetup();  // M5.begin() is done once, there: generer.py takes it out of the games
+    Preferences prefs;
+    prefs.begin("boite_jeux", false);
+    int next = prefs.getInt("lance", -1);  // asked for with "Jeu suivant" in the last game
+    if (next >= 0) prefs.remove("lance");
+    prefs.end();
+    if (next >= 0 && next < kGameCount) StartGame(next);
 }
 
 void loop() {
