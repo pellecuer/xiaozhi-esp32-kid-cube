@@ -288,3 +288,25 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 - Modèle exact de l'imprimante de la maison et prise en charge d'IPP Everywhere / AirPrint.
 - Version du PbHub reçue (v1.1 pour piloter la bande LED) et alimentation 5 V du port A sur batterie.
 - Qui écrit et valide les histoires et comptines de base.
+
+## 10. Après le test d'un mois (V2, validé par le parent)
+
+### Atelier déguisement
+
+Décidé le 20/12/2026 : un seul jeu mixte remplace les idées « coiffe-moi », « maquille-moi » et « habille-moi ».
+Maquette jouable : <https://claude.ai/artifact/BWc7dVsUcr3WPS7FkmkWsZ>.
+
+- **Déroulé** : une carte personnage (Zoé, Malo, Léon le lion, Bip le robot), puis des cartes à poser.
+  Chaque carte met l'écran à jour ; reposer une carte l'enlève. Le bouton **Créer** valide.
+- **Cartes** (environ 18 NTAG215 en plus, chacune avec un prix en pièces) : coiffure (courte, longue,
+  couettes, boucles, crête), peinture de visage (chat, tigre, masque de héros, étoiles), tenue (pirate,
+  astronaute, pompier·ère, chevalier·ère, magicien·ne), accessoire (chapeau de pirate, couronne, lunettes, casquette).
+- **Fin sur papier** : la boîte imprime le personnage au trait, à colorier et découper, avec un calcul sur
+  les prix selon le niveau (CP : colorier et compter des pièces ; CE1 : addition ; CE2 : addition puis
+  « il te reste combien sur 20 pièces »).
+- **Exception à la règle 7, validée par le parent** : pendant ce jeu seulement, l'écran affiche le personnage
+  en calques (coiffure, visage, tenue, accessoire) au lieu d'une seule émotion. Hors de ce jeu, la règle reste.
+- Les encouragements portent sur les choix et l'idée, jamais sur l'apparence (« quelle idée originale »,
+  pas « tu es belle »). Pas de score : le prix sert au calcul, pas à classer.
+- Reste à faire le moment venu : les dessins en calques pour l'écran 320 × 240 (LVGL), la règle du moteur
+  de missions et la fiche A4 au trait.
