@@ -251,8 +251,11 @@ module capot() {
             spk_ring();
             shelf_ribs();
             // symboles en relief (10 mm, 0,8 mm) : on les reconnaît au toucher sans savoir lire
-            for (i = [0 : 3]) let(b = BTNS[i], sx = b[0] < W / 2 ? -1 : 1)
-                translate([b[0] + sx * (BTN_BEZEL / 2 + 7), b[1], ZS - 0.01]) linear_extrude(ICON_H + 0.01) scale(ICON_S) icon(i);
+            // au-dessus la fonction (livre, dé, crayon, micro), en dessous la forme des réponses de QCM
+            for (i = [0 : 3]) let(b = BTNS[i], sx = b[0] < W / 2 ? -1 : 1) {
+                translate([b[0] + sx * (BTN_BEZEL / 2 + 7), b[1] + ICON_DY, ZS - 0.01]) linear_extrude(ICON_H + 0.01) scale(ICON_S) icon(i);
+                translate([b[0] + sx * (BTN_BEZEL / 2 + 7), b[1] - ICON_DY, ZS - 0.01]) linear_extrude(ICON_H + 0.01) scale(ICON_S) shape(i);
+            }
         }
         translate([0, 0, Z_CAP - 1]) linear_extrude(2) ring2d(-1, DIFF_T + FIT);
         for (p = POSTS) translate([p[0], p[1], Z_CAP - 1]) cylinder(d = INSERT_D, h = INSERT_L + 1);
@@ -336,6 +339,7 @@ module back_vents() {   // derrière le module
 RIB = [2, 6];   // épaisseur, hauteur
 ICON_S = 1.45;  // symboles de 7 mm portés à 10 mm
 ICON_H = 0.8;
+ICON_DY = 6.5;  // écart vertical entre le symbole de fonction et la forme
 module shelf_ribs() {
     z0 = ZS - SHELF_T - RIB[1];
     intersection() {
@@ -358,11 +362,20 @@ module icon(i) {   // 7 mm, trait de 1 mm, sobres
     } else if (i == 2) {   // Créer : crayon
         rotate(45) { translate([-0.8, -3.5]) square([1.6, 5.2]); polygon([[-0.8, 1.9], [0.8, 1.9], [0, 3.6]]); }
     } else {               // Parle : micro
-        difference() { translate([0, 0.9]) rrect_c(3.2, 4.8, 1.6); translate([0, 0.9]) rrect_c(1.4, 3.0, 0.7); }
+        difference() { translate([0, 0.9]) rrect_c(3.2, 4.8, 1.55); translate([0, 0.9]) rrect_c(1.4, 3.0, 0.65); }
         difference() { circle(r = 2.6); circle(r = 1.8); translate([-3, -0.2]) square([6, 3]); }
         translate([-0.4, -3.6]) square([0.8, 1.2]);
     }
 }
+
+module shape(i) {   // formes des réponses : rond, triangle, carré, étoile (7 mm, trait de 1 mm)
+    if (i == 0) difference() { circle(d = 7, $fn = 48); circle(d = 5, $fn = 48); }
+    else if (i == 1) difference() { tri(7.6); tri(7.6 - 3.4); }
+    else if (i == 2) difference() { rrect_c(6.4, 6.4, 0.6); rrect_c(4.4, 4.4, 0.2); }
+    else difference() { star_icon(4.2, 1.8); star_icon(2.4, 0.9); }
+}
+module tri(a) { translate([0, -a * 0.12]) polygon([for (k = [0 : 2]) a / sqrt(3) * [cos(90 + 120 * k), sin(90 + 120 * k)]]); }
+module star_icon(ro, ri) { polygon([for (k = [0 : 9]) (k % 2 ? ri : ro) * [cos(90 + 36 * k), sin(90 + 36 * k)]]); }
 
 /* ===== Pièces liées au module (repère module à plat, basculées par mod_tf) ===== */
 USB_C = [mY(mean(M5_USBC_Y)), mZ(mean(M5_USBC_Z))];
