@@ -47,6 +47,10 @@ void jeu_cameleon_setup();
 void jeu_cameleon_loop();
 void jeu_etat_batterie_setup();
 void jeu_etat_batterie_loop();
+void jeu_appel_papa_setup();
+void jeu_appel_papa_loop();
+void jeu_messages_famille_setup();
+void jeu_messages_famille_loop();
 
 struct Game {
     const char* name;
@@ -79,5 +83,7 @@ const Game kGames[] = {
     {"Cartes magiques", "cartes_magiques", jeu_cartes_magiques_setup, jeu_cartes_magiques_loop, 140, 100, 210},
     {"Cam\xC3\xA9""l\xC3\xA9""on", "cameleon", jeu_cameleon_setup, jeu_cameleon_loop, 100, 190, 120},
     {"Niveau batterie", "etat_batterie", jeu_etat_batterie_setup, jeu_etat_batterie_loop, 120, 125, 150},
+    {"Appeler papa", "appel_papa", jeu_appel_papa_setup, jeu_appel_papa_loop, 225, 110, 90},
+    {"Messages", "messages_famille", jeu_messages_famille_setup, jeu_messages_famille_loop, 80, 150, 200},
 };
 constexpr int kGameCount = sizeof(kGames) / sizeof(kGames[0]);

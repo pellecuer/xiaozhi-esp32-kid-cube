@@ -36,6 +36,9 @@ GAMES = [
     ("cartes_magiques", "Cartes magiques", (140, 100, 210)),
     ("cameleon", "Cam\u00e9l\u00e9on", (100, 190, 120)),
     ("etat_batterie", "Niveau batterie", (120, 125, 150)),
+    # These two need the Wi-Fi and the CubeKid service on the home PC (see ../reseau/).
+    ("appel_papa", "Appeler papa", (225, 110, 90)),
+    ("messages_famille", "Messages", (80, 150, 200)),
 ]
 
 

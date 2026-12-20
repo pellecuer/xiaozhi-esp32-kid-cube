@@ -142,5 +142,19 @@ void DrawPicture(T& c, const char* id, int cx, int cy, uint16_t ink, uint16_t da
         c.fillRect(cx + 34, cy - 9, 8, 18, ink);
         c.fillSmoothRoundRect(cx - 34, cy - 16, 62, 32, 5, dark);
         c.fillSmoothRoundRect(cx - 30, cy - 12, 30, 24, 4, green);
+    } else if (is("appel_papa")) {  // a phone with waves
+        c.fillSmoothRoundRect(cx - 18, cy - 36, 36, 70, 8, ink);
+        c.fillSmoothRoundRect(cx - 12, cy - 26, 24, 44, 3, dark);
+        c.fillSmoothCircle(cx, cy + 26, 3, dark);
+        for (int r : {30, 42}) {
+            c.drawArc(cx, cy, r, r - 4, -40, 40, ink);
+            c.drawArc(cx, cy, r, r - 4, 140, 220, ink);
+        }
+    } else if (is("messages_famille")) {  // a speech bubble with a heart
+        c.fillSmoothRoundRect(cx - 46, cy - 34, 92, 58, 18, ink);
+        c.fillTriangle(cx + 6, cy + 20, cx + 22, cy + 20, cx + 30, cy + 40, ink);
+        c.fillSmoothCircle(cx - 9, cy - 10, 10, red);
+        c.fillSmoothCircle(cx + 9, cy - 10, 10, red);
+        c.fillTriangle(cx - 19, cy - 6, cx + 19, cy - 6, cx, cy + 14, red);
     }
 }

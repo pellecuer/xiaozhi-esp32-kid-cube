@@ -6,6 +6,17 @@
 > Le câblage direct des boutons sur les ports B et C décrit plus bas reste utile pour un essai rapide
 > sans LED. Le test des boutons sur le PbHub est dans [`test_boutons_pbhub/`](test_boutons_pbhub/test_boutons_pbhub.ino).
 
+## Montrer une démo sans taper de commande
+
+```sh
+~/Project/xiaozhi-esp32-kid-cube/cubekid/demo.sh              # une liste : choisir la démo, elle est chargée sur la boîte
+~/Project/xiaozhi-esp32-kid-cube/cubekid/demo.sh --raccourci  # une fois : ajoute « Démos CubeKid » au menu des applications
+```
+
+La première démo de la liste, la **boîte à jeux**, contient presque tout : les 22 jeux, « Appeler papa » et
+« Messages » dans un menu sur l'écran. Une fois chargée, on passe d'une démo à l'autre sur la boîte, sans PC
+(sauf pour les cartes d'appel et les messages, qui passent par le service du PC).
+
 Deux sketchs Arduino très courts pour vérifier le matériel **avant** d'écrire la board ESP-IDF
 `m5stack/cubekid` (étapes 3 et 4 de [`docs/cubekid-plan.md`](../../docs/cubekid-plan.md)).
 Ils ne font partie ni du firmware ni de la compilation ESP-IDF : ils servent seulement à savoir
@@ -44,7 +55,7 @@ si le câblage marche, en une soirée.
 | [`piano_lumineux/`](piano_lumineux/piano_lumineux.ino) | Le piano lumineux : 8 touches à l'écran (do à do), une couleur et un nom par note, la bande LED s'allume dans la couleur jouée ; mode « chanson lumineuse » (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells, Berceuse de Brahms : domaine public) où la note suivante brille, au rythme de l'enfant, sans score |
 | [`dessin_magique/`](dessin_magique/dessin_magique.ino) | Le dessin magique, sans IA : l'enfant dessine ce qu'elle veut sur tout l'écran, puis touche une image et son propre dessin s'anime (il bat comme un cœur, nage, tourne ou scintille), LEDs assorties ; rien n'est deviné |
 | [`calculer/`](calculer/calculer.ino) | Calculer, sans IA : la boîte affiche « 3 + 4 = ? » selon le niveau CP, CE1 ou CE2 ; l'enfant tape sa réponse sur un pavé de grosses touches ; vert et mélodie si c'est juste, sinon lueur orange et ronds pour recompter, sans note ; elle ne donne jamais le résultat |
-| [`boite_a_jeux/`](boite_a_jeux/boite_a_jeux.ino) | La boîte à jeux : les 22 jeux qui marchent sur la CoreS3 sans boutons arcade, derrière un menu en cartes : une grande carte par jeu sur tout l'écran, avec une vignette dessinée pour les enfants qui ne lisent pas encore ; garder le doigt sur la carte pour jouer (un anneau se remplit), toucher deux fois vite pour le jeu suivant (la page tourne en 3D). Dans un jeu, toucher la maison en haut à gauche ouvre une question plein écran : « Jeu suivant » (double flèche, revient au menu sur la carte du jeu d'après) ou « Reprendre » (simple flèche) ; sans réponse en 6 s, le jeu reprend. Retour au menu : appui court sur le bouton d'allumage. Les jeux sont copiés par `generer.py` depuis leurs dossiers ; à compiler avec `--board-options PartitionScheme=app3M_fat9M_16MB` |
+| [`boite_a_jeux/`](boite_a_jeux/boite_a_jeux.ino) | La boîte à jeux : les 22 jeux qui marchent sur la CoreS3 sans boutons arcade, plus « Appeler papa » et « Messages » (Wi-Fi et PC), derrière un menu en cartes : une grande carte par jeu sur tout l'écran, avec une vignette dessinée pour les enfants qui ne lisent pas encore ; garder le doigt sur la carte pour jouer (un anneau se remplit), toucher deux fois vite pour le jeu suivant (la page tourne en 3D). Dans un jeu, toucher la maison en haut à gauche ouvre une question plein écran : « Jeu suivant » (double flèche, revient au menu sur la carte du jeu d'après) ou « Reprendre » (simple flèche) ; sans réponse en 6 s, le jeu reprend. Retour au menu : appui court sur le bouton d'allumage. Les jeux sont copiés par `generer.py` depuis leurs dossiers ; à compiler avec `--board-options PartitionScheme=custom` (le `partitions.csv` du dossier : 6 Mo pour le programme, réglages gardés). Le plus simple : `cubekid/demo.sh`, qui charge la démo choisie dans une liste |
 
 ## 1. Ce qu'il faut acheter
 

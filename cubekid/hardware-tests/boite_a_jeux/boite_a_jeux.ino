@@ -9,8 +9,10 @@
 // the box, which always opens on the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
-// Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
-// (arduino-cli option: --board-options PartitionScheme=app3M_fat9M_16MB).
+// "Appeler papa" and "Messages" (call cards and family messages) are in the menu too: they need the
+// Wi-Fi and the CubeKid service on the home PC (cubekid_reseau.h, copied by ../reseau/copier.py).
+// Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and this folder's partitions.csv (6 MB app,
+// NVS kept in place): arduino-cli option --board-options PartitionScheme=custom. Simplest: cubekid/demo.sh.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
 #include <M5Unified.h>
