@@ -4,8 +4,9 @@
 // The menu shows one big card per game. Keep a finger on the card to play (a ring fills up), touch
 // it twice quickly for the next game (a short 3D page turn); a swipe also turns the page.
 // In a game, touch the house in the top-left corner: "Jeu suivant" (double arrow) or "Reprendre"
-// (single arrow). Back to the menu: a short press on the power button (left side). Leaving a game
-// restarts the box, which opens on the menu, or straight on the next game.
+// (single arrow). "Jeu suivant" goes back to the menu, on the next game's card (title and picture);
+// a short press on the power button (left side) goes back to the menu too. Leaving a game restarts
+// the box, which always opens on the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
@@ -324,12 +325,11 @@ void Ask() {
         bool down = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
         if (down && !was_down) {
             auto t = M5.Touch.getDetail(0);
-            if (next_half.Hit(t.x, t.y)) {  // "Jeu suivant": the box restarts straight on it
+            if (next_half.Hit(t.x, t.y)) {  // "Jeu suivant": back to the menu, on the next game's card
                 int next = (current + 1) % kGameCount;
                 Preferences prefs;
                 prefs.begin("boite_jeux", false);
                 prefs.putInt("vu", next);
-                prefs.putInt("lance", next);
                 prefs.end();
                 ESP.restart();
             }
@@ -365,12 +365,6 @@ void BoxPush(LGFX_Sprite& frame) {
 
 void setup() {
     MenuSetup();  // M5.begin() is done once, there: generer.py takes it out of the games
-    Preferences prefs;
-    prefs.begin("boite_jeux", false);
-    int next = prefs.getInt("lance", -1);  // asked for with "Jeu suivant" in the last game
-    if (next >= 0) prefs.remove("lance");
-    prefs.end();
-    if (next >= 0 && next < kGameCount) StartGame(next);
 }
 
 void loop() {
