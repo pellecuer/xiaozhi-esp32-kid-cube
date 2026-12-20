@@ -246,8 +246,9 @@ const Rect kLevel = {120, 4, 80, 32};
 const Rect kNew = {220, 4, 96, 32};
 const Rect kDrawTile = {14, 70, 140, 140};
 const Rect kCalcTile = {166, 70, 140, 140};
-// Drawing happens between the top buttons and the row of pictures.
-constexpr int kInkTop = 40, kInkBottom = 190;
+// The whole screen is paper. The buttons and the four pictures only show when the paper is empty or
+// when she has lifted her finger for a moment; a new stroke hides them again.
+constexpr uint32_t kToolsAfterMs = 1200;
 Rect EffectRect(int i) { return {8 + i * 78, 194, 70, 42}; }
 const uint8_t kEffectRgb[kEffectCount][3] = {{250, 110, 165}, {90, 170, 250}, {250, 185, 60}, {200, 160, 250}};
 // Keypad: two rows of six big keys, 1 2 3 4 5 <- / 6 7 8 9 0 OK.
@@ -373,6 +374,16 @@ void EffectIcon(int i, bool lit) {
     }
 }
 
+bool ToolsVisible(uint32_t now) {
+    return drawing->strokes == 0 || (!finger_down && now - last_up > kToolsAfterMs);
+}
+bool ToolHit(int x, int y) {
+    if (kBack.Hit(x, y) || kNew.Hit(x, y)) return true;
+    for (int i = 0; i < kEffectCount && drawing->strokes > 0; ++i)
+        if (EffectRect(i).Hit(x, y)) return true;
+    return false;
+}
+
 void Render(uint32_t now) {
     canvas.fillScreen(kBg);
     float t = (now - phase_at) / 1000.0f;
@@ -389,9 +400,11 @@ void Render(uint32_t now) {
                 Caption("Dessine ce que tu veux", canvas.color565(170, 175, 205), 104);
                 Caption("puis touche une image pour l'animer", canvas.color565(130, 135, 165), 130);
             }
-            for (int i = 0; i < kEffectCount; ++i) EffectIcon(i, drawing->strokes > 0);
-            Button(kBack, "Retour");
-            Button(kNew, "Effacer");
+            if (ToolsVisible(now)) {
+                for (int i = 0; i < kEffectCount; ++i) EffectIcon(i, drawing->strokes > 0);
+                Button(kBack, "Retour");
+                Button(kNew, "Effacer");
+            }
             ShowLeds(10, 12, 30, 1);
             break;
         case Phase::kAlive: {
@@ -405,7 +418,7 @@ void Render(uint32_t now) {
                 case kSwim:
                     DrawInkMoved(1, 0.12f * sinf(t * 3.3f), 110 * sinf(t * 1.1f), 14 * sinf(t * 3.3f), t);
                     for (int i = 0; i < 6; ++i) {  // bubbles
-                        float y = kInkBottom - fmodf(t * 40 + i * 31, 150);
+                        float y = 236 - fmodf(t * 40 + i * 31, 236);
                         canvas.drawCircle(40 + i * 48 + 6 * sinf(t * 2 + i), y, 3 + i % 3, canvas.color565(140, 190, 240));
                     }
                     ShowLeds(rgb[0], rgb[1], rgb[2], 0.6f + 0.3f * sinf(t * 3.3f));
@@ -422,7 +435,7 @@ void Render(uint32_t now) {
                 default:
                     DrawInkMoved(1, 0, 0, 0, t);
                     for (int i = 0; i < 14; ++i) {  // twinkling stars around her drawing
-                        float x = 20 + fmodf(i * 97.3f, 280), y = kInkTop + 8 + fmodf(i * 53.7f, 140);
+                        float x = 20 + fmodf(i * 97.3f, 280), y = 12 + fmodf(i * 53.7f, 216);
                         float r = 2 + 5 * max(0.0f, sinf(t * 4 + i * 1.7f));
                         Star(x, y, r, t + i, Hue(i * 0.13f + t * 0.2f));
                     }
@@ -589,15 +602,15 @@ void loop() {
         auto t = M5.Touch.getDetail(0);
         pressed = t.isPressed();
         tx = t.x, ty = t.y;
-        // Taps drive everything except drawing; in free drawing only the top buttons are taps.
-        bool outside_paper = ty < kInkTop || ty >= kInkBottom;  // top buttons and the row of pictures
-        if (t.wasPressed() && (phase != Phase::kFree || outside_paper)) {
+        // Taps drive everything except drawing; in free drawing only the visible buttons and pictures are taps.
+        bool tool = ToolsVisible(now) && ToolHit(tx, ty);
+        if (t.wasPressed() && (phase != Phase::kFree || tool)) {
             OnTap(tx, ty, now);
             ignore_touch = true;
         }
     }
     if (!pressed) ignore_touch = false;
-    if (ignore_touch || phase != Phase::kFree || ty < kInkTop || ty >= kInkBottom) pressed = false;
+    if (ignore_touch || phase != Phase::kFree) pressed = false;
 
     if (pressed) {
         note[0] = 0;
