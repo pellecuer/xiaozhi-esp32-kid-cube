@@ -181,8 +181,11 @@ void StartSetup() {
             heard_list += "<option value=\"" + s + "\">" + s + "</option>";
     }
     WiFi.scanDelete();
-    WiFi.disconnect();
-    WiFi.mode(WIFI_AP_STA);
+    // The box's own Wi-Fi only: a station still trying to join the old network hops from channel to
+    // channel, and phones then fail to join "CubeKid".
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_AP);
     ap_password = ApPassword();
     WiFi.softAP("CubeKid", ap_password.c_str());
     dns.start(53, "*", WiFi.softAPIP());  // every address leads to the page (phones open it by themselves)
@@ -216,6 +219,7 @@ void StopSetup() {
     dns.stop();
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
 }
 
 // ---- Finding the home PC ------------------------------------------------------------------------
@@ -305,7 +309,7 @@ void Loop() {
         case State::kSetup:
             dns.processNextRequest();
             web.handleClient();
-            if (!typed_at && known_count && now - setup_since > 120000 && WiFi.softAPgetStationNum() == 0) {
+            if (!typed_at && known_count && now - setup_since > 300000 && WiFi.softAPgetStationNum() == 0) {
                 StopSetup();  // nobody on the setup page: maybe the router was only slow to start
                 state = State::kJoining;
                 changed = true;
