@@ -584,7 +584,7 @@ module test_coupon() {
 // On y glisse la vraie CoreS3, on visse la bride, on pose la façade et une carte.
 module capot_section() {
     difference() {
-        intersection() { capot(); slope_frame() translate([-1, 0, -40]) cube([W - 3, SLOPE_L, 40]); }
+        intersection() { capot(); slope_frame() translate([-1, 0, -40]) cube([W - 8, SLOPE_L, 40]); }
         for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = ZT);   // bouts de bossages isolés
         shelf_ribs();
     }
