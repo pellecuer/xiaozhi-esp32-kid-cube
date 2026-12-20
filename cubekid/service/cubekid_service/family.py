@@ -159,12 +159,14 @@ class FamilyMessages:
             if not self._inbox:
                 return None
             a = self._inbox[0]
+            more = len(self._inbox) > 1  # another answer waits: the box offers "Suivant", never a count
         hour = self._now().strftime("%H:%M")
         quiet = hour >= self._quiet[0] or hour < self._quiet[1]
         if a.voice_file:
-            return {"id": a.id, "sender": a.sender, "text": "", "kind": "voice", "quiet": quiet, "voice": True}
+            return {"id": a.id, "sender": a.sender, "text": "", "kind": "voice", "quiet": quiet, "voice": True,
+                    "more": more}
         return {"id": a.id, "sender": a.sender, "text": a.text, "kind": "text", "quiet": quiet,
-                "voice": self._speak is not None}
+                "voice": self._speak is not None, "more": more}
 
     def audio(self, answer_id: int) -> bytes | None:
         with self._lock:

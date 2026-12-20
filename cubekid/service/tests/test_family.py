@@ -188,7 +188,9 @@ def test_answers_from_the_parent_private_chat_reach_the_box(tmp_path):
     family.receive(message(2, -100, "Bisous"))
     family.receive(message(3, 7, "Intrus"))
     assert family.next()["text"] == "Bravo !"
+    assert family.next()["more"] is True  # the box offers "Suivant"
     family.done(family.next()["id"])
     assert family.next()["text"] == "Bisous"
+    assert family.next()["more"] is False
     family.done(family.next()["id"])
     assert family.next() is None

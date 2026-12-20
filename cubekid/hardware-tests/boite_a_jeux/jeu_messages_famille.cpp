@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include "boite.h"
+#include <Adafruit_NeoPixel.h>
 #include <HTTPClient.h>
 #include <M5Unified.h>
 #include <WiFi.h>
@@ -19,7 +20,11 @@
 // set on the PC can write to the box.
 //
 // Wi-Fi and the home PC: see cubekid_reseau.h (known networks, setup page by QR code, the PC found by
-// itself); config_local.h is optional. Needs the "M5Unified" library. Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
+// itself); config_local.h is optional. Needs the "M5Unified" and "Adafruit NeoPixel" libraries.
+//
+// A new answer: one soft chime (none at the quiet hours) and the LED strip glows gently, like a
+// breath, until "OK"; never a second chime for the same answer, never a count. An answer that comes
+// while another one is shown chimes once and turns "OK" into "Suivant". Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
 
 #include "cubekid_reseau.h"
@@ -91,6 +96,35 @@ void Chime() {  // two soft rising notes
     Play(snd_low, 0);
     delay(160);
     Play(snd_high, 1);
+}
+
+// ---- LED strip (Port B): a calm glow while an answer waits ----------------------------------------
+
+constexpr uint16_t kLedCount = 30;
+Adafruit_NeoPixel strips[] = {
+    Adafruit_NeoPixel(kLedCount, 9, NEO_GRB + NEO_KHZ800),
+    Adafruit_NeoPixel(kLedCount, 8, NEO_GRB + NEO_KHZ800),
+};
+bool glowing = false;
+uint32_t last_glow = 0;
+
+void Strip(uint8_t r, uint8_t g, uint8_t b) {
+    for (auto& s : strips) {
+        for (uint16_t i = 0; i < kLedCount; ++i) s.setPixelColor(i, s.Color(r, g, b));
+        s.show();
+    }
+}
+
+void Glow(bool on) {
+    if (glowing && !on) Strip(0, 0, 0);
+    glowing = on;
+}
+
+void KeepGlowing(uint32_t now) {  // a slow breath, 4 s, soft blue
+    if (!glowing || now - last_glow < 40) return;
+    last_glow = now;
+    float k = 0.5f - 0.5f * cosf(2 * PI * (now % 4000) / 4000.0f);
+    Strip(uint8_t(8 + 22 * k), uint8_t(20 + 50 * k), uint8_t(40 + 110 * k));
 }
 
 // ---- Pictures -------------------------------------------------------------------------------------
@@ -234,7 +268,7 @@ void DrawSpeaker(int cx, int cy, float k, uint16_t c) {
     for (int w = 1; w <= 2; ++w) canvas.drawArc(cx + at(4), cy, at(8 + 8 * w), at(6 + 8 * w), -45, 45, c);
 }
 
-void ShowAnswer(const String& sender, const String& text, bool voice) {
+void ShowAnswer(const String& sender, const String& text, bool voice, bool more) {
     uint16_t bg = canvas.color565(40, 70, 120);
     canvas.fillScreen(bg);
     DrawPicture("lettre", 34, 26, 0.8f, TFT_WHITE, bg);
@@ -260,7 +294,12 @@ void ShowAnswer(const String& sender, const String& text, bool voice) {
         canvas.drawString("R\xC3\xA9" "\xC3\xA9" "couter", kAgain.x + 92, sy);
     }
     canvas.fillRoundRect(kOk.x, kOk.y, kOk.w, kOk.h, 14, canvas.color565(50, 150, 85));
-    canvas.drawString("OK", kOk.x + kOk.w / 2, kOk.y + kOk.h / 2);
+    if (more) {  // another answer waits: an envelope and "Suivant", no count
+        DrawPicture("lettre", kOk.x + 26, kOk.y + kOk.h / 2, 0.55f, TFT_WHITE, canvas.color565(50, 150, 85));
+        canvas.drawString("Suivant", kOk.x + 88, kOk.y + kOk.h / 2);
+    } else {
+        canvas.drawString("OK", kOk.x + kOk.w / 2, kOk.y + kOk.h / 2);
+    }
     BoxPush(canvas);
 }
 
@@ -359,6 +398,9 @@ int chosen = -1;
 uint32_t mode_since = 0;
 uint32_t last_check = 0;
 long answer_id = 0;
+bool answer_more = false;  // another answer waits behind the one shown
+String answer_sender, answer_text;
+bool answer_voice = false;
 
 void GoTiles() {
     mode = Mode::kTiles;
@@ -400,13 +442,26 @@ void CheckForAnswer() {
     String answer;
     if (Request("GET", "/family/next", "", &answer) != 200) return;
     long id = JsonInt(answer, "id");
-    if (id <= 0 || id == answer_id) return;
-    answer_id = id;
-    bool voice = answer.indexOf("\"voice\":true") >= 0;
     bool quiet = answer.indexOf("\"quiet\":true") >= 0;
+    bool more = answer.indexOf("\"more\":true") >= 0;
+    if (id > 0 && id == answer_id) {  // still the answer on the screen: did another one come behind it?
+        if (more && !answer_more) {
+            answer_more = true;
+            ShowAnswer(answer_sender, answer_text, answer_voice, true);
+            if (!quiet) Chime();  // once for this new answer, never again
+        }
+        return;
+    }
+    if (id <= 0) return;
+    answer_id = id;
+    answer_more = more;
+    answer_sender = JsonString(answer, "sender");
+    answer_text = JsonString(answer, "text");
+    bool voice = answer_voice = answer.indexOf("\"voice\":true") >= 0;
     mode = Mode::kAnswer;
     mode_since = millis();
-    ShowAnswer(JsonString(answer, "sender"), JsonString(answer, "text"), voice);
+    ShowAnswer(answer_sender, answer_text, voice, more);
+    Glow(true);
     if (!quiet) Chime();
     if (voice && FetchAudio(id)) {
         if (!quiet) delay(900);  // after the chime
@@ -417,7 +472,9 @@ void CheckForAnswer() {
 void AnswerRead() {
     FreeAudio();
     Request("POST", String("/family/") + answer_id + "/done", "{}", nullptr);
+    Glow(false);
     GoTiles();
+    if (answer_more) CheckForAnswer();  // "Suivant": the next answer at once
 }
 
 }  // namespace
@@ -433,6 +490,12 @@ void jeu_messages_famille_setup() {
     canvas.setPsram(true);
     canvas.setColorDepth(16);
     canvas.createSprite(kW, kH);
+    for (auto& s : strips) {
+        s.begin();
+        s.setBrightness(60);
+        s.clear();
+        s.show();
+    }
     ShowTiles();
     reseau::Begin();
 }
@@ -475,8 +538,12 @@ void jeu_messages_famille_loop() {
                 AnswerRead();
             } else if (tap && kAgain.Hit(t.x, t.y)) {
                 Speak();
+            } else if (now - last_check > kCheckEveryMs) {  // an answer may come while this one is shown
+                last_check = now;
+                CheckForAnswer();
             }
             break;
     }
+    KeepGlowing(now);
     delay(10);
 }
