@@ -1,13 +1,15 @@
 // CubeKid, just for fun: "le cameleon". Show an object to the CoreS3 camera and the LED strip
 // (Port B) takes its colour: the average of the centre of the image, made bright and saturated.
-// The screen shows what the camera sees, with a square around the measured area.
+// The screen does not show the camera image (choice of the parent, 20 December): it fills with the
+// object's colour in real time, like the chameleon's skin, with a short line to say what to do.
 //
 // Nothing is recorded or sent: Wi-Fi stays off and each frame is dropped as soon as it is read.
 // This is a hardware toy only: the camera stays excluded from CubeKid (rule 4 of CLAUDE.md).
 //
 // Camera pins come from main/boards/m5stack/core-s3/config.h (GC0308, clock from its own
-// crystal). The camera talks on the internal I2C bus, so the sketch hands that bus over to it:
-// the touch screen does not answer while the sketch runs.
+// crystal). The camera is set up through the second I2C controller on the same pins; then the
+// internal bus goes back to M5Unified, so the touch screen and the power button keep working (the
+// camera only needs I2C while it starts).
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries; esp_camera comes with the ESP32 core.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
@@ -24,7 +26,9 @@ Adafruit_NeoPixel strips[] = {
     Adafruit_NeoPixel(kLedCount, 8, NEO_GRB + NEO_KHZ800),
 };
 
-constexpr int kBox = 48;  // side of the measured square, in pixels
+constexpr int kBox = 48;  // side of the measured square in the centre of the image, in pixels
+LGFX_Sprite canvas(&M5.Display);
+bool camera_ok = false;
 
 float cur_r = 0, cur_g = 0, cur_b = 0;  // colour shown, eased towards the target
 
@@ -55,9 +59,11 @@ bool StartCamera() {
     c.fb_count = 2;
     c.fb_location = CAMERA_FB_IN_PSRAM;
     c.grab_mode = CAMERA_GRAB_LATEST;
-    c.sccb_i2c_port = 1;
-    M5.In_I2C.release();  // the camera driver takes the internal bus
-    return esp_camera_init(&c) == ESP_OK;
+    c.sccb_i2c_port = 0;  // M5Unified's internal bus is controller 1, on the same pins
+    M5.In_I2C.release();
+    bool ok = esp_camera_init(&c) == ESP_OK;
+    M5.In_I2C.begin(I2C_NUM_1, 12, 11);  // the pins go back to controller 1: touch, power button
+    return ok;
 }
 
 void Message(const char* line1, const char* line2) {
@@ -111,21 +117,26 @@ void setup() {
     auto cfg = M5.config();
     M5.begin(cfg);
     Serial.begin(115200);
+    canvas.setPsram(true);
+    canvas.setColorDepth(16);
+    canvas.createSprite(320, 240);
     for (auto& s : strips) {
         s.begin();
         s.setBrightness(kBrightness);
         s.clear();
         s.show();
     }
-    if (!StartCamera()) {
-        Serial.println("Camera introuvable");
-        Message("Camera introuvable", "Debranche, rebranche et relance");
-        while (true) delay(1000);
-    }
-    Serial.println("Camera prete : montre un objet");
+    camera_ok = StartCamera();
+    Serial.println(camera_ok ? "Camera prete : montre un objet" : "Camera introuvable");
+    if (!camera_ok) Message("Camera introuvable", "Eteins la boite et rallume-la");
 }
 
 void loop() {
+    M5.update();  // touch and power button (used by the game box to go back to its menu)
+    if (!camera_ok) {
+        delay(20);
+        return;
+    }
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) {
         delay(10);
@@ -133,7 +144,6 @@ void loop() {
     }
     float r, g, b, tr, tg, tb;
     CentreColour(fb, &r, &g, &b);
-    M5.Display.pushImage(0, 0, fb->width, fb->height, (const lgfx::swap565_t*)fb->buf);
     esp_camera_fb_return(fb);  // the image is dropped here, nothing is kept
 
     Vivid(r, g, b, &tr, &tg, &tb);
@@ -146,8 +156,11 @@ void loop() {
         s.show();
     }
 
-    int x0 = 160 - kBox / 2, y0 = 120 - kBox / 2;
-    M5.Display.drawRect(x0 - 1, y0 - 1, kBox + 2, kBox + 2, TFT_WHITE);
-    M5.Display.fillRect(8, 8, 36, 36, M5.Display.color565(uint8_t(cur_r), uint8_t(cur_g), uint8_t(cur_b)));
-    M5.Display.drawRect(8, 8, 36, 36, TFT_WHITE);
+    // The whole screen takes the colour; a short line in a softer tone of the same colour.
+    canvas.fillScreen(canvas.color565(uint8_t(cur_r), uint8_t(cur_g), uint8_t(cur_b)));
+    canvas.setFont(&fonts::efontJA_16_b);
+    canvas.setTextDatum(middle_center);
+    canvas.setTextColor(canvas.color565(uint8_t(cur_r * 0.55f), uint8_t(cur_g * 0.55f), uint8_t(cur_b * 0.55f)));
+    canvas.drawString("Montre un objet \xC3\xA0 la cam\xC3\xA9ra", 160, 212);
+    canvas.pushSprite(0, 0);
 }

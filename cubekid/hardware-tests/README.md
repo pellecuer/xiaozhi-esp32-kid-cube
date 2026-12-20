@@ -19,7 +19,7 @@ si le câblage marche, en une soirée.
 | [`animations_leds/`](animations_leds/animations_leds.ino) | Les ambiances prévues (calme, mission, impression, veilleuse, erreur) plus arc-en-ciel et étoiles ; toucher l'écran passe à la suite |
 | [`leds_voix/`](leds_voix/leds_voix.ino) | Pour s'amuser : la bande s'allume selon le volume capté par le micro, un clap change la couleur (rien n'est enregistré) |
 | [`cartes_magiques/`](cartes_magiques/cartes_magiques.ino) | Pour s'amuser : une carte posée sur le RFID2 affiche un dessin, joue un petit air et colore la bande ; chaque carte a toujours la même surprise (sans lecteur, toucher l'écran) |
-| [`cameleon/`](cameleon/cameleon.ino) | Pour s'amuser : la bande prend la couleur de l'objet montré à la caméra (rien n'est enregistré ; la caméra reste exclue de CubeKid) |
+| [`cameleon/`](cameleon/cameleon.ino) | Pour s'amuser : l'écran et la bande prennent la couleur de l'objet montré à la caméra, sans afficher l'image (rien n'est enregistré ; la caméra reste exclue de CubeKid) |
 | [`boite_secouee/`](boite_secouee/boite_secouee.ino) | Pour s'amuser : on secoue la boîte, la bande fait une boule à neige puis un dé s'affiche (accéléromètre de la CoreS3) |
 | [`harpe_magique/`](harpe_magique/harpe_magique.ino) | Pour s'amuser : la main au-dessus du capteur de proximité joue des notes douces (gamme pentatonique), la bande et l'écran prennent leur couleur |
 | [`bille_qui_roule/`](bille_qui_roule/bille_qui_roule.ino) | Pour s'amuser : on penche la boîte, une bille roule à l'écran et attrape des étoiles, traînée de lumière sur la bande (sans score ni chrono) |

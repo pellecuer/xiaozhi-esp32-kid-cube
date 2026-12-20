@@ -5,6 +5,3 @@
 
 // Shows a full-screen frame of a game, with the house button (back to the menu) drawn on it.
 void BoxPush(LGFX_Sprite& frame);
-
-// The same for a camera frame (RGB565 as the camera gives it), drawn into the frame itself.
-void BoxPushImage(uint8_t* buf, int w, int h);

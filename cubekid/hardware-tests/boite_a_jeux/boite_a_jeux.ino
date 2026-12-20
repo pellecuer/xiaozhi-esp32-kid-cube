@@ -285,14 +285,6 @@ void BoxPush(LGFX_Sprite& frame) {
     frame.pushSprite(0, 0);
 }
 
-void BoxPushImage(uint8_t* buf, int w, int h) {
-    static LGFX_Sprite wrap(&M5.Display);
-    frames_have_home = true;
-    wrap.setBuffer(buf, w, h, 16);  // the camera's RGB565 is byte-swapped like a sprite's
-    DrawHome(wrap);
-    M5.Display.pushImage(0, 0, w, h, (const lgfx::swap565_t*)buf);
-}
-
 void setup() {
     current = ReadChoice();
     if (current >= 0) {
