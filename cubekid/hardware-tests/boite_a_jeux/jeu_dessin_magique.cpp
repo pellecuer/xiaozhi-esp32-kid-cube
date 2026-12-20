@@ -7,19 +7,18 @@
 #include <Preferences.h>
 // CubeKid, just for fun: "le dessin magique", without any AI and without network. The first screen
 // has two big tiles:
-//   - "Dessiner": the child draws with a finger; after a short pause the box looks for a shape: heart
-//     (pulses in pink), star (twinkles), sun (rays turn), moon (with stars), house (the window lights
-//     up), fish (swims away), smiley (blinks).
+//   - "Dessiner": the child draws anything she likes with a finger, then touches one of four
+//     pictures and her own drawing comes alive: it beats like a heart, swims like a fish, spins, or
+//     sparkles in rainbow colours, with the LEDs to match. Nothing is guessed, so it works with any
+//     drawing (a flower, a dinosaur...).
 //   - "Calculer": the box shows a question for the level, "3 + 4 = ?", and the child taps her answer on
 //     big keys, then OK. Right: the line turns green, a green wave runs on the LEDs, a little tune
 //     plays. Not yet: a soft orange glow (never red), the answer is cleared and dots appear to count
 //     again; she simply tries again. No mark, no score, no limit, no timer. The box never gives the
 //     result. Levels: CP (+ - up to 10), CE1 (+ - up to 20, tables of 2 to 5), CE2 (+ - up to 100,
 //     tables of 2 to 9); the level button cycles them and the box remembers it.
-// The parent asked on 20 December for this simpler version: reading a whole handwritten calculation
-// was not reliable enough and it was unclear what was asked. The keypad cannot misread.
-// Recognition: the "$P point-cloud recognizer" (Vatavu, Anthony, Wobbrock, 2012) with templates
-// written below as lines and arcs; strokes are grouped into symbols by their horizontal overlap.
+// The parent asked on 20 December for this simpler version: reading handwriting and guessing shapes
+// was not reliable enough, and it was unclear what was asked. Nothing here can misread.
 //
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
@@ -27,13 +26,12 @@
 
 namespace {
 
-// ==== Recognizer (plain C++, tested on a PC) =========================================================
+// ==== Her drawing ===================================================================================
 
 struct Pt {
     float x, y;
 };
 
-constexpr int kCloud = 32;     // points per normalised cloud
 constexpr int kMaxStrokes = 24;
 constexpr int kMaxPts = 2400;  // all strokes together
 
@@ -44,379 +42,9 @@ struct Drawing {
     int n = 0;
 };
 
-// A point cloud: kCloud points, scaled into a unit box (aspect kept) and centred on its centroid.
-struct Cloud {
-    Pt p[kCloud];
-};
+enum Op { kPlus, kMinus, kTimes };
 
-// Resample the given strokes to kCloud points evenly spread along their total length.
-// `ids` lists the strokes to use.
-void MakeCloud(const Drawing& d, const int* ids, int count, Cloud& out) {
-    float total = 0;
-    for (int k = 0; k < count; ++k) {
-        int s = ids[k];
-        for (int i = d.start[s] + 1; i < d.start[s + 1]; ++i)
-            total += hypotf(d.pts[i].x - d.pts[i - 1].x, d.pts[i].y - d.pts[i - 1].y);
-    }
-    int got = 0;
-    if (total < 1e-3f) {  // dots only
-        for (int i = 0; i < kCloud; ++i) out.p[i] = d.pts[d.start[ids[0]]];
-        got = kCloud;
-    } else {
-        float step = total / (kCloud - 1), acc = 0;
-        for (int k = 0; k < count && got < kCloud; ++k) {
-            int s = ids[k];
-            int a = d.start[s], b = d.start[s + 1];
-            Pt prev = d.pts[a];
-            if (k == 0) out.p[got++] = prev;  // first point of the first stroke
-            for (int i = a + 1; i < b && got < kCloud; ++i) {
-                Pt cur = d.pts[i];
-                float seg = hypotf(cur.x - prev.x, cur.y - prev.y);
-                while (seg > 0 && acc + seg >= step && got < kCloud) {
-                    float t = (step - acc) / seg;
-                    Pt q = {prev.x + t * (cur.x - prev.x), prev.y + t * (cur.y - prev.y)};
-                    out.p[got++] = q;
-                    seg -= step - acc;
-                    prev = q;
-                    acc = 0;
-                }
-                acc += seg;
-                prev = cur;
-            }
-        }
-        Pt last = d.pts[d.start[ids[count - 1] + 1] - 1];
-        while (got < kCloud) out.p[got++] = last;
-    }
-    // Scale (aspect kept) then centre.
-    float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
-    for (auto& q : out.p) minx = min(minx, q.x), maxx = max(maxx, q.x), miny = min(miny, q.y), maxy = max(maxy, q.y);
-    float size = max(maxx - minx, maxy - miny);
-    if (size < 1e-3f) size = 1;
-    float cx = 0, cy = 0;
-    for (auto& q : out.p) {
-        q.x = (q.x - minx) / size;
-        q.y = (q.y - miny) / size;
-        cx += q.x;
-        cy += q.y;
-    }
-    cx /= kCloud;
-    cy /= kCloud;
-    for (auto& q : out.p) q.x -= cx, q.y -= cy;
-}
-
-float CloudDistance(const Cloud& a, const Cloud& b, int start) {
-    bool matched[kCloud] = {};
-    float sum = 0;
-    int i = start;
-    do {
-        float best = 1e9f;
-        int index = 0;
-        for (int j = 0; j < kCloud; ++j) {
-            if (matched[j]) continue;
-            float dx = a.p[i].x - b.p[j].x, dy = a.p[i].y - b.p[j].y;
-            float d = dx * dx + dy * dy;
-            if (d < best) best = d, index = j;
-        }
-        matched[index] = true;
-        float weight = 1.0f - float((i - start + kCloud) % kCloud) / kCloud;
-        sum += weight * sqrtf(best);
-        i = (i + 1) % kCloud;
-    } while (i != start);
-    return sum;
-}
-
-float GreedyMatch(const Cloud& a, const Cloud& b) {
-    const int step = 5;  // about kCloud ^ 0.5
-    float best = 1e9f;
-    for (int i = 0; i < kCloud; i += step) best = min(best, min(CloudDistance(a, b, i), CloudDistance(b, a, i)));
-    return best;
-}
-
-// ---- Templates: symbols drawn with lines and arcs in a unit box (y down) ----------------------------
-
-enum Sym : uint8_t {
-    k0, k1, k2, k3, k4, k5, k6, k7, k8, k9,
-    kPlus, kMinus, kTimes, kEquals,
-    kHeart, kStar, kSun, kMoon, kHouse, kFish, kSmiley,
-    kSymCount
-};
-const char* const kSymText[kSymCount] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "-", "x", "="};
-
-bool IsDigit(int s) { return s <= k9; }
-bool IsOperator(int s) { return s == kPlus || s == kMinus || s == kTimes; }
-
-struct Template {
-    uint8_t sym;
-    Cloud cloud;
-};
-constexpr int kMaxTemplates = 64;
-Template templates[kMaxTemplates];
-int template_count = 0;
-
-Drawing* scratch = nullptr;  // used to build templates (and by the PC test)
-
-void TBegin() {
-    scratch->strokes = 0;
-    scratch->n = 0;
-    scratch->start[0] = 0;
-}
-void TPoint(float x, float y) {
-    if (scratch->n < kMaxPts) scratch->pts[scratch->n++] = {x, y};
-}
-void TEndStroke() {
-    if (scratch->strokes < kMaxStrokes) scratch->start[++scratch->strokes] = scratch->n;
-}
-void TLine(float x0, float y0, float x1, float y1) {
-    for (int i = 0; i <= 8; ++i) TPoint(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8);
-    TEndStroke();
-}
-void TPoly(const float* xy, int count, bool own_stroke = true) {
-    for (int k = 0; k + 1 < count; ++k)
-        for (int i = 0; i < 6; ++i) TPoint(xy[2 * k] + (xy[2 * k + 2] - xy[2 * k]) * i / 6, xy[2 * k + 1] + (xy[2 * k + 3] - xy[2 * k + 1]) * i / 6);
-    TPoint(xy[2 * count - 2], xy[2 * count - 1]);
-    if (own_stroke) TEndStroke();
-}
-// Arc of an ellipse, angles in degrees (0 = right, 90 = down), from a0 to a1.
-void TArc(float cx, float cy, float rx, float ry, float a0, float a1, bool end = true) {
-    for (int i = 0; i <= 24; ++i) {
-        float a = (a0 + (a1 - a0) * i / 24) * PI / 180;
-        TPoint(cx + rx * cosf(a), cy + ry * sinf(a));
-    }
-    if (end) TEndStroke();
-}
-void (*on_template)(uint8_t sym) = nullptr;  // PC test hook: sees each template drawing
-
-void TAdd(uint8_t sym) {
-    if (on_template) on_template(sym);
-    if (template_count >= kMaxTemplates || scratch->strokes == 0) return;
-    int ids[kMaxStrokes];
-    for (int s = 0; s < scratch->strokes; ++s) ids[s] = s;
-    // Handwritten digits are about 0.6 times as wide as they are tall: shape the templates the same way.
-    if (sym <= k9)
-        for (int i = 0; i < scratch->n; ++i) scratch->pts[i].x = 0.2f + 0.6f * scratch->pts[i].x;
-    templates[template_count].sym = sym;
-    MakeCloud(*scratch, ids, scratch->strokes, templates[template_count].cloud);
-    ++template_count;
-}
-
-void BuildTemplates() {
-    // Digits (narrow, like handwriting), with the common variants.
-    TBegin(); TArc(0.5f, 0.5f, 0.32f, 0.5f, -90, 270); TAdd(k0);
-    TBegin(); TLine(0.5f, 0, 0.5f, 1); TAdd(k1);
-    { TBegin(); const float f[] = {0.25f, 0.25f, 0.5f, 0, 0.5f, 1}; TPoly(f, 3); TAdd(k1); }
-    // The school "1": a long up-stroke from the middle, then straight down (read as 4 without these).
-    { TBegin(); const float f[] = {0.1f, 0.5f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
-    { TBegin(); const float f[] = {0.05f, 0.65f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
-    { TBegin(); const float f[] = {0.15f, 0.35f, 0.6f, 0, 0.6f, 1}; TPoly(f, 3); TAdd(k1); }
-    TBegin(); TArc(0.5f, 0.3f, 0.32f, 0.3f, -170, 20, false); { const float t[] = {0.78f, 0.45f, 0.15f, 1, 0.88f, 1}; TPoly(t, 3); } TAdd(k2);
-    TBegin(); TArc(0.48f, 0.26f, 0.3f, 0.26f, -150, 90, false); TArc(0.48f, 0.74f, 0.34f, 0.26f, -90, 150); TAdd(k3);
-    TBegin(); TArc(0.5f, 0.25f, 0.3f, 0.25f, -165, 90, false); TArc(0.5f, 0.75f, 0.3f, 0.25f, -90, 165); TAdd(k3);
-    { TBegin(); const float a[] = {0.15f, 0, 0.85f, 0, 0.45f, 0.4f}; TPoly(a, 3, false); TArc(0.48f, 0.7f, 0.34f, 0.3f, -100, 150); TAdd(k3); }
-    { TBegin(); const float a[] = {0.62f, 0, 0.1f, 0.68f, 0.92f, 0.68f}; TPoly(a, 3); TLine(0.68f, 0.3f, 0.68f, 1); TAdd(k4); }
-    { TBegin(); const float a[] = {0.2f, 0, 0.15f, 0.62f, 0.9f, 0.62f}; TPoly(a, 3); TLine(0.68f, 0, 0.68f, 1); TAdd(k4); }
-    { TBegin(); const float a[] = {0.82f, 0, 0.25f, 0, 0.2f, 0.45f}; TPoly(a, 3, false); TArc(0.5f, 0.7f, 0.33f, 0.3f, -130, 150); TAdd(k5); }
-    { TBegin(); TLine(0.25f, 0, 0.82f, 0); const float a[] = {0.25f, 0, 0.2f, 0.45f}; TPoly(a, 2, false); TArc(0.5f, 0.7f, 0.33f, 0.3f, -130, 150); TAdd(k5); }
-    { TBegin(); const float a[] = {0.85f, 0.02f, 0.3f, 0.02f, 0.22f, 0.42f}; TPoly(a, 3, false); TArc(0.52f, 0.68f, 0.32f, 0.3f, -150, 150); TAdd(k5); }
-    TBegin(); TArc(0.58f, 0.62f, 0.42f, 0.62f, -70, -180, false); TArc(0.5f, 0.72f, 0.34f, 0.28f, 180, -180); TAdd(k6);
-    { TBegin(); const float a[] = {0.1f, 0, 0.9f, 0, 0.4f, 1}; TPoly(a, 3); TAdd(k7); }
-    { TBegin(); const float a[] = {0.1f, 0, 0.9f, 0, 0.4f, 1}; TPoly(a, 3); TLine(0.3f, 0.5f, 0.82f, 0.5f); TAdd(k7); }
-    TBegin(); TArc(0.5f, 0.24f, 0.26f, 0.24f, 90, 450, false); TArc(0.5f, 0.74f, 0.33f, 0.26f, -90, 270); TAdd(k8);
-    TBegin(); TArc(0.48f, 0.3f, 0.32f, 0.3f, 0, 360, false); { const float t[] = {0.8f, 0.3f, 0.75f, 1}; TPoly(t, 2); } TAdd(k9);
-    { TBegin(); TArc(0.48f, 0.3f, 0.32f, 0.3f, 0, 360); TLine(0.8f, 0.2f, 0.78f, 1); TAdd(k9); }
-    // Signs.
-    TBegin(); TLine(0.5f, 0, 0.5f, 1); TLine(0, 0.5f, 1, 0.5f); TAdd(kPlus);
-    TBegin(); TLine(0, 0.5f, 1, 0.5f); TAdd(kMinus);
-    TBegin(); TLine(0.1f, 0.1f, 0.9f, 0.9f); TLine(0.9f, 0.1f, 0.1f, 0.9f); TAdd(kTimes);
-    TBegin(); TLine(0, 0.3f, 1, 0.3f); TLine(0, 0.7f, 1, 0.7f); TAdd(kEquals);
-    // Shapes.
-    { TBegin(); const float h[] = {0.5f, 0.95f, 0.12f, 0.55f, 0.03f, 0.3f, 0.1f, 0.08f, 0.3f, 0.0f, 0.5f, 0.2f,
-                                   0.7f, 0.0f, 0.9f, 0.08f, 0.97f, 0.3f, 0.88f, 0.55f, 0.5f, 0.95f};
-      TPoly(h, 11); TAdd(kHeart); }
-    { TBegin(); float s[12];
-      for (int i = 0; i < 6; ++i) { float a = (-90 + 144 * i) * PI / 180; s[2 * i] = 0.5f + 0.5f * cosf(a); s[2 * i + 1] = 0.52f + 0.5f * sinf(a); }
-      TPoly(s, 6); TAdd(kStar); }
-    { TBegin(); TArc(0.5f, 0.5f, 0.22f, 0.22f, 0, 360);
-      for (int i = 0; i < 8; ++i) { float a = i * PI / 4; TLine(0.5f + 0.32f * cosf(a), 0.5f + 0.32f * sinf(a), 0.5f + 0.5f * cosf(a), 0.5f + 0.5f * sinf(a)); }
-      TAdd(kSun); }
-    TBegin(); TArc(0.5f, 0.5f, 0.45f, 0.5f, 60, 300, false); TArc(0.72f, 0.5f, 0.35f, 0.42f, -110, 110); TAdd(kMoon);
-    { TBegin(); const float w[] = {0.15f, 0.45f, 0.15f, 1, 0.85f, 1, 0.85f, 0.45f, 0.15f, 0.45f}; TPoly(w, 5);
-      const float r[] = {0.08f, 0.47f, 0.5f, 0.05f, 0.92f, 0.47f}; TPoly(r, 3); TAdd(kHouse); }
-    { TBegin(); const float w[] = {0.15f, 0.45f, 0.15f, 1, 0.85f, 1, 0.85f, 0.45f, 0.5f, 0.05f, 0.15f, 0.45f, 0.85f, 0.45f}; TPoly(w, 7); TAdd(kHouse); }
-    { TBegin(); TArc(0.4f, 0.5f, 0.36f, 0.24f, 20, 340, false); const float t[] = {0.74f, 0.42f, 0.98f, 0.22f, 0.98f, 0.78f, 0.74f, 0.58f}; TPoly(t, 4); TAdd(kFish); }
-    { TBegin(); TArc(0.5f, 0.5f, 0.5f, 0.5f, 0, 360); TLine(0.33f, 0.32f, 0.33f, 0.4f); TLine(0.67f, 0.32f, 0.67f, 0.4f);
-      TArc(0.5f, 0.55f, 0.25f, 0.2f, 20, 160); TAdd(kSmiley); }
-}
-
-struct Match {
-    int sym;
-    float dist;
-};
-
-enum class Only { kAll, kSymbols, kDigits };
-
-Match Classify(const Drawing& d, const int* ids, int count, Only only) {
-    Cloud c;
-    MakeCloud(d, ids, count, c);
-    Match best = {-1, 1e9f};
-    for (int t = 0; t < template_count; ++t) {
-        int s = templates[t].sym;
-        if (only == Only::kSymbols && s > kEquals) continue;
-        if (only == Only::kDigits && s > k9) continue;
-        float dist = GreedyMatch(c, templates[t].cloud);
-        if (dist < best.dist) best = {s, dist};
-    }
-    return best;
-}
-
-// Groups of strokes, one per written symbol, left to right.
-struct Group {
-    int ids[kMaxStrokes];
-    int count = 0;
-    float minx, maxx, miny, maxy;
-};
-
-int GroupStrokes(const Drawing& d, Group* groups) {
-    struct Box {
-        float minx, maxx, miny, maxy;
-        int id;
-    } boxes[kMaxStrokes];
-    for (int s = 0; s < d.strokes; ++s) {
-        Box b = {1e9f, -1e9f, 1e9f, -1e9f, s};
-        for (int i = d.start[s]; i < d.start[s + 1]; ++i) {
-            b.minx = min(b.minx, d.pts[i].x), b.maxx = max(b.maxx, d.pts[i].x);
-            b.miny = min(b.miny, d.pts[i].y), b.maxy = max(b.maxy, d.pts[i].y);
-        }
-        boxes[s] = b;
-    }
-    // Sort by left edge (insertion sort, few strokes).
-    for (int i = 1; i < d.strokes; ++i)
-        for (int j = i; j > 0 && boxes[j].minx < boxes[j - 1].minx; --j) std::swap(boxes[j], boxes[j - 1]);
-    int n = 0;
-    for (int i = 0; i < d.strokes; ++i) {
-        const Box& b = boxes[i];
-        float centre = (b.minx + b.maxx) / 2;
-        if (n > 0) {
-            Group& g = groups[n - 1];
-            float overlap = min(g.maxx, b.maxx) - max(g.minx, b.minx);
-            float narrow = max(4.0f, min(g.maxx - g.minx, b.maxx - b.minx));
-            if ((centre >= g.minx && centre <= g.maxx) || overlap > 0.3f * narrow) {
-                g.ids[g.count++] = b.id;
-                g.minx = min(g.minx, b.minx), g.maxx = max(g.maxx, b.maxx);
-                g.miny = min(g.miny, b.miny), g.maxy = max(g.maxy, b.maxy);
-                continue;
-            }
-        }
-        Group& g = groups[n++];
-        g.count = 1;
-        g.ids[0] = b.id;
-        g.minx = b.minx, g.maxx = b.maxx, g.miny = b.miny, g.maxy = b.maxy;
-    }
-    return n;
-}
-
-// What the drawing is.
-enum class Kind { kNothing, kCalcRight, kCalcWrong, kCalcNoResult, kShape, kDigit, kUnknown };
-struct Reading {
-    Kind kind = Kind::kNothing;
-    int a = 0, b = 0, c = 0, op = 0;  // the calculation as read
-    int shape = -1;
-    char text[32] = "";               // "3 + 4 = 7", as read
-};
-
-constexpr float kAccept = 2.6f;  // best $P distance accepted (tuned on the PC test)
-
-Reading Read(const Drawing& d) {
-    Reading r;
-    if (d.strokes == 0) return r;
-    static Group groups[kMaxStrokes];
-    int n = GroupStrokes(d, groups);
-
-    // A calculation: several symbols, at least one operator.
-    if (n >= 3) {
-        int syms[kMaxStrokes];
-        bool ok = true, has_op = false;
-        for (int g = 0; g < n && ok; ++g) {
-            Match m = Classify(d, groups[g].ids, groups[g].count, Only::kSymbols);
-            if (m.dist > kAccept) ok = false;
-            syms[g] = m.sym;
-            if (IsOperator(m.sym)) has_op = true;
-        }
-        if (ok && has_op) {
-            // number op number [= [number]]
-            int i = 0, nums[3] = {0, 0, 0}, digits[3] = {0, 0, 0};
-            auto number = [&](int k) {
-                while (i < n && IsDigit(syms[i]) && digits[k] < 3) nums[k] = nums[k] * 10 + syms[i++], ++digits[k];
-                return digits[k] > 0;
-            };
-            bool parsed = number(0) && i < n && IsOperator(syms[i]);
-            int op = parsed ? syms[i++] : 0;
-            parsed = parsed && number(1);
-            bool has_equals = parsed && i < n && syms[i] == kEquals;
-            if (has_equals) ++i;
-            bool has_result = has_equals && number(2);
-            if (parsed && i == n) {
-                r.a = nums[0], r.b = nums[1], r.c = nums[2], r.op = op;
-                const char* ops = op == kPlus ? "+" : op == kMinus ? "-" : "\xC3\x97";
-                if (has_result) {
-                    int truth = op == kPlus ? r.a + r.b : op == kMinus ? r.a - r.b : r.a * r.b;
-                    r.kind = truth == r.c ? Kind::kCalcRight : Kind::kCalcWrong;
-                    snprintf(r.text, sizeof(r.text), "%d %s %d = %d", r.a, ops, r.b, r.c);
-                } else {
-                    r.kind = Kind::kCalcNoResult;
-                    snprintf(r.text, sizeof(r.text), "%d %s %d =", r.a, ops, r.b);
-                }
-                return r;
-            }
-        }
-    }
-
-    // Otherwise the whole drawing is one thing: a shape, or a single digit.
-    int all[kMaxStrokes];
-    for (int s = 0; s < d.strokes; ++s) all[s] = s;
-    Match m = Classify(d, all, d.strokes, Only::kAll);
-    if (m.sym < 0 || m.dist > kAccept) {
-        r.kind = Kind::kUnknown;
-    } else if (m.sym >= kHeart) {
-        r.kind = Kind::kShape;
-        r.shape = m.sym;
-    } else if (IsDigit(m.sym)) {
-        r.kind = Kind::kDigit;
-        r.a = m.sym;
-    } else {
-        r.kind = Kind::kUnknown;
-    }
-    return r;
-}
-
-// The answer written under a question: digits only. Returns -1 if it cannot be read.
-int ReadNumber(const Drawing& d) {
-    if (d.strokes == 0) return -1;
-    static Group groups[kMaxStrokes];
-    int n = GroupStrokes(d, groups), value = 0;
-    if (n > 3) return -1;
-    for (int g = 0; g < n; ++g) {
-        Match m = Classify(d, groups[g].ids, groups[g].count, Only::kDigits);
-        if (m.sym < 0 || m.dist > kAccept) return -1;
-        value = value * 10 + m.sym;
-    }
-    return value;
-}
-
-// Templates from the child's own writing ("Apprends mon ecriture"), one per symbol, added after the
-// built-in ones; learning a symbol again replaces its own template.
-int own_slot[kEquals + 1] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-
-void SetOwnTemplate(uint8_t sym, const Cloud& cloud) {
-    if (sym > kEquals) return;
-    if (own_slot[sym] >= 0) {
-        templates[own_slot[sym]].cloud = cloud;
-    } else if (template_count < kMaxTemplates) {
-        own_slot[sym] = template_count;
-        templates[template_count++] = {sym, cloud};
-    }
-}
-
-// ==== Box side: sound, LEDs, screen ================================================================== //BOX
+// ==== Sound, LEDs, screen ===========================================================================
 
 constexpr uint32_t kRate = 16000;
 struct Sound {
@@ -494,7 +122,7 @@ void DrawInk(uint16_t col, float width) {
     }
 }
 
-// ---- Shape animations ----------------------------------------------------------------------------
+// ---- Little pictures (for the effect buttons) -----------------------------------------------------
 
 void Heart(float cx, float cy, float s, uint16_t col) {
     canvas.fillSmoothCircle(cx - s * 0.5f, cy - s * 0.25f, s * 0.55f, col);
@@ -511,107 +139,20 @@ void Star(float cx, float cy, float r, float turn, uint16_t col) {
     for (int i = 0; i < 10; ++i) canvas.fillTriangle(cx, cy, px[i], py[i], px[(i + 1) % 10], py[(i + 1) % 10], col);
 }
 
-void AnimateShape(int shape, float t) {  // t in seconds since the start
-    uint16_t white = canvas.color565(255, 255, 255);
-    switch (shape) {
-        case kHeart: {
-            float beat = 1 + 0.12f * max(0.0f, sinf(t * 7.0f)) + 0.06f * max(0.0f, sinf(t * 7.0f - 1.2f));
-            Heart(kW / 2, 112, 52 * beat, canvas.color565(250, 120, 170));
-            Heart(kW / 2 - 18, 96, 12 * beat, canvas.color565(255, 190, 215));
-            break;
-        }
-        case kStar: {
-            Star(kW / 2, 115, 70 + 6 * sinf(t * 3), t * 0.4f, canvas.color565(250, 210, 80));
-            for (int i = 0; i < 9; ++i) {  // twinkles around
-                float a = i * 0.7f + t * 0.3f, rr = 95 + 10 * sinf(i * 1.7f);
-                float k = 0.5f + 0.5f * sinf(t * 6 + i * 1.3f);
-                canvas.fillSmoothCircle(kW / 2 + rr * cosf(a), 115 + rr * 0.8f * sinf(a), 1 + 3 * k, white);
-            }
-            break;
-        }
-        case kSun: {
-            uint16_t ray = canvas.color565(250, 190, 60);
-            for (int i = 0; i < 12; ++i) {
-                float a = t * 0.8f + i * PI / 6;
-                canvas.drawWedgeLine(kW / 2 + 55 * cosf(a), 112 + 55 * sinf(a), kW / 2 + 92 * cosf(a), 112 + 92 * sinf(a), 6, 2, ray);
-            }
-            canvas.fillSmoothCircle(kW / 2, 112, 46, canvas.color565(250, 215, 80));
-            break;
-        }
-        case kMoon: {
-            for (int i = 0; i < 14; ++i) {
-                float k = 0.5f + 0.5f * sinf(t * 4 + i * 2.1f);
-                canvas.fillSmoothCircle(20 + (i * 97) % 280, 15 + (i * 53) % 190, 1 + 2 * k, white);
-            }
-            canvas.fillSmoothCircle(kW / 2, 112, 62, canvas.color565(240, 230, 180));
-            canvas.fillSmoothCircle(kW / 2 + 30, 98, 56, kBg);
-            break;
-        }
-        case kHouse: {
-            uint16_t wall = canvas.color565(225, 150, 110), roof = canvas.color565(170, 80, 70);
-            canvas.fillRect(100, 100, 120, 95, wall);
-            canvas.fillTriangle(88, 102, 232, 102, 160, 40, roof);
-            canvas.fillSmoothRoundRect(147, 150, 26, 45, 4, canvas.color565(120, 80, 60));
-            float k = min(1.0f, t / 1.2f);  // the window lights up
-            canvas.fillSmoothRoundRect(115, 118, 24, 22, 3, canvas.color565(60 + 190 * k, 60 + 150 * k, 70 + 30 * k));
-            canvas.fillSmoothRoundRect(181, 118, 24, 22, 3, canvas.color565(60 + 190 * k, 60 + 150 * k, 70 + 30 * k));
-            for (int i = 0; i < 3; ++i) {  // smoke
-                float p = fmodf(t * 0.6f + i * 0.33f, 1.0f);
-                canvas.fillSmoothCircle(200 + 10 * sinf(p * 6), 55 - p * 50, 5 + 7 * p, canvas.color565(150, 150, 170));
-            }
-            canvas.fillRect(193, 52, 14, 24, roof);
-            break;
-        }
-        case kFish: {
-            float x = fmodf(40 + t * 60, 420) - 50, y = 112 + 18 * sinf(t * 2.5f);
-            uint16_t body = canvas.color565(250, 150, 70);
-            canvas.fillTriangle(x - 40, y, x - 70, y - 25, x - 70, y + 25, body);
-            canvas.fillSmoothCircle(x - 5, y, 34, body);
-            canvas.fillSmoothCircle(x + 14, y - 8, 6, white);
-            canvas.fillSmoothCircle(x + 15, y - 8, 3, kBg);
-            for (int i = 0; i < 4; ++i) {
-                float p = fmodf(t * 0.8f + i * 0.25f, 1.0f);
-                canvas.drawCircle(x + 40 + i * 8, y - 10 - p * 90, 3 + 3 * p, canvas.color565(150, 200, 240));
-            }
-            break;
-        }
-        case kSmiley: {
-            canvas.fillSmoothCircle(kW / 2, 112, 70, canvas.color565(250, 210, 80));
-            bool blink = fmodf(t, 2.5f) > 2.3f;
-            uint16_t ink = canvas.color565(60, 50, 40);
-            if (blink) {
-                canvas.drawWedgeLine(128, 92, 146, 92, 3, 3, ink);
-                canvas.drawWedgeLine(174, 92, 192, 92, 3, 3, ink);
-            } else {
-                canvas.fillSmoothCircle(137, 92, 9, ink);
-                canvas.fillSmoothCircle(183, 92, 9, ink);
-            }
-            for (int i = 0; i < 12; ++i) {
-                float a1 = (25 + i * 10.8f) * PI / 180, a2 = (25 + (i + 1) * 10.8f) * PI / 180;
-                canvas.drawWedgeLine(kW / 2 + 42 * cosf(a1), 112 + 42 * sinf(a1), kW / 2 + 42 * cosf(a2), 112 + 42 * sinf(a2), 4, 4, ink);
-            }
-            break;
-        }
-    }
-}
-
-const char* const kShapeName[] = {"Un c\xC5\x93ur !", "Une \xC3\xA9toile !", "Un soleil !", "Une lune !",
-                                  "Une maison !", "Un poisson !", "Un sourire !"};
-const uint8_t kShapeRgb[][3] = {{250, 120, 170}, {250, 210, 80}, {250, 190, 60}, {200, 200, 255},
-                                {250, 180, 90}, {250, 150, 70}, {250, 210, 80}};
-
-
 // ---- Game state ----------------------------------------------------------------------------------
 //
 //  kMenu    two big tiles: "Dessiner" and "Calculer"
-//  kFree    the child draws; after a pause the box looks for a shape
-//  kShape   a shape comes alive
+//  kFree    the child draws anything she likes; then four pictures let her choose how it comes alive
+//  kAlive   her own drawing comes alive: it beats, swims, spins or sparkles
 //  kCalc    the box shows "3 + 4 = ?"; the child taps her answer on big keys, then OK
 //  kRight   the answer is right: the line turns green, green LEDs, little tune
 
-enum class Phase { kMenu, kFree, kShape, kCalc, kRight };
+enum class Phase { kMenu, kFree, kAlive, kCalc, kRight };
 Phase phase = Phase::kMenu;
-int shape = -1;
+// How her drawing comes alive. Nothing is guessed: it works with any drawing (a flower, a dinosaur...).
+enum Effect { kBeat, kSwim, kSpin, kSparkle, kEffectCount };
+int effect = kBeat;
+float ink_cx = 0, ink_cy = 0;  // centre of her drawing, the point it beats and spins around
 uint32_t phase_at = 0, last_up = 0, flash_until = 0;
 bool finger_down = false, ignore_touch = false;
 char note[64] = "";  // one short line for the child
@@ -683,22 +224,18 @@ void Check(uint32_t now) {
     snprintf(note, sizeof(note), "Pas encore. Recompte, tu vas trouver.");
 }
 
-// The child lifted her finger for a moment in free drawing: look for a shape.
-void OnPause(uint32_t now) {
-    int all[kMaxStrokes];
-    for (int s = 0; s < drawing->strokes; ++s) all[s] = s;
-    Match m = Classify(*drawing, all, drawing->strokes, Only::kAll);
-    if (m.sym >= kHeart && m.dist <= kAccept) {
-        shape = m.sym;
-        phase = Phase::kShape;
-        phase_at = now;
-        PlayLater(now, snd_notes[2]);
-        PlayLater(now + 150, snd_notes[4]);
-    } else {
-        Play(snd_soft);
-        ClearInk();
-        snprintf(note, sizeof(note), "Essaie un c\xC5\x93ur, une \xC3\xA9toile, une maison...");
+void StartAlive(int e, uint32_t now) {
+    float minx = 1e9f, maxx = -1e9f, miny = 1e9f, maxy = -1e9f;
+    for (int i = 0; i < drawing->n; ++i) {
+        minx = min(minx, drawing->pts[i].x), maxx = max(maxx, drawing->pts[i].x);
+        miny = min(miny, drawing->pts[i].y), maxy = max(maxy, drawing->pts[i].y);
     }
+    ink_cx = (minx + maxx) / 2, ink_cy = (miny + maxy) / 2;
+    effect = e;
+    phase = Phase::kAlive;
+    phase_at = now;
+    PlayLater(now, snd_notes[2]);
+    PlayLater(now + 150, snd_notes[4]);
 }
 
 // ---- Screen ----------------------------------------------------------------------------------------
@@ -713,6 +250,10 @@ const Rect kLevel = {120, 4, 80, 32};
 const Rect kNew = {220, 4, 96, 32};
 const Rect kDrawTile = {14, 70, 140, 140};
 const Rect kCalcTile = {166, 70, 140, 140};
+// Drawing happens between the top buttons and the row of pictures.
+constexpr int kInkTop = 40, kInkBottom = 190;
+Rect EffectRect(int i) { return {8 + i * 78, 194, 70, 42}; }
+const uint8_t kEffectRgb[kEffectCount][3] = {{250, 110, 165}, {90, 170, 250}, {250, 185, 60}, {200, 160, 250}};
 // Keypad: two rows of six big keys, 1 2 3 4 5 <- / 6 7 8 9 0 OK.
 constexpr int kKeyW = 50, kKeyH = 58, kKeyGap = 3, kKeyX = 4, kKeyY = 112;
 const char* const kKeyLabel[12] = {"1", "2", "3", "4", "5", "\xE2\x86\x90", "6", "7", "8", "9", "0", "OK"};
@@ -778,6 +319,64 @@ void Tile(const Rect& b, const char* label, uint16_t col) {
     canvas.setTextSize(1);
 }
 
+uint16_t Hue(float h) {  // h in turns, full saturation: for the sparkles
+    h -= floorf(h);
+    float r = fabsf(h * 6 - 3) - 1, g = 2 - fabsf(h * 6 - 2), b = 2 - fabsf(h * 6 - 4);
+    auto c = [](float v) { return uint8_t(255 * min(1.0f, max(0.0f, v))); };
+    return canvas.color565(c(r), c(g), c(b));
+}
+
+// Her drawing, scaled and turned around its centre, then moved by (dx, dy).
+void DrawInkMoved(float scale, float turn, float dx, float dy, float t) {
+    float cs = cosf(turn) * scale, sn = sinf(turn) * scale;
+    const uint8_t* rgb = kEffectRgb[effect];
+    auto at = [&](int i, float& x, float& y) {
+        float u = drawing->pts[i].x - ink_cx, v = drawing->pts[i].y - ink_cy;
+        x = ink_cx + dx + u * cs - v * sn;
+        y = ink_cy + dy + u * sn + v * cs;
+    };
+    for (int s = 0; s < drawing->strokes; ++s) {
+        int a = drawing->start[s], b = drawing->start[s + 1];
+        float x0, y0, x1, y1;
+        if (b - a == 1) {  // a dot
+            at(a, x0, y0);
+            canvas.fillSmoothCircle(x0, y0, 3.4f * scale, effect == kSparkle ? Hue(t * 0.4f) : canvas.color565(rgb[0], rgb[1], rgb[2]));
+        }
+        for (int i = a + 1; i < b; ++i) {
+            uint16_t col = effect == kSparkle ? Hue(t * 0.4f + i * 0.004f) : canvas.color565(rgb[0], rgb[1], rgb[2]);
+            at(i - 1, x0, y0);
+            at(i, x1, y1);
+            canvas.drawWedgeLine(x0, y0, x1, y1, 3.4f * scale, 3.4f * scale, col);
+        }
+    }
+}
+
+void EffectIcon(int i, bool lit) {
+    Rect r = EffectRect(i);
+    const uint8_t* rgb = kEffectRgb[i];
+    canvas.fillSmoothRoundRect(r.x, r.y, r.w, r.h, 12, lit ? canvas.color565(70, 76, 120) : canvas.color565(48, 52, 82));
+    uint16_t col = canvas.color565(rgb[0], rgb[1], rgb[2]);
+    float cx = r.x + r.w / 2.0f, cy = r.y + r.h / 2.0f;
+    switch (i) {
+        case kBeat:
+            Heart(cx, cy - 2, 11, col);
+            break;
+        case kSwim:  // a small fish
+            canvas.fillEllipse(cx - 4, cy, 14, 9, col);
+            canvas.fillTriangle(cx + 8, cy, cx + 20, cy - 9, cx + 20, cy + 9, col);
+            canvas.fillSmoothCircle(cx - 11, cy - 2, 2, canvas.color565(30, 30, 50));
+            break;
+        case kSpin:  // a round arrow
+            canvas.fillArc(cx, cy, 14, 10, 20, 300, col);
+            canvas.fillTriangle(cx + 15, cy - 1, cx + 5, cy - 1, cx + 10, cy + 9, col);
+            break;
+        default:
+            Star(cx - 8, cy + 3, 10, 0, Hue(0.12f));
+            Star(cx + 11, cy - 6, 7, 0.3f, Hue(0.55f));
+            break;
+    }
+}
+
 void Render(uint32_t now) {
     canvas.fillScreen(kBg);
     float t = (now - phase_at) / 1000.0f;
@@ -790,20 +389,57 @@ void Render(uint32_t now) {
             break;
         case Phase::kFree:
             DrawInk(canvas.color565(240, 240, 250), 3.2f);
-            if (drawing->strokes == 0)
-                Caption(note[0] ? note : "Dessine un c\xC5\x93ur, un soleil, un poisson...", canvas.color565(150, 155, 185), 128);
+            if (drawing->strokes == 0) {
+                Caption("Dessine ce que tu veux", canvas.color565(170, 175, 205), 104);
+                Caption("puis touche une image pour l'animer", canvas.color565(130, 135, 165), 130);
+            }
+            for (int i = 0; i < kEffectCount; ++i) EffectIcon(i, drawing->strokes > 0);
             Button(kBack, "Retour");
             Button(kNew, "Effacer");
             ShowLeds(10, 12, 30, 1);
             break;
-        case Phase::kShape: {
-            int i = shape - kHeart;
-            AnimateShape(shape, t);
-            Caption(kShapeName[i], canvas.color565(240, 240, 250));
-            float pulse = shape == kHeart ? 0.6f + 0.4f * max(0.0f, sinf(t * 7.0f)) : 0.7f + 0.3f * sinf(t * 3);
-            ShowLeds(kShapeRgb[i][0], kShapeRgb[i][1], kShapeRgb[i][2], pulse);
+        case Phase::kAlive: {
+            const uint8_t* rgb = kEffectRgb[effect];
+            float beat = max(0.0f, sinf(t * 7.0f));
+            switch (effect) {
+                case kBeat:
+                    DrawInkMoved(1 + 0.16f * beat, 0, 0, 0, t);
+                    ShowLeds(rgb[0], rgb[1], rgb[2], 0.45f + 0.55f * beat);
+                    break;
+                case kSwim:
+                    DrawInkMoved(1, 0.12f * sinf(t * 3.3f), 110 * sinf(t * 1.1f), 14 * sinf(t * 3.3f), t);
+                    for (int i = 0; i < 6; ++i) {  // bubbles
+                        float y = kInkBottom - fmodf(t * 40 + i * 31, 150);
+                        canvas.drawCircle(40 + i * 48 + 6 * sinf(t * 2 + i), y, 3 + i % 3, canvas.color565(140, 190, 240));
+                    }
+                    ShowLeds(rgb[0], rgb[1], rgb[2], 0.6f + 0.3f * sinf(t * 3.3f));
+                    break;
+                case kSpin:
+                    DrawInkMoved(1, t * 2.2f, 0, 0, t);
+                    for (uint16_t i = 0; i < kLedCount; ++i) {  // a light running round the strip
+                        float w = max(0.0f, cosf(t * 6 - i * 0.42f));
+                        uint32_t c = Adafruit_NeoPixel::Color(uint8_t(rgb[0] * w), uint8_t(rgb[1] * w), uint8_t(rgb[2] * w));
+                        for (auto& st : strips) st.setPixelColor(i, c);
+                    }
+                    for (auto& st : strips) st.show();
+                    break;
+                default:
+                    DrawInkMoved(1, 0, 0, 0, t);
+                    for (int i = 0; i < 14; ++i) {  // twinkling stars around her drawing
+                        float x = 20 + fmodf(i * 97.3f, 280), y = kInkTop + 8 + fmodf(i * 53.7f, 140);
+                        float r = 2 + 5 * max(0.0f, sinf(t * 4 + i * 1.7f));
+                        Star(x, y, r, t + i, Hue(i * 0.13f + t * 0.2f));
+                    }
+                    for (uint16_t i = 0; i < kLedCount; ++i) {
+                        uint16_t c = Hue(t * 0.3f + i / 30.0f);
+                        uint8_t r8 = (c >> 11) << 3, g8 = ((c >> 5) & 63) << 2, b8 = (c & 31) << 3;
+                        for (auto& st : strips) st.setPixelColor(i, Adafruit_NeoPixel::Color(r8 / 2, g8 / 2, b8 / 2));
+                    }
+                    for (auto& st : strips) st.show();
+                    break;
+            }
             Button(kBack, "Retour");
-            Button(kNew, "Encore");
+            Button(kNew, "Effacer");
             break;
         }
         case Phase::kCalc: {
@@ -865,9 +501,22 @@ void OnTap(int x, int y, uint32_t now) {
             }
             break;
         case Phase::kFree:
-        case Phase::kShape:
+            if (kBack.Hit(x, y)) {
+                Go(Phase::kMenu, now);
+            } else if (kNew.Hit(x, y)) {
+                Go(Phase::kFree, now);
+            } else if (drawing->strokes > 0) {
+                for (int i = 0; i < kEffectCount; ++i)
+                    if (EffectRect(i).Hit(x, y)) StartAlive(i, now);
+            }
+            break;
+        case Phase::kAlive:  // a touch goes back to her drawing, to try another picture
             if (kBack.Hit(x, y)) Go(Phase::kMenu, now);
-            else if (kNew.Hit(x, y) || phase == Phase::kShape) Go(Phase::kFree, now);
+            else if (kNew.Hit(x, y)) Go(Phase::kFree, now);
+            else {
+                phase = Phase::kFree;
+                phase_at = now;
+            }
             break;
         case Phase::kCalc:
             if (kBack.Hit(x, y)) {
@@ -915,7 +564,6 @@ void jeu_dessin_magique_setup() {
     for (int i = 0; i < 5; ++i) snd_notes[i] = MakeTone(notes[i], 0.6f, 3200);
     snd_soft = MakeTone(392.0f, 0.45f, 2600);
     drawing = (Drawing*)heap_caps_calloc(1, sizeof(Drawing), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    scratch = (Drawing*)heap_caps_calloc(1, sizeof(Drawing), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     canvas.setPsram(true);
     canvas.setColorDepth(16);
     canvas.createSprite(kW, kH);
@@ -925,11 +573,10 @@ void jeu_dessin_magique_setup() {
         s.clear();
         s.show();
     }
-    if (!drawing || !scratch) {
+    if (!drawing) {
         M5.Display.drawString("Memoire insuffisante", 10, 10);
         while (true) delay(1000);
     }
-    BuildTemplates();
     prefs.begin("dessin", false);
     level = constrain(prefs.getInt("niveau", 1), 0, 2);
     Go(Phase::kMenu, millis());
@@ -947,14 +594,14 @@ void jeu_dessin_magique_loop() {
         pressed = t.isPressed();
         tx = t.x, ty = t.y;
         // Taps drive everything except drawing; in free drawing only the top buttons are taps.
-        bool on_top_button = kBack.Hit(tx, ty) || kNew.Hit(tx, ty);
-        if (t.wasPressed() && (phase != Phase::kFree || on_top_button)) {
+        bool outside_paper = ty < kInkTop || ty >= kInkBottom;  // top buttons and the row of pictures
+        if (t.wasPressed() && (phase != Phase::kFree || outside_paper)) {
             OnTap(tx, ty, now);
             ignore_touch = true;
         }
     }
     if (!pressed) ignore_touch = false;
-    if (ignore_touch || phase != Phase::kFree) pressed = false;
+    if (ignore_touch || phase != Phase::kFree || ty < kInkTop || ty >= kInkBottom) pressed = false;
 
     if (pressed) {
         note[0] = 0;
@@ -978,7 +625,6 @@ void jeu_dessin_magique_loop() {
         last_up = now;
     }
 
-    if (phase == Phase::kFree && !finger_down && drawing->strokes > 0 && now - last_up > 1300) OnPause(now);
 
     Render(now);
     delay(10);
