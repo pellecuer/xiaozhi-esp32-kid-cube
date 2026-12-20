@@ -81,8 +81,8 @@ def main():
         (HERE / f"{ident}.cpp").write_text(convert(folder, ident), encoding="utf-8")
         lines.append(f"void {ident}_setup();")
         lines.append(f"void {ident}_loop();")
-        table.append(f"    {{{c_string(name)}, {ident}_setup, {ident}_loop, {r}, {g}, {b}}},")
-    lines += ["", "struct Game {", "    const char* name;", "    void (*setup)();", "    void (*loop)();",
+        table.append(f"    {{{c_string(name)}, \"{folder}\", {ident}_setup, {ident}_loop, {r}, {g}, {b}}},")
+    lines += ["", "struct Game {", "    const char* name;", "    const char* id;  // its folder: picks the picture on its card", "    void (*setup)();", "    void (*loop)();",
               "    uint8_t r, g, b;", "};", "", "const Game kGames[] = {"] + table + [
               "};", "constexpr int kGameCount = sizeof(kGames) / sizeof(kGames[0]);", ""]
     (HERE / "jeux.h").write_text("\n".join(lines), encoding="utf-8")

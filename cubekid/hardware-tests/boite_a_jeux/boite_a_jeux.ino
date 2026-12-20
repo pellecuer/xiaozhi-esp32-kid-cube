@@ -16,6 +16,7 @@
 
 #include "boite.h"
 #include "jeux.h"
+#include "vignettes.h"
 
 namespace {
 
@@ -85,22 +86,24 @@ void PaintCard(LGFX_Sprite& c, int i) {
     c.fillScreen(kKey);
     c.fillSmoothRoundRect(0, 0, kCardW, kCardH, 24, Shade(g, 0.8f));
     c.fillSmoothRoundRect(0, 0, kCardW, kCardH - 6, 24, Shade(g, 1.0f));
-    c.fillSmoothRoundRect(10, 8, kCardW - 20, 54, 18, Shade(g, 1.15f));  // a soft light at the top
+    // The picture, for a child who does not read yet, then the name.
+    DrawPicture(c, g.id, kCardW / 2, 66, TFT_WHITE, Shade(g, 0.55f), Shade(g, 1.0f));
     c.setFont(&fonts::efontJA_16_b);
-    c.setTextSize(1.8f);
+    c.setTextSize(1.6f);
     c.setTextDatum(middle_center);
     c.setTextColor(TFT_WHITE);
     const char* name = g.name;
     if (c.textWidth(name) <= kCardW - 24) {
-        c.drawString(name, kCardW / 2, kCardH / 2 - 14);
+        c.drawString(name, kCardW / 2, 134);
     } else {  // two lines, cut at the space nearest the middle
+        c.setTextSize(1.3f);
         int len = strlen(name), cut = -1;
         for (int k = 0; k < len; ++k)
             if (name[k] == ' ' && (cut < 0 || abs(k - len / 2) < abs(cut - len / 2))) cut = k;
         char first[48] = "";
         snprintf(first, sizeof(first), "%.*s", cut > 0 ? cut : len, name);
-        c.drawString(first, kCardW / 2, kCardH / 2 - 30);
-        if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, kCardH / 2 + 2);
+        c.drawString(first, kCardW / 2, 122);
+        if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, 146);
     }
     c.setTextSize(1);
     c.fillSmoothRoundRect(44, kCardH - 62, kCardW - 88, 36, 18, Shade(g, 0.62f));
