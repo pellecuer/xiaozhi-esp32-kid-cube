@@ -1,8 +1,9 @@
 """Cards "Appeler papa" and "J'ai besoin de toi": the child decides, the parent gets a text message.
 
 Nothing listens to the child: the box only sends which card was put down. The text message goes to the
-parent's own phone through the free Free Mobile option "Notifications par SMS" (the key stays on this
-PC, in cubekid/.env, never in the box). The message carries no first name and nothing about the child.
+parent's own phone through the free Free Mobile option "Notifications par SMS", and/or to a Telegram
+chat through a bot (a private chat or a family group, so several parents can get it). The keys stay on
+this PC, in cubekid/.env, never in the box. The message carries no first name and nothing about the child.
 
 Parent rules: "appel" only between two hours of the day, with a gap between two messages and a limit per
 hour; "besoin" (I need you) is allowed at any hour, with a short gap only, so it cannot be ignored.
@@ -23,6 +24,7 @@ from typing import Callable, Literal, Protocol
 log = logging.getLogger("cubekid")
 
 FREE_MOBILE_URL = "https://smsapi.free-mobile.fr/sendmsg"
+TELEGRAM_URL = "https://api.telegram.org/bot{token}/sendMessage"
 
 MESSAGES = {
     "appel": "CubeKid : on aimerait te parler.",
@@ -55,9 +57,50 @@ class FreeMobileSms:
         return False
 
 
+class TelegramBot:
+    """A Telegram bot writes in one chat: the parent's private chat with the bot, or a family group."""
+
+    def __init__(self, token: str, chat_id: str, timeout: float = 8.0):
+        self._token, self._chat_id, self._timeout = token, chat_id, timeout
+
+    def send(self, text: str) -> bool:
+        body = json.dumps({"chat_id": self._chat_id, "text": text}).encode()
+        request = urllib.request.Request(TELEGRAM_URL.format(token=self._token), data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as answer:
+                return answer.status == 200
+        except urllib.error.HTTPError as error:
+            # 400 wrong chat id, 401 wrong token, 403 the bot was blocked or left the group.
+            log.warning("telegram refused: HTTP %s", error.code)
+        except OSError as error:
+            log.warning("telegram failed: %s", type(error).__name__)  # the error text may hold the token
+        return False
+
+
+class AllSenders:
+    """Sends through every way the parent set up; the message got through if one of them worked."""
+
+    def __init__(self, senders: list[SmsSender]):
+        self._senders = senders
+
+    def send(self, text: str) -> bool:
+        results = [sender.send(text) for sender in self._senders]
+        return any(results)
+
+
 def sender_from_env() -> SmsSender | None:
-    user, key = os.environ.get("CUBEKID_SMS_USER", ""), os.environ.get("CUBEKID_SMS_KEY", "")
-    return FreeMobileSms(user, key) if user and key else None
+    env = os.environ.get
+    senders: list[SmsSender] = []
+    user, key = env("CUBEKID_SMS_USER", ""), env("CUBEKID_SMS_KEY", "")
+    if user and key:
+        senders.append(FreeMobileSms(user, key))
+    token, chat = env("CUBEKID_TELEGRAM_TOKEN", ""), env("CUBEKID_TELEGRAM_CHAT", "")
+    if token and chat:
+        senders.append(TelegramBot(token, chat))
+    if not senders:
+        return None
+    return senders[0] if len(senders) == 1 else AllSenders(senders)
 
 
 @dataclass(frozen=True)

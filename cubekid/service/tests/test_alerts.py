@@ -87,3 +87,52 @@ def test_failed_text_is_not_counted(tmp_path):
 def test_messages_name_nobody():
     for text in MESSAGES.values():
         assert "CubeKid" in text and len(text) < 160
+
+
+def test_sender_from_env_combines_sms_and_telegram(monkeypatch):
+    from cubekid_service import alerts
+
+    monkeypatch.setenv("CUBEKID_SMS_USER", "u")
+    monkeypatch.setenv("CUBEKID_SMS_KEY", "k")
+    monkeypatch.delenv("CUBEKID_TELEGRAM_TOKEN", raising=False)
+    monkeypatch.delenv("CUBEKID_TELEGRAM_CHAT", raising=False)
+    assert isinstance(alerts.sender_from_env(), alerts.FreeMobileSms)
+    monkeypatch.setenv("CUBEKID_TELEGRAM_TOKEN", "t")
+    monkeypatch.setenv("CUBEKID_TELEGRAM_CHAT", "42")
+    assert isinstance(alerts.sender_from_env(), alerts.AllSenders)
+    monkeypatch.delenv("CUBEKID_SMS_USER")
+    assert isinstance(alerts.sender_from_env(), alerts.TelegramBot)
+
+
+def test_message_gets_through_if_one_way_works(tmp_path):
+    from cubekid_service.alerts import AllSenders
+
+    broken, working = FakeSms(), FakeSms()
+    broken.ok = False
+    client, _, _, _ = make(tmp_path, sms=AllSenders([broken, working]))
+    assert call(client, "besoin")["sent"] is True
+    assert broken.sent == working.sent == [MESSAGES["besoin"]]
+
+
+def test_telegram_bot_posts_to_the_chat(monkeypatch):
+    from cubekid_service import alerts
+
+    seen = {}
+
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(request, timeout):
+        seen["url"], seen["body"] = request.full_url, request.data
+        return Answer()
+
+    monkeypatch.setattr(alerts.urllib.request, "urlopen", fake_urlopen)
+    assert alerts.TelegramBot("TOKEN", "42").send("coucou")
+    assert seen["url"] == "https://api.telegram.org/botTOKEN/sendMessage"
+    assert b'"chat_id": "42"' in seen["body"] and b"coucou" in seen["body"]

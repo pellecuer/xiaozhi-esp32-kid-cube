@@ -1,0 +1,38 @@
+"""Finds the Telegram chat id for the "Appeler papa" cards.
+
+1. Write any message to your bot in Telegram (or add the bot to the family group and write there).
+2. Run, from cubekid/service:  python3 telegram_chat.py
+   It reads CUBEKID_TELEGRAM_TOKEN from cubekid/.env and lists the chats the bot has seen.
+3. Copy the right number into cubekid/.env as CUBEKID_TELEGRAM_CHAT=...
+
+The token is never printed.
+"""
+
+import json
+import pathlib
+import sys
+import urllib.request
+
+env = pathlib.Path(__file__).resolve().parent.parent / ".env"
+token = ""
+if env.exists():
+    for line in env.read_text().splitlines():
+        if line.startswith("CUBEKID_TELEGRAM_TOKEN="):
+            token = line.split("=", 1)[1].strip().strip('"')
+if not token:
+    sys.exit("CUBEKID_TELEGRAM_TOKEN manque dans cubekid/.env")
+try:
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=10) as answer:
+        updates = json.load(answer).get("result", [])
+except OSError as error:
+    sys.exit(f"Telegram ne répond pas ({type(error).__name__}) : vérifie le jeton.")
+chats = {}
+for update in updates:
+    for key in ("message", "my_chat_member", "channel_post"):
+        chat = update.get(key, {}).get("chat")
+        if chat:
+            chats[chat["id"]] = chat.get("title") or chat.get("first_name") or chat.get("type")
+if not chats:
+    sys.exit("Aucun message reçu : écris d'abord un message à ton bot, puis relance.")
+for chat_id, name in chats.items():
+    print(f"CUBEKID_TELEGRAM_CHAT={chat_id}    ({name})")
