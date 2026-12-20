@@ -9,6 +9,8 @@ void jeu_piano_lumineux_setup();
 void jeu_piano_lumineux_loop();
 void jeu_dessin_magique_setup();
 void jeu_dessin_magique_loop();
+void jeu_calculer_setup();
+void jeu_calculer_loop();
 void jeu_nombre_mystere_setup();
 void jeu_nombre_mystere_loop();
 void jeu_marchande_setup();
@@ -57,6 +59,7 @@ const Game kGames[] = {
     {"Kal\xC3\xA9""idoscope", jeu_kaleidoscope_setup, jeu_kaleidoscope_loop, 150, 95, 220},
     {"Piano lumineux", jeu_piano_lumineux_setup, jeu_piano_lumineux_loop, 70, 130, 230},
     {"Dessin magique", jeu_dessin_magique_setup, jeu_dessin_magique_loop, 230, 110, 160},
+    {"Calculer", jeu_calculer_setup, jeu_calculer_loop, 60, 140, 200},
     {"Nombre myst\xC3\xA8""re", jeu_nombre_mystere_setup, jeu_nombre_mystere_loop, 235, 120, 85},
     {"Marchande", jeu_marchande_setup, jeu_marchande_loop, 240, 175, 60},
     {"Feu d'artifice", jeu_feu_artifice_setup, jeu_feu_artifice_loop, 200, 80, 140},

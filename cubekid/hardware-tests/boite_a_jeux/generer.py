@@ -17,6 +17,7 @@ GAMES = [
     ("kaleidoscope", "Kal\u00e9idoscope", (150, 95, 220)),
     ("piano_lumineux", "Piano lumineux", (70, 130, 230)),
     ("dessin_magique", "Dessin magique", (230, 110, 160)),
+    ("calculer", "Calculer", (60, 140, 200)),
     ("nombre_mystere", "Nombre myst\u00e8re", (235, 120, 85)),
     ("marchande", "Marchande", (240, 175, 60)),
     ("feu_artifice", "Feu d'artifice", (200, 80, 140)),

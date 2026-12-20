@@ -56,7 +56,7 @@ Si une demande les contredit, signale-le avant d'écrire le code.
   la peinture lumineuse, le perroquet rigolo, la boussole au trésor, le souffle magique, la batterie, l'aquarium, la toupie,
   les couleurs en écho, le feu d'artifice, la marchande (à retravailler), le nombre mystère,
   un indicateur de batterie discret (étape 26), le kaléidoscope musical (étape 27),
-  le piano lumineux (étape 28), le dessin magique (étape 29)
+  le piano lumineux (étape 28), le dessin magique et le jeu Calculer (étape 29)
   et les cartes « Appeler papa » et « J'ai besoin de toi » par SMS (étape 30).
 - Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
