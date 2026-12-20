@@ -1,7 +1,10 @@
 """Finds the Telegram chat id for the "Appeler papa" cards.
 
 1. Write any message to your bot in Telegram (or add the bot to the family group and write there).
-2. Run, from cubekid/service:  python3 telegram_chat.py
+   For the family messages, the bot must read the whole group: in @BotFather, /setprivacy, choose
+   the bot, then "Disable"; then take the bot out of the group and add it again.
+2. Stop the service first (it reads the bot's messages too):  docker compose stop cubekid-service
+   Then run, from cubekid/service:  python3 telegram_chat.py
    It reads CUBEKID_TELEGRAM_TOKEN from cubekid/.env and lists the chats the bot has seen.
 3. Copy the right number into cubekid/.env as CUBEKID_TELEGRAM_CHAT=...
 

@@ -377,6 +377,13 @@ Notées pendant les essais, à ne pas coder dans la V1.
   C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
   prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
   d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
+- **Messages avec la famille** (essai du 20 décembre, hors V1, à revoir après le test d'un mois) : par le même bot
+  Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), et les réponses du
+  groupe familial, et de lui seul, s'affichent avec le prénom et sont lues une fois à voix haute (voix Mistral). Avis du
+  conseil : pas de clavier (trop petit à 6–9 ans), pas de dictée (le micro est réservé au bouton « Parle » et la voix
+  sortirait de la maison), pas de « lu », de compteur ni de relance, pas de carillon aux heures calmes ; les réponses
+  restent en mémoire, effacées une fois lues ou au bout d'un jour. Croquis `cubekid/hardware-tests/messages_famille/`,
+  service `family.py`.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.

@@ -25,6 +25,7 @@ log = logging.getLogger("cubekid")
 
 FREE_MOBILE_URL = "https://smsapi.free-mobile.fr/sendmsg"
 TELEGRAM_URL = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM_UPDATES_URL = "https://api.telegram.org/bot{token}/getUpdates?offset={offset}&timeout={timeout}"
 
 MESSAGES = {
     "appel": "CubeKid : on aimerait te parler.",
@@ -77,6 +78,13 @@ class TelegramBot:
             log.warning("telegram failed: %s", type(error).__name__)  # the error text may hold the token
         return False
 
+    def updates(self, offset: int, timeout: int) -> list[dict]:
+        """New messages seen by the bot (long polling); raises OSError when Telegram cannot be reached."""
+        url = TELEGRAM_UPDATES_URL.format(token=self._token, offset=offset, timeout=timeout)
+        with urllib.request.urlopen(url, timeout=timeout + 10) as answer:
+            result = json.load(answer).get("result", [])
+        return result if isinstance(result, list) else []
+
 
 class AllSenders:
     """Sends through every way the parent set up; the message got through if one of them worked."""
@@ -87,6 +95,11 @@ class AllSenders:
     def send(self, text: str) -> bool:
         results = [sender.send(text) for sender in self._senders]
         return any(results)
+
+
+def telegram_from_env() -> tuple[TelegramBot | None, str]:
+    token, chat = os.environ.get("CUBEKID_TELEGRAM_TOKEN", ""), os.environ.get("CUBEKID_TELEGRAM_CHAT", "")
+    return (TelegramBot(token, chat) if token and chat else None), chat
 
 
 def sender_from_env() -> SmsSender | None:

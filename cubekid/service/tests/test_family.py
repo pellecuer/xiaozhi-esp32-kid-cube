@@ -1,0 +1,119 @@
+import random
+from datetime import datetime
+
+from fastapi.testclient import TestClient
+
+from cubekid_service.app import create_app
+from cubekid_service.family import PREFIX, PRESETS, mistral_from_xiaozhi_config
+
+
+class FakeBot:
+    def __init__(self):
+        self.sent, self.ok, self.pending = [], True, []
+
+    def send(self, text):
+        self.sent.append(text)
+        return self.ok
+
+    def updates(self, offset, timeout):
+        out = [u for u in self.pending if u["update_id"] >= offset]
+        return out
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def make(tmp_path, hour=17, speak=None):
+    clock, bot = Clock(), FakeBot()
+    now = {"t": datetime(2026, 12, 20, hour, 0)}
+    app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(1), clock=clock, printer=object(),
+                     now=lambda: now["t"], family_bot=bot, family_chat="-100", speak=speak or (lambda t: b"RIFF" + t.encode()),
+                     family_polling=False)
+    return TestClient(app), bot, clock, now, app
+
+
+def message(update_id, chat, text, name="Papa", is_bot=False):
+    return {"update_id": update_id, "message": {"chat": {"id": chat}, "text": text,
+                                                "from": {"first_name": name, "is_bot": is_bot}}}
+
+
+def send(client, preset):
+    return client.post("/family/send", json={"device_id": "box", "preset": preset}).json()
+
+
+
+
+def test_child_sends_only_ready_made_messages(tmp_path):
+    client, bot, clock, _, _ = make(tmp_path)
+    assert send(client, "je_taime")["sent"] is True
+    assert bot.sent == [PREFIX + PRESETS["je_taime"]]
+    assert send(client, "anything I want")["reason"] == "unknown"
+    assert len(bot.sent) == 1
+
+
+def test_sending_has_a_gap_and_an_hourly_limit(tmp_path):
+    client, bot, clock, _, _ = make(tmp_path)
+    assert send(client, "fini")["sent"]
+    assert send(client, "fini")["reason"] == "already"
+    for _ in range(11):
+        clock.now += 30
+        assert send(client, "calin")["sent"]
+    clock.now += 30
+    assert send(client, "calin")["reason"] == "already"
+
+
+def test_failed_send_is_said_kindly(tmp_path):
+    client, bot, _, _, _ = make(tmp_path)
+    bot.ok = False
+    answer = send(client, "faim")
+    assert answer["sent"] is False and answer["reason"] == "send_failed"
+
+
+def family_of(app):
+    return app.state.family
+
+
+def test_only_the_family_group_reaches_the_box(tmp_path):
+    client, bot, _, _, app = make(tmp_path)
+    family = family_of(app)
+    bot.pending = [message(1, -999, "Coucou de quelqu'un d'autre"), message(2, -100, "Je suis un bot", is_bot=True),
+                   message(3, -100, "/start"), message(4, -100, "J'arrive dans 10 minutes, ma puce")]
+    family.poll_once()
+    first = client.get("/family/next").json()
+    assert first["text"] == "J'arrive dans 10 minutes, ma puce" and first["sender"] == "Papa"
+    assert first["quiet"] is False and first["voice"] is True
+    assert client.get(f"/family/{first['id']}/audio").content.startswith(b"RIFF")
+    client.post(f"/family/{first['id']}/done")
+    assert client.get("/family/next").json() == {"id": 0}
+    family.poll_once()  # the offset moved on: nothing comes twice
+    assert client.get("/family/next").json() == {"id": 0}
+
+
+def test_answers_are_cut_and_forgotten_after_a_day(tmp_path):
+    client, bot, clock, _, app = make(tmp_path)
+    family = family_of(app)
+    family.receive(message(1, -100, "a" * 500))
+    assert len(client.get("/family/next").json()["text"]) == 200
+    clock.now += 25 * 3600
+    assert client.get("/family/next").json() == {"id": 0}
+
+
+def test_quiet_hours_answer_without_chime(tmp_path):
+    client, bot, _, now, app = make(tmp_path, hour=22)
+    family_of(app).receive(message(1, -100, "Dors bien"))
+    assert client.get("/family/next").json()["quiet"] is True
+
+
+def test_reads_the_mistral_key_from_the_xiaozhi_config(tmp_path):
+    config = tmp_path / ".config.yaml"
+    config.write_text("TTS:\n  MistralTTS:\n    type: mistral\n    api_key: abc123\n    voice_id: \"v-1\"  # Marie\n"
+                      "  Other:\n    api_key: nope\n")
+    assert mistral_from_xiaozhi_config(config) == ("abc123", "v-1")
+    config.write_text("TTS:\n  MistralTTS:\n    api_key: <CLE_API_MISTRAL>\n")
+    assert mistral_from_xiaozhi_config(config) == ("", "")
+    assert mistral_from_xiaozhi_config(tmp_path / "missing") == ("", "")

@@ -3,6 +3,10 @@
 POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, music, print_job_id}
 GET  /music/{id}  a lullaby (built-in or recorded by the parent), fetched by the greffon
 POST /call    {device_id, kind: appel|besoin}  ->  {sent, reason, say}  (see alerts.py)
+POST /family/send          {device_id, preset}  ->  {sent, reason, say}  (see family.py, trial)
+GET  /family/next          the oldest answer of the family group, or {"id": 0}
+GET  /family/{id}/audio    that answer read aloud (WAV), when a voice is set up
+POST /family/{id}/done     the answer was shown: it is deleted
 GET  /health
 GET  /parent   parent app (see parent.py)
 """
@@ -24,7 +28,8 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import missions, music
-from .alerts import Alerts, Rules, SmsSender, sender_from_env
+from .alerts import Alerts, Rules, SmsSender, sender_from_env, telegram_from_env
+from .family import PRESETS, Bot, FamilyMessages, Speak, speech_from_env
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
 from .parent import ParentState, make_router
 from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
@@ -48,6 +53,11 @@ class Event(BaseModel):
 class Call(BaseModel):
     device_id: str = Field(min_length=1, max_length=64)
     kind: Literal["appel", "besoin"]
+
+
+class FamilySend(BaseModel):
+    device_id: str = Field(min_length=1, max_length=64)
+    preset: str = Field(min_length=1, max_length=32)
 
 
 class PendingCards:
@@ -108,6 +118,10 @@ def create_app(
     music_dir: Path | str | None = None,
     sms: SmsSender | None = None,
     call_rules: Rules | None = None,
+    family_bot: Bot | None = None,
+    family_chat: str = "",
+    speak: Speak | None = None,
+    family_polling: bool = True,
 ) -> FastAPI:
     db_path = db_path or os.environ.get("CUBEKID_DB", "cubekid.sqlite3")
     music_dir = Path(music_dir or os.environ.get("CUBEKID_MUSIC", Path(db_path).parent / "music"))
@@ -167,6 +181,41 @@ def create_app(
     @app.post("/call")
     def post_call(call: Call) -> dict:
         return alerts.call(call.kind)
+
+    if family_bot is None:
+        family_bot, family_chat = telegram_from_env()
+    if speak is None:
+        speak = speech_from_env()
+    rules = call_rules or Rules.from_env()
+    family = FamilyMessages(family_bot, family_chat, clock, now, quiet_from=rules.call_until,
+                            quiet_until=rules.call_from, speak=speak)
+    app.state.family = family
+    if family_polling:
+        family.start_polling()
+
+    @app.post("/family/send")
+    def family_send(message: FamilySend) -> dict:
+        return family.send(message.preset)
+
+    @app.get("/family/presets")
+    def family_presets() -> dict:
+        return PRESETS
+
+    @app.get("/family/next")
+    def family_next() -> dict:
+        return family.next() or {"id": 0}
+
+    @app.get("/family/{answer_id}/audio")
+    def family_audio(answer_id: int):
+        audio = family.audio(answer_id)
+        if audio is None:
+            raise HTTPException(404, "no voice for this answer")
+        return Response(audio, media_type="audio/wav")
+
+    @app.post("/family/{answer_id}/done")
+    def family_done(answer_id: int) -> dict:
+        family.done(answer_id)
+        return {"ok": True}
 
     @app.get("/health")
     def health() -> dict:

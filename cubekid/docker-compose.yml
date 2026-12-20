@@ -45,5 +45,7 @@ services:
       - "8090:8090" # parent app on the home network; xiaozhi-server uses http://cubekid-service:8090
     volumes:
       - ./service-data:/data
+      # Family messages (trial): the answers are read aloud with the Mistral key of the xiaozhi-server.
+      - ./xiaozhi-server/data:/xiaozhi-data:ro
       # The PC's CUPS converts PDF for the printer, which does not take PDF itself.
       - /run/cups/cups.sock:/run/cups/cups.sock
