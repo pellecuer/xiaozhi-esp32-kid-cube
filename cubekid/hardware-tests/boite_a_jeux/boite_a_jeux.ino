@@ -49,6 +49,14 @@ void StartGame(int i) {
         delay(10);
     }
     ReleaseMenu();
+    // Give the game the screen as a fresh box would: the menu's big font made text in some games
+    // too wide (the first and last letters of "Pose une carte magique" were cut off).
+    auto& d = M5.Display;
+    d.setFont(&fonts::Font0);
+    d.setTextSize(1);
+    d.setTextDatum(top_left);
+    d.setTextColor(TFT_WHITE);
+    d.fillScreen(TFT_BLACK);
     current = i;
     kGames[i].setup();
 }
