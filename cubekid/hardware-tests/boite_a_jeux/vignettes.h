@@ -142,6 +142,15 @@ void DrawPicture(T& c, const char* id, int cx, int cy, uint16_t ink, uint16_t da
         c.fillRect(cx + 34, cy - 9, 8, 18, ink);
         c.fillSmoothRoundRect(cx - 34, cy - 16, 62, 32, 5, dark);
         c.fillSmoothRoundRect(cx - 30, cy - 12, 30, 24, 4, green);
+    } else if (is("leds_voix")) {  // a microphone with light waves
+        c.fillSmoothRoundRect(cx - 12, cy - 36, 24, 44, 12, ink);
+        c.drawArc(cx, cy - 6, 22, 18, 0, 180, ink);
+        c.fillRect(cx - 2, cy + 16, 4, 14, ink);
+        c.fillRect(cx - 14, cy + 30, 28, 4, ink);
+        for (int r : {34, 44}) {
+            c.drawArc(cx, cy - 14, r, r - 4, -50, 30, yellow);
+            c.drawArc(cx, cy - 14, r, r - 4, 150, 230, yellow);
+        }
     } else if (is("appel_papa")) {  // a phone with waves
         c.fillSmoothRoundRect(cx - 18, cy - 36, 36, 70, 8, ink);
         c.fillSmoothRoundRect(cx - 12, cy - 26, 24, 44, 3, dark);

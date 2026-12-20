@@ -25,6 +25,8 @@ void jeu_souffle_magique_setup();
 void jeu_souffle_magique_loop();
 void jeu_perroquet_rigolo_setup();
 void jeu_perroquet_rigolo_loop();
+void jeu_leds_voix_setup();
+void jeu_leds_voix_loop();
 void jeu_cartes_magiques_setup();
 void jeu_cartes_magiques_loop();
 void jeu_etat_batterie_setup();
@@ -54,6 +56,7 @@ const Game kGames[] = {
     {"Ciel magique", "ciel_magique", jeu_ciel_magique_setup, jeu_ciel_magique_loop, 70, 90, 170},
     {"Souffle magique", "souffle_magique", jeu_souffle_magique_setup, jeu_souffle_magique_loop, 110, 180, 200},
     {"Perroquet rigolo", "perroquet_rigolo", jeu_perroquet_rigolo_setup, jeu_perroquet_rigolo_loop, 90, 180, 90},
+    {"Lumi\xC3\xA8""re qui \xC3\xA9""coute", "leds_voix", jeu_leds_voix_setup, jeu_leds_voix_loop, 230, 120, 60},
     {"Cartes magiques", "cartes_magiques", jeu_cartes_magiques_setup, jeu_cartes_magiques_loop, 140, 100, 210},
     {"Niveau batterie", "etat_batterie", jeu_etat_batterie_setup, jeu_etat_batterie_loop, 120, 125, 150},
     {"Appeler papa", "appel_papa", jeu_appel_papa_setup, jeu_appel_papa_loop, 225, 110, 90},

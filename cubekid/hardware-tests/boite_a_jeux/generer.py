@@ -28,6 +28,7 @@ GAMES = [
     ("ciel_magique", "Ciel magique", (70, 90, 170)),
     ("souffle_magique", "Souffle magique", (110, 180, 200)),
     ("perroquet_rigolo", "Perroquet rigolo", (90, 180, 90)),
+    ("leds_voix", "Lumi\u00e8re qui \u00e9coute", (230, 120, 60)),
     ("cartes_magiques", "Cartes magiques", (140, 100, 210)),
     ("etat_batterie", "Niveau batterie", (120, 125, 150)),
     # These two need the Wi-Fi and the CubeKid service on the home PC (see ../reseau/).

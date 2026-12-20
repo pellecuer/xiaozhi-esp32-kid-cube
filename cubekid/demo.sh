@@ -19,7 +19,7 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cubekid-demo"
 
 # folder|name shown in the list. The game box comes first: it holds most of the demos at once.
 DEMOS=(
-  "boite_a_jeux|Boîte à jeux : les 13 jeux, Appeler papa et Messages, dans un menu sur l'écran"
+  "boite_a_jeux|Boîte à jeux : les 14 jeux, Appeler papa et Messages, dans un menu sur l'écran"
   "app_parent|App parent (sur le PC, pas sur la boîte)"
   "appel_papa|Cartes « Appeler papa » et « J'ai besoin de toi » (lecteur RFID2, PC)"
   "messages_famille|Messages de la famille par Telegram (PC)"
