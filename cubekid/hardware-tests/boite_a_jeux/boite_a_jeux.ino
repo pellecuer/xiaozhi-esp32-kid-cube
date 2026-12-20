@@ -359,6 +359,12 @@ void CheckBackToMenu() {
 
 }  // namespace
 
+uint8_t BoxLedBrightness(uint8_t wanted) {
+    constexpr uint8_t kOnBattery = 20;  // out of 255: about 150 mA for the 30 LEDs in white
+    bool usb = M5.Power.getVBUSVoltage() > 4000;
+    return usb || wanted <= kOnBattery ? wanted : kOnBattery;
+}
+
 void BoxPush(LGFX_Sprite& frame) {
     frames_have_home = true;
     DrawHome(frame);

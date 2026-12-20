@@ -229,7 +229,7 @@ void jeu_souffle_magique_setup() {
     canvas.createSprite(kW, kH);
     for (auto& s : strips) {
         s.begin();
-        s.setBrightness(60);
+        s.setBrightness(BoxLedBrightness(60));
         s.clear();
         s.show();
     }

@@ -519,7 +519,7 @@ void jeu_cartes_magiques_setup() {
 
     for (auto& s : strips) {
         s.begin();
-        s.setBrightness(kBrightness);
+        s.setBrightness(BoxLedBrightness(kBrightness));
         s.clear();
         s.show();
     }

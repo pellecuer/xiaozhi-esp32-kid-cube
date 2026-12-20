@@ -271,7 +271,7 @@ void jeu_perroquet_rigolo_setup() {
     M5.Speaker.setVolume(140);
     for (auto& s : strips) {
         s.begin();
-        s.setBrightness(60);
+        s.setBrightness(BoxLedBrightness(60));
         s.clear();
         s.show();
     }

@@ -58,6 +58,9 @@ def convert(folder, ident):
     # Full-screen frames go through BoxPush(), which adds the house button to the frame before it is
     # shown: drawn on the screen afterwards, it flickered.
     body = re.sub(r"\b(\w+)\.pushSprite\(0, 0\)", r"BoxPush(\1)", body)
+    # On the battery alone, the LED strip at full brightness drew more than the port gives and the box
+    # switched off: the game box caps it (BoxLedBrightness).
+    body = re.sub(r"\.setBrightness\(([^()]*)\)", r".setBrightness(BoxLedBrightness(\1))", body)
     # M5.begin() is done once by the game box, which then shows the game's colour at once: a second
     # begin() reset the screen to black for a moment.
     body, n_begin = re.subn(r"^(\s*)M5\.begin\(cfg\);", r"\1(void)cfg;  // M5.begin() is done by the game box", body, flags=re.M)

@@ -187,7 +187,7 @@ void jeu_boite_secouee_setup() {
     MakeSprites();
     for (auto& s : strips) {
         s.begin();
-        s.setBrightness(kBrightness);
+        s.setBrightness(BoxLedBrightness(kBrightness));
         s.clear();
         s.show();
     }
