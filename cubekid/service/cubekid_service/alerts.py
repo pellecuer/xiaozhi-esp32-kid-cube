@@ -126,7 +126,7 @@ def telegram_from_env() -> tuple[TelegramBot | None, list[str]]:
     """The bot, writing to the parent (or the group), and the chats allowed to write to the box."""
     token = os.environ.get("CUBEKID_TELEGRAM_TOKEN", "")
     to, group = telegram_chats()
-    allowed = [c for c in dict.fromkeys([to, group]) if c]
+    allowed = [c for c in dict.fromkeys([to, group, os.environ.get("CUBEKID_TELEGRAM_TO_MAMAN", "")]) if c]
     return (TelegramBot(token, to) if token and to else None), allowed
 
 
@@ -161,41 +161,62 @@ class Rules:
 
 
 Kind = Literal["appel", "besoin"]
+Who = Literal["papa", "maman"]
+
+
+@dataclass(frozen=True)
+class Contact:
+    """Who a card calls: how the box names them, and where the message goes."""
+    sender: SmsSender | None
+    name: str
+    feminine: bool = False
 
 
 class Alerts:
     def __init__(self, sender: SmsSender | None, rules: Rules, clock: Callable[[], float],
-                 now: Callable[[], datetime], contact: str = "papa"):
-        self._sender, self._rules, self._clock, self._now = sender, rules, clock, now
+                 now: Callable[[], datetime], contact: str = "papa", others: dict[str, Contact] | None = None):
+        self._rules, self._clock, self._now = rules, clock, now
         self.contact = contact
-        self._sent: list[tuple[float, str]] = []  # (clock, kind), kept in memory only
+        self._contacts = {"papa": Contact(sender, contact), **(others or {})}
+        self._sent: list[tuple[float, str, str]] = []  # (clock, kind, who), kept in memory only
         self._lock = threading.Lock()
 
-    def call(self, kind: Kind) -> dict:
-        name = self.contact
-        if self._sender is None:
+    def call(self, kind: Kind, who: str = "papa") -> dict:
+        contact = self._contacts.get(who) or Contact(None, who, who == "maman")
+        name, e = contact.name, ("e" if contact.feminine else "")
+        pronoun, him = ("elle", "la") if contact.feminine else ("il", "le")
+        if contact.sender is None:
             return {"sent": False, "reason": "not_configured",
-                    "say": f"Je ne sais pas encore joindre {name}. Va le chercher !"}
+                    "say": f"Je ne sais pas encore joindre {name}. Va {him} chercher !"}
         t = self._clock()
-        with self._lock:
-            self._sent = [(s, k) for s, k in self._sent if t - s < 3600]
-            last = max((s for s, _ in self._sent), default=None)
+        with self._lock:  # the rules count each person on their own
+            self._sent = [(s, k, w) for s, k, w in self._sent if t - s < 3600]
+            last = max((s for s, _, w in self._sent if w == who), default=None)
             if kind == "besoin":
                 if last is not None and t - last < self._rules.need_gap_minutes * 60:
-                    return {"sent": False, "reason": "already", "say": f"{name.capitalize()} est prévenu, il arrive."}
+                    return {"sent": False, "reason": "already",
+                            "say": f"{name.capitalize()} est prévenu{e}, {pronoun} arrive."}
             else:
                 hour = self._now().strftime("%H:%M")
                 if not self._rules.call_from <= hour < self._rules.call_until:
                     return {"sent": False, "reason": "quiet_hours", "say": "C'est l'heure calme. On appellera plus tard."}
                 if last is not None and t - last < self._rules.gap_minutes * 60:
                     return {"sent": False, "reason": "already", "say": f"{name.capitalize()} a déjà eu ton message."}
-                if sum(1 for _, k in self._sent if k == "appel") >= self._rules.per_hour:
+                if sum(1 for _, k, w in self._sent if k == "appel" and w == who) >= self._rules.per_hour:
                     return {"sent": False, "reason": "limit", "say": f"{name.capitalize()} a déjà eu ton message."}
-            self._sent.append((t, kind))
-        if not self._sender.send(MESSAGES[kind]):
+            self._sent.append((t, kind, who))
+        if not contact.sender.send(MESSAGES[kind]):
             with self._lock:
-                self._sent = [(s, k) for s, k in self._sent if s != t]
+                self._sent = [(s, k, w) for s, k, w in self._sent if not (s == t and w == who)]
             return {"sent": False, "reason": "send_failed",
-                    "say": f"Je n'arrive pas à joindre {name}. Va le chercher, c'est plus rapide !"}
-        say = f"J'ai prévenu {name}, il arrive !" if kind == "besoin" else f"J'ai prévenu {name} !"
+                    "say": f"Je n'arrive pas à joindre {name}. Va {him} chercher, c'est plus rapide !"}
+        say = f"J'ai prévenu {name}, {pronoun} arrive !" if kind == "besoin" else f"J'ai prévenu {name} !"
         return {"sent": True, "reason": "ok", "say": say}
+
+
+def maman_from_env() -> Contact:
+    """The "maman" cards: a Telegram message to her own private chat with the bot (she writes to the
+    bot once); the Free Mobile text only reaches the subscriber's phone, so it is not used here."""
+    token, chat = os.environ.get("CUBEKID_TELEGRAM_TOKEN", ""), os.environ.get("CUBEKID_TELEGRAM_TO_MAMAN", "")
+    return Contact(TelegramBot(token, chat) if token and chat else None,
+                   os.environ.get("CUBEKID_CONTACT_NAME_MAMAN", "maman"), feminine=True)

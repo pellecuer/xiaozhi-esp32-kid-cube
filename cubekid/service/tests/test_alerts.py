@@ -136,3 +136,30 @@ def test_telegram_bot_posts_to_the_chat(monkeypatch):
     assert alerts.TelegramBot("TOKEN", "42").send("coucou")
     assert seen["url"] == "https://api.telegram.org/botTOKEN/sendMessage"
     assert b'"chat_id": "42"' in seen["body"] and b"coucou" in seen["body"]
+
+
+def test_maman_cards_reach_maman_with_her_own_rules(tmp_path):
+    from cubekid_service.alerts import Contact
+
+    clock, papa, maman = Clock(), FakeSms(), FakeSms()
+    app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(1), clock=clock, printer=object(),
+                     now=lambda: datetime(2026, 12, 20, 17, 0), sms=papa, call_rules=Rules(),
+                     maman=Contact(maman, "maman", feminine=True))
+    client = TestClient(app)
+    answer = client.post("/call", json={"device_id": "box", "kind": "besoin", "who": "maman"}).json()
+    assert answer == {"sent": True, "reason": "ok", "say": "J'ai prévenu maman, elle arrive !"}
+    assert maman.sent == [MESSAGES["besoin"]] and papa.sent == []
+    again = client.post("/call", json={"device_id": "box", "kind": "besoin", "who": "maman"}).json()
+    assert again["say"] == "Maman est prévenue, elle arrive."
+    assert call(client, "besoin")["sent"] is True  # papa is counted apart
+    assert client.post("/call", json={"device_id": "box", "kind": "appel", "who": "tata"}).status_code == 422
+
+
+def test_maman_not_set_up_is_said_kindly(tmp_path):
+    from cubekid_service.alerts import Contact
+
+    app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(1), clock=Clock(), printer=object(),
+                     now=lambda: datetime(2026, 12, 20, 17, 0), sms=FakeSms(), call_rules=Rules(),
+                     maman=Contact(None, "maman", feminine=True))
+    answer = TestClient(app).post("/call", json={"device_id": "box", "kind": "appel", "who": "maman"}).json()
+    assert answer["reason"] == "not_configured" and answer["say"] == "Je ne sais pas encore joindre maman. Va la chercher !"

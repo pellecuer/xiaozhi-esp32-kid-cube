@@ -7,7 +7,8 @@
    Then run, from cubekid/service:  python3 telegram_chat.py
    It reads CUBEKID_TELEGRAM_TOKEN from cubekid/.env and lists the chats the bot has seen.
 3. Copy the lines you need into cubekid/.env: CUBEKID_TELEGRAM_CHAT=... is the family group,
-   CUBEKID_TELEGRAM_TO=... your private chat with the bot (what the child sends is then seen by you only).
+   CUBEKID_TELEGRAM_TO=... your private chat with the bot (what the child sends is then seen by you only),
+   CUBEKID_TELEGRAM_TO_MAMAN=... the mother's private chat with the bot (the "maman" cards).
 
 The token is never printed.
 """
@@ -40,5 +41,5 @@ if not chats:
     sys.exit("Aucun message reçu : écris d'abord un message à ton bot, puis relance.")
 for chat_id, (kind, name) in chats.items():
     key = "CUBEKID_TELEGRAM_TO" if kind == "private" else "CUBEKID_TELEGRAM_CHAT"
-    where = "toi seul" if kind == "private" else "groupe"
+    where = "discussion privée, papa : _TO, maman : _TO_MAMAN" if kind == "private" else "groupe"
     print(f"{key}={chat_id}    ({where} : {name})")

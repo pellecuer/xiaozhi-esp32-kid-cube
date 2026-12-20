@@ -2,7 +2,7 @@
 
 POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, music, print_job_id}
 GET  /music/{id}  a lullaby (built-in or recorded by the parent), fetched by the greffon
-POST /call    {device_id, kind: appel|besoin}  ->  {sent, reason, say}  (see alerts.py)
+POST /call    {device_id, kind: appel|besoin, who: papa|maman}  ->  {sent, reason, say}  (see alerts.py)
 POST /family/send          {device_id, preset}  ->  {sent, reason, say}  (see family.py, trial)
 GET  /family/next          the oldest answer of the family group, or {"id": 0}
 GET  /family/{id}/audio    that answer read aloud (WAV), when a voice is set up
@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import missions, music
-from .alerts import Alerts, Rules, SmsSender, sender_from_env, telegram_from_env
+from .alerts import Alerts, Contact, Rules, SmsSender, maman_from_env, sender_from_env, telegram_from_env
 from .family import PRESETS, Bot, FamilyMessages, Speak, speech_from_env
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
 from .parent import ParentState, make_router
@@ -53,6 +53,7 @@ class Event(BaseModel):
 class Call(BaseModel):
     device_id: str = Field(min_length=1, max_length=64)
     kind: Literal["appel", "besoin"]
+    who: Literal["papa", "maman"] = "papa"
 
 
 class FamilySend(BaseModel):
@@ -118,6 +119,7 @@ def create_app(
     music_dir: Path | str | None = None,
     sms: SmsSender | None = None,
     call_rules: Rules | None = None,
+    maman: Contact | None = None,
     family_bot: Bot | None = None,
     family_chat: list[str] | str = "",
     speak: Speak | None = None,
@@ -177,11 +179,12 @@ def create_app(
         raise HTTPException(404, "unknown music")
 
     alerts = Alerts(sms if sms is not None else sender_from_env(), call_rules or Rules.from_env(), clock, now,
-                    contact=os.environ.get("CUBEKID_CONTACT_NAME", "papa"))
+                    contact=os.environ.get("CUBEKID_CONTACT_NAME", "papa"),
+                    others={"maman": maman if maman is not None else maman_from_env()})
 
     @app.post("/call")
     def post_call(call: Call) -> dict:
-        return alerts.call(call.kind)
+        return alerts.call(call.kind, call.who)
 
     if family_bot is None:
         family_bot, family_chat = telegram_from_env()

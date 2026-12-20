@@ -7,8 +7,10 @@
 // Parent rules, on the PC (cubekid/.env): "appel" only between two hours and a few times an hour;
 // "besoin" at any hour, with a short gap only.
 //
-// First start: the first card put on the reader becomes "Appeler papa", the second "J'ai besoin de
-// toi" (saved in flash). Touch the screen during the first 2 seconds to learn them again.
+// Cards for papa and for maman (maman's go to her own Telegram chat with the bot). First start: the
+// box asks in turn for "Appeler papa", "J'ai besoin de toi" papa, "Appeler maman", "J'ai besoin de
+// toi" maman (saved in flash); touch the screen to skip one. Touch the screen during the first
+// 2 seconds to learn them all again.
 //
 // Needs config_local.h (copy config_local.example.h: Wi-Fi and the PC address), the RFID2 on Port A
 // and the LED strip on Port B. Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
@@ -328,13 +330,19 @@ void Screen(uint16_t phone_col, int waves, const char* line1, const char* line2,
 // ---- The two cards -------------------------------------------------------------------------------
 
 Preferences prefs;
-uint8_t card_uid[2][7];
-uint8_t card_len[2] = {0, 0};
-const char* const kKind[2] = {"appel", "besoin"};
+// Four cards: "Appeler" and "J'ai besoin de toi", for papa and for maman. Slots 0 and 1 are the
+// first two cards, kept from before maman's cards existed.
+constexpr int kSlots = 4;
+uint8_t card_uid[kSlots][7];
+uint8_t card_len[kSlots] = {0, 0, 0, 0};
+const char* const kKind[kSlots] = {"appel", "besoin", "appel", "besoin"};
+const char* const kWho[kSlots] = {"papa", "papa", "maman", "maman"};
+const char* const kLabel[kSlots] = {"\xC2\xAB Appeler papa \xC2\xBB", "\xC2\xAB J'ai besoin de toi \xC2\xBB papa",
+                                    "\xC2\xAB Appeler maman \xC2\xBB", "\xC2\xAB J'ai besoin de toi \xC2\xBB maman"};
 
 void LoadCards() {
     prefs.begin("appel", false);
-    for (int c = 0; c < 2; ++c) {
+    for (int c = 0; c < kSlots; ++c) {
         char key[8];
         snprintf(key, sizeof(key), "len%d", c);
         card_len[c] = prefs.getUChar(key, 0);
@@ -355,7 +363,7 @@ void SaveCard(int c, const uint8_t* uid, uint8_t len) {
 }
 
 int CardIndex(const uint8_t* uid, uint8_t len) {
-    for (int c = 0; c < 2; ++c)
+    for (int c = 0; c < kSlots; ++c)
         if (card_len[c] == len && memcmp(card_uid[c], uid, len) == 0) return c;
     return -1;
 }
@@ -396,11 +404,12 @@ void Call(int c) {
         http.begin(String("http://") + CUBEKID_SERVER_IP + ":8090/call");
         http.setTimeout(10000);
         http.addHeader("Content-Type", "application/json");
-        code = http.POST(String("{\"device_id\":\"cubekid\",\"kind\":\"") + kKind[c] + "\"}");
+        code = http.POST(String("{\"device_id\":\"cubekid\",\"kind\":\"") + kKind[c] + "\",\"who\":\"" + kWho[c] +
+                         "\"}");
         if (code > 0) answer = http.getString();
         http.end();
     }
-    Serial.printf("call %s: HTTP %d %s\n", kKind[c], code, answer.c_str());
+    Serial.printf("call %s %s: HTTP %d %s\n", kKind[c], kWho[c], code, answer.c_str());
     String say = JsonString(answer, "say"), say2;
     int cut = say.indexOf(". ");  // two short lines fit better than one long one
     if (cut > 0) {
@@ -420,7 +429,9 @@ void Call(int c) {
         Play(snd_soft);
         char why[64];
         snprintf(why, sizeof(why), "Erreur %d : service CubeKid sur %s:8090 ?", code, CUBEKID_SERVER_IP);
-        Screen(canvas.color565(235, 120, 85), 0, "Je n'arrive pas \xC3\xA0 joindre papa.", "Va le chercher, c'est plus rapide !", why);
+        bool papa = !strcmp(kWho[c], "papa");
+        Screen(canvas.color565(235, 120, 85), 0, papa ? "Je n'arrive pas \xC3\xA0 joindre papa." : "Je n'arrive pas \xC3\xA0 joindre maman.",
+               papa ? "Va le chercher, c'est plus rapide !" : "Va la chercher, c'est plus rapide !", why);
         Strip(40, 15, 0);
     }
 }
@@ -436,14 +447,14 @@ const char* WifiText(wl_status_t s) {
 }
 
 void ShowIdle() {
-    Screen(canvas.color565(200, 200, 215), 0, "Pose une carte pour pr\xC3\xA9venir papa", "",
+    Screen(canvas.color565(200, 200, 215), 0, "Pose une carte pour pr\xC3\xA9venir", "",
            WifiText(WiFi.status()));
     Strip(4, 4, 10);
 }
 
 
 bool reader_ok = false;
-int learning = -1;  // card being learned (0 or 1), -1 = none
+int learning = -1;  // card being learned (0 to 3), -1 = none
 uint8_t current_uid[7];
 uint8_t current_len = 0;
 int misses = 0;
@@ -451,10 +462,22 @@ uint32_t last_poll = 0, shown_at = 0;
 bool showing_result = false;
 
 void AskForCard() {
-    if (learning == 0)
-        Screen(canvas.color565(250, 200, 90), 0, "Pose la carte \xC2\xAB Appeler papa \xC2\xBB", "");
-    else
-        Screen(canvas.color565(250, 120, 120), 0, "Pose la carte \xC2\xAB J'ai besoin de toi \xC2\xBB", "");
+    Screen(learning % 2 == 0 ? canvas.color565(250, 200, 90) : canvas.color565(250, 120, 120), 0, "Pose la carte",
+           kLabel[learning], "Pas de carte ? Touche l'\xC3\xA9" "cran pour passer");
+}
+
+// The next card to learn is saved, so a card skipped or not made yet is asked once only.
+void LearnNext() {
+    ++learning;
+    prefs.putUChar("next", learning);
+    if (learning < kSlots) {
+        AskForCard();
+        return;
+    }
+    learning = -1;
+    Screen(canvas.color565(110, 210, 140), 0, "Les cartes sont pr\xC3\xAA" "tes !", "");
+    showing_result = true;
+    shown_at = millis();
 }
 
 }  // namespace
@@ -502,10 +525,19 @@ void setup() {
     uint32_t t0 = millis();
     while (millis() - t0 < 2000) {
         M5.update();
-        if (M5.Touch.getCount() > 0) card_len[0] = card_len[1] = 0;
+        if (M5.Touch.getCount() > 0) {
+            for (auto& l : card_len) l = 0;
+            prefs.putUChar("next", 0);
+        }
         delay(20);
     }
-    learning = card_len[0] == 0 ? 0 : card_len[1] == 0 ? 1 : -1;
+    while (M5.Touch.getCount() > 0) {  // the touch that asked to learn again does not skip a card
+        M5.update();
+        delay(20);
+    }
+    // Boxes from before maman's cards have the first two cards already: they are asked for the others.
+    int next = prefs.getUChar("next", card_len[0] && card_len[1] ? 2 : 0);
+    learning = next < kSlots ? next : -1;
 
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
@@ -531,6 +563,10 @@ void loop() {
         return;
     }
     KeepWifi(now);
+    if (learning >= 0 && M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).wasPressed()) {
+        LearnNext();  // this card is skipped
+        return;
+    }
     if (showing_result && now - shown_at > 6000) {
         showing_result = false;
         if (learning < 0) ShowIdle();
@@ -554,16 +590,12 @@ void loop() {
     current_len = len;
 
     if (learning >= 0) {
-        if (learning == 1 && CardIndex(uid, len) == 0) return;  // the first card again: wait for the other one
+        int known = CardIndex(uid, len);
+        if (known >= 0 && known != learning) return;  // a card learned already: wait for another one
         SaveCard(learning, uid, len);
         Chime();
-        if (learning == 0) {
-            learning = 1;
-            AskForCard();
-            return;
-        }
-        learning = -1;
-        Screen(canvas.color565(110, 210, 140), 0, "Les deux cartes sont pr\xC3\xAA" "tes !", "");
+        LearnNext();
+        return;
     } else {
         int c = CardIndex(uid, len);
         if (c >= 0) {
