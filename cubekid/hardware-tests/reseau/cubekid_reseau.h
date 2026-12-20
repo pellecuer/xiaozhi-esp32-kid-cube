@@ -163,7 +163,8 @@ void SendPage() {
         "button{background:#2e8b57;color:#fff;border:0;border-radius:8px}.n{color:#b04020}</style>"
         "<h1>Wi-Fi de la bo\u00eete</h1>";
     if (setup_note.length()) page += "<p class=n>" + Escape(setup_note) + "</p>";
-    page += "<form method=post action=/save><label>Wi-Fi du lieu</label><select name=ssid>" + heard_list +
+    page += "<form method=post action=/save><label>Wi-Fi du lieu (son nom est souvent sous la box internet)</label><select name=ssid>"
+            "<option value=''>Choisis dans la liste</option>" + heard_list +
             "</select><label>Ou son nom, s'il n'est pas dans la liste</label><input name=other maxlength=32>"
             "<label>Mot de passe</label><input name=password type=password maxlength=63>"
             "<button>Connecter la bo\u00eete</button></form>"
@@ -319,15 +320,23 @@ void Loop() {
             }
             if (typed_at && now - typed_at > 1500) {  // the phone got its answer: now join
                 typed_at = 0;
+                if (typed_ssid.isEmpty()) {  // the list was left on "Choisis dans la liste"
+                    setup_note = "Choisis d'abord le Wi-Fi du lieu dans la liste.";
+                    break;
+                }
                 StopSetup();
                 WiFi.begin(typed_ssid.c_str(), typed_password.c_str());
                 uint32_t t0 = millis();
-                while (WiFi.status() != WL_CONNECTED && millis() - t0 < kJoinMs) delay(100);
+                while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(100);
+                wl_status_t why = WiFi.status();
                 if (WiFi.status() == WL_CONNECTED) {
                     Remember(typed_ssid, typed_password, true);
                     StartSearch();
                 } else {
-                    setup_note = "La bo\u00eete n'a pas pu rejoindre \u00ab " + typed_ssid + " \u00bb : v\u00e9rifie le mot de passe.";
+                    setup_note = "La bo\u00eete n'a pas pu rejoindre \u00ab " + typed_ssid + " \u00bb" +
+                                           (why == WL_NO_SSID_AVAIL ? " : elle ne l'entend pas d'ici (trop loin, ou 5 GHz seulement ?)."
+                                                                    : " : v\u00e9rifie le Wi-Fi choisi et son mot de passe.");
+                    Serial.printf("wifi: join %s failed, status %d\n", typed_ssid.c_str(), int(why));
                     StartSetup();
                 }
             }
