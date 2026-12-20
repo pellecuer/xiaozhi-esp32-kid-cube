@@ -299,8 +299,8 @@ struct Rect {
     bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
 
-const Rect kLevelPill = {40, 6, 70, 34};  // leaves the top-left corner to the game box's house button
-const Rect kTargetBox = {114, 2, 92, 42};
+const Rect kLevelPill = {58, 6, 70, 34};  // leaves the top-left corner to the game box's house button
+const Rect kTargetBox = {132, 2, 84, 42};
 const Rect kNewButton = {220, 6, 96, 34};
 constexpr int kColX = 250, kColW = 66, kColH = 28;
 const Rect kUndoButton = {kColX, 176, kColW, kColH};
@@ -432,7 +432,7 @@ void Draw(uint32_t now) {
 
     // Level pill: shows the operations of this level. Touch it to change level.
     canvas.fillSmoothRoundRect(kLevelPill.x, kLevelPill.y, kLevelPill.w, kLevelPill.h, 17, canvas.color565(60, 64, 96));
-    int step = 21, start = kLevelPill.x + kLevelPill.w / 2 - (ops_allowed - 1) * step / 2;
+    int step = 17, start = kLevelPill.x + kLevelPill.w / 2 - (ops_allowed - 1) * step / 2;
     for (int op = 0; op < ops_allowed; ++op) DrawOp(op, start + op * step, kLevelPill.y + kLevelPill.h / 2, 12, kWhite);
 
     // The mystery number.

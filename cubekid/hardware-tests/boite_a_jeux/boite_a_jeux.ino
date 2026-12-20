@@ -72,7 +72,7 @@ constexpr int kCardW = 304, kCardH = 224, kCardX = (kW - kCardW) / 2, kCardY = (
 const Rect kCard = {kCardX, kCardY, kCardW, kCardH};
 constexpr uint16_t kKey = 0x0120;  // "transparent" colour around the rounded card
 constexpr uint32_t kTurnMs = 650;
-constexpr uint32_t kHoldToPlayMs = 700, kDoubleTapMs = 400;
+constexpr uint32_t kHoldToPlayMs = 700, kDoubleTapMs = 500;
 
 int shown = 0;  // game on the card
 
@@ -270,16 +270,16 @@ void MenuLoop() {
 // nothing, so a stray touch never ends a game. The house is drawn into each frame of the game before
 // the frame is shown (BoxPush), so it does not flicker. A short press on the power button also goes
 // back to the menu.
-constexpr int kHomeX = 20, kHomeY = 20, kHomeR = 16;
+constexpr int kHomeX = 28, kHomeY = 28, kHomeR = 25;  // big enough for a child's finger
 bool frames_have_home = false;  // the game shows its frames through BoxPush()
 
 template <class T>
 void DrawHome(T& d) {
     uint16_t ink = d.color565(235, 236, 250), bg = d.color565(40, 44, 70);
     d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, bg);
-    d.fillTriangle(kHomeX - 9, kHomeY - 1, kHomeX + 9, kHomeY - 1, kHomeX, kHomeY - 10, ink);  // roof
-    d.fillRect(kHomeX - 6, kHomeY - 1, 12, 9, ink);                                             // walls
-    d.fillRect(kHomeX - 2, kHomeY + 3, 4, 5, bg);                                               // door
+    d.fillTriangle(kHomeX - 14, kHomeY - 1, kHomeX + 14, kHomeY - 1, kHomeX, kHomeY - 15, ink);  // roof
+    d.fillRect(kHomeX - 9, kHomeY - 1, 18, 14, ink);                                              // walls
+    d.fillRect(kHomeX - 3, kHomeY + 5, 6, 8, bg);                                                 // door
 }
 
 uint32_t home_tap_at = 0;
@@ -288,7 +288,7 @@ void CheckBackToMenu() {
     if (!frames_have_home) DrawHome(M5.Display);  // games that draw straight on the screen
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        if (t.wasPressed() && t.x < 48 && t.y < 48) {
+        if (t.wasPressed() && t.x < 64 && t.y < 64) {  // a little more than the house itself
             uint32_t now = millis();
             if (home_tap_at && now - home_tap_at < kDoubleTapMs) ESP.restart();  // the menu comes back
             home_tap_at = now;
