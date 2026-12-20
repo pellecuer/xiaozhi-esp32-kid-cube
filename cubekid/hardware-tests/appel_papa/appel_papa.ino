@@ -578,7 +578,14 @@ void loop() {
 
     if (learning >= 0) {
         int known = CardIndex(uid, len);
-        if (known >= 0 && known != learning) return;  // a card learned already: wait for another one
+        if (known >= 0 && known != learning) {  // a card learned already: say so, and wait for another one
+            Play(snd_soft);
+            Screen(canvas.color565(120, 120, 150), 0, "Cette carte est d\xC3\xA9j\xC3\xA0", kLabel[known],
+                   "Pose une autre carte, ou touche l'\xC3\xA9" "cran pour passer");
+            delay(2500);
+            AskForCard();
+            return;
+        }
         SaveCard(learning, uid, len);
         Chime();
         LearnNext();
