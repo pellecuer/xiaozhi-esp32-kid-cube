@@ -20,6 +20,7 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cubekid-demo"
 # folder|name shown in the list. The game box comes first: it holds most of the demos at once.
 DEMOS=(
   "boite_a_jeux|Boîte à jeux : les 22 jeux, Appeler papa et Messages, dans un menu sur l'écran"
+  "app_parent|App parent (sur le PC, pas sur la boîte)"
   "appel_papa|Cartes « Appeler papa » et « J'ai besoin de toi » (lecteur RFID2, PC)"
   "messages_famille|Messages de la famille par Telegram (PC)"
   "kaleidoscope|Kaléidoscope musical"
@@ -104,6 +105,16 @@ choose() {
 demo="${1:-$(choose)}"
 [ -n "$demo" ] || exit 0
 title="$(name_of "$demo")" || fail "Démo inconnue : $demo"
+
+if [ "$demo" = app_parent ]; then  # served by the CubeKid service (Docker), not by the box
+  say "Démarrage du service CubeKid…"
+  (cd "$HERE" && docker compose up -d) || fail "Docker n'a pas pu démarrer le service CubeKid."
+  for _ in $(seq 30); do curl -fs http://localhost:8090/health >/dev/null && break; sleep 1; done
+  xdg-open http://localhost:8090/parent >/dev/null 2>&1 || true
+  say "L'app parent : http://localhost:8090/parent (depuis un téléphone : http://$(hostname -I | awk '{print $1}'):8090/parent)"
+  [ -n "${CUBEKID_WINDOW:-}" ] && read -r -p "Appuie sur Entrée pour fermer. " _
+  exit 0
+fi
 [ -f "$SKETCHES/$demo/$demo.ino" ] || fail "Dossier introuvable : $SKETCHES/$demo"
 
 port="${CUBEKID_PORT:-}"
