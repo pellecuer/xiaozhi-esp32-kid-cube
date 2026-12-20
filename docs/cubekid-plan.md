@@ -351,13 +351,15 @@ Notées pendant les essais, à ne pas coder dans la V1.
     (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
   - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
     de 500 mAh de la CoreS3, donc il reste toujours branché.
-- **Carte « Appeler papa »** (cahier des charges, « Plus tard ») : **essai arrêté le 19 décembre** par le parent.
-  Le palier 1 par ntfy (serveur du PC, puis ntfy.sh) n'a jamais fait sonner l'iPhone, et la mise en place (appli,
-  serveur, sujet, réglages) est trop compliquée : « la maman ne la validerait pas ». Le croquis `appel_papa/` et le service
-  `ntfy` restent comme trace. À reprendre seulement à la demande du parent, avec une solution **simple pour le parent**
-  (rien à installer ni à régler sur le téléphone si possible), passée devant le conseil et d'abord validée par la maman.
-  Conditions du conseil à garder : seuls les contacts saisis par le parent ; la boîte dit « J'ai prévenu papa » ; aucun
-  prénom ni voix de l'enfant chez un tiers ; plages horaires et limite par heure ; carte désactivable.
+- **Cartes « Appeler papa » et « J'ai besoin de toi »** (cahier des charges, « Plus tard » ; reprises le 20 décembre à la demande
+  du parent). Premier essai par ntfy arrêté le 19 décembre (l'iPhone ne sonnait pas, mise en place trop compliquée). Nouvelle
+  voie, plus simple pour le parent : l'option gratuite Free Mobile « Notifications par SMS » (SMS vers son propre numéro, rien
+  à installer sur le téléphone). La boîte appelle `POST /call` du service ; la clé reste sur le PC (`cubekid/.env`).
+  **Pas de détection des pleurs** (avis du conseil) : rien n'est déduit en écoutant l'enfant (règle 3, et le règlement européen
+  sur l'IA encadre la reconnaissance des émotions) ; une fausse alerte fait peur, une alerte manquée donne une fausse sécurité.
+  C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
+  prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
+  d'écart ; cartes désactivables. À valider par la maman. Essai : `cubekid/hardware-tests/appel_papa/`.
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.

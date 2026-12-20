@@ -2,6 +2,7 @@
 
 POST /events  {device_id, event, button?, uid?}  ->  {say, emotion, leds, sheet, music, print_job_id}
 GET  /music/{id}  a lullaby (built-in or recorded by the parent), fetched by the greffon
+POST /call    {device_id, kind: appel|besoin}  ->  {sent, reason, say}  (see alerts.py)
 GET  /health
 GET  /parent   parent app (see parent.py)
 """
@@ -23,6 +24,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import missions, music
+from .alerts import Alerts, Rules, SmsSender, sender_from_env
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
 from .parent import ParentState, make_router
 from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
@@ -41,6 +43,11 @@ class Event(BaseModel):
     event: Literal["button", "card"]
     button: Literal["histoire", "jeu", "creer"] | None = None
     uid: str | None = Field(default=None, pattern=r"^[0-9A-Fa-f]{8,20}$")
+
+
+class Call(BaseModel):
+    device_id: str = Field(min_length=1, max_length=64)
+    kind: Literal["appel", "besoin"]
 
 
 class PendingCards:
@@ -99,6 +106,8 @@ def create_app(
     now: Callable[[], datetime] = datetime.now,
     render: Callable[..., bytes] = sheet_pdf,
     music_dir: Path | str | None = None,
+    sms: SmsSender | None = None,
+    call_rules: Rules | None = None,
 ) -> FastAPI:
     db_path = db_path or os.environ.get("CUBEKID_DB", "cubekid.sqlite3")
     music_dir = Path(music_dir or os.environ.get("CUBEKID_MUSIC", Path(db_path).parent / "music"))
@@ -151,6 +160,13 @@ def create_app(
         if music.is_recording_id(music_id) and path.is_file():
             return FileResponse(path, media_type=music.AUDIO_TYPES[path.suffix])
         raise HTTPException(404, "unknown music")
+
+    alerts = Alerts(sms if sms is not None else sender_from_env(), call_rules or Rules.from_env(), clock, now,
+                    contact=os.environ.get("CUBEKID_CONTACT_NAME", "papa"))
+
+    @app.post("/call")
+    def post_call(call: Call) -> dict:
+        return alerts.call(call.kind)
 
     @app.get("/health")
     def health() -> dict:

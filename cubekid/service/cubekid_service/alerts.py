@@ -1,0 +1,117 @@
+"""Cards "Appeler papa" and "J'ai besoin de toi": the child decides, the parent gets a text message.
+
+Nothing listens to the child: the box only sends which card was put down. The text message goes to the
+parent's own phone through the free Free Mobile option "Notifications par SMS" (the key stays on this
+PC, in cubekid/.env, never in the box). The message carries no first name and nothing about the child.
+
+Parent rules: "appel" only between two hours of the day, with a gap between two messages and a limit per
+hour; "besoin" (I need you) is allowed at any hour, with a short gap only, so it cannot be ignored.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import threading
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable, Literal, Protocol
+
+log = logging.getLogger("cubekid")
+
+FREE_MOBILE_URL = "https://smsapi.free-mobile.fr/sendmsg"
+
+MESSAGES = {
+    "appel": "CubeKid : on aimerait te parler.",
+    "besoin": "CubeKid : on a besoin de toi, tu peux venir ?",
+}
+
+
+class SmsSender(Protocol):
+    def send(self, text: str) -> bool: ...
+
+
+class FreeMobileSms:
+    """Free Mobile "Notifications par SMS": a text to the subscriber's own number."""
+
+    def __init__(self, user: str, key: str, timeout: float = 8.0):
+        self._user, self._key, self._timeout = user, key, timeout
+
+    def send(self, text: str) -> bool:
+        body = json.dumps({"user": self._user, "pass": self._key, "msg": text}).encode()
+        request = urllib.request.Request(FREE_MOBILE_URL, data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as answer:
+                return answer.status == 200
+        except urllib.error.HTTPError as error:
+            # 400 missing field, 402 too many messages, 403 option off or wrong key, 500 Free side.
+            log.warning("free mobile sms refused: HTTP %s", error.code)
+        except OSError as error:
+            log.warning("free mobile sms failed: %s", error)
+        return False
+
+
+def sender_from_env() -> SmsSender | None:
+    user, key = os.environ.get("CUBEKID_SMS_USER", ""), os.environ.get("CUBEKID_SMS_KEY", "")
+    return FreeMobileSms(user, key) if user and key else None
+
+
+@dataclass(frozen=True)
+class Rules:
+    call_from: str = "08:00"
+    call_until: str = "20:30"
+    gap_minutes: float = 5
+    per_hour: int = 3
+    need_gap_minutes: float = 2
+
+    @classmethod
+    def from_env(cls) -> "Rules":
+        env = os.environ.get
+        return cls(env("CUBEKID_CALL_FROM", cls.call_from), env("CUBEKID_CALL_UNTIL", cls.call_until),
+                   float(env("CUBEKID_CALL_GAP_MIN", cls.gap_minutes)), int(env("CUBEKID_CALL_PER_HOUR", cls.per_hour)),
+                   float(env("CUBEKID_NEED_GAP_MIN", cls.need_gap_minutes)))
+
+
+Kind = Literal["appel", "besoin"]
+
+
+class Alerts:
+    def __init__(self, sender: SmsSender | None, rules: Rules, clock: Callable[[], float],
+                 now: Callable[[], datetime], contact: str = "papa"):
+        self._sender, self._rules, self._clock, self._now = sender, rules, clock, now
+        self.contact = contact
+        self._sent: list[tuple[float, str]] = []  # (clock, kind), kept in memory only
+        self._lock = threading.Lock()
+
+    def call(self, kind: Kind) -> dict:
+        name = self.contact
+        if self._sender is None:
+            return {"sent": False, "reason": "not_configured",
+                    "say": f"Je ne sais pas encore joindre {name}. Va le chercher !"}
+        t = self._clock()
+        with self._lock:
+            self._sent = [(s, k) for s, k in self._sent if t - s < 3600]
+            last = max((s for s, _ in self._sent), default=None)
+            if kind == "besoin":
+                if last is not None and t - last < self._rules.need_gap_minutes * 60:
+                    return {"sent": False, "reason": "already", "say": f"{name.capitalize()} est prévenu, il arrive."}
+            else:
+                hour = self._now().strftime("%H:%M")
+                if not self._rules.call_from <= hour < self._rules.call_until:
+                    return {"sent": False, "reason": "quiet_hours", "say": "C'est l'heure calme. On appellera plus tard."}
+                if last is not None and t - last < self._rules.gap_minutes * 60:
+                    return {"sent": False, "reason": "already", "say": f"{name.capitalize()} a déjà eu ton message."}
+                if sum(1 for _, k in self._sent if k == "appel") >= self._rules.per_hour:
+                    return {"sent": False, "reason": "limit", "say": f"{name.capitalize()} a déjà eu ton message."}
+            self._sent.append((t, kind))
+        if not self._sender.send(MESSAGES[kind]):
+            with self._lock:
+                self._sent = [(s, k) for s, k in self._sent if s != t]
+            return {"sent": False, "reason": "send_failed",
+                    "say": f"Je n'arrive pas à joindre {name}. Va le chercher, c'est plus rapide !"}
+        say = f"J'ai prévenu {name}, il arrive !" if kind == "besoin" else f"J'ai prévenu {name} !"
+        return {"sent": True, "reason": "ok", "say": say}

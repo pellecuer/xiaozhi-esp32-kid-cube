@@ -1,26 +1,24 @@
-// CubeKid, "Appeler papa" card, step 1: a notification. The child puts the contact card on the
-// reader; the box sends one notification to the parent's phone through ntfy running on the home PC
-// (docker compose, service "ntfy"), then says on screen that papa has been told. That is all: no
-// voice, no microphone, nothing about the child in the message (no first name).
+// CubeKid, cards "Appeler papa" and "J'ai besoin de toi". The child decides: nothing listens to her.
+// Card 1 asks papa to come and talk, card 2 says "I need you". The box sends which card it is to the
+// CubeKid service on the home PC (POST /call), which texts the parent's own phone through the free
+// Free Mobile option "Notifications par SMS" (the key stays on the PC, never in the box), and answers
+// with the sentence to show, like "J'ai prévenu papa !". No first name in the text message.
 //
-// Parent rules (config_local.h): only the card learned here can call, only between two hours of the
-// day, at most a few notifications per hour with a gap between them. Outside of that the box says so
-// kindly and sends nothing.
+// Parent rules, on the PC (cubekid/.env): "appel" only between two hours and a few times an hour;
+// "besoin" at any hour, with a short gap only.
 //
-// First start: the first card put on the reader becomes the contact card (saved in flash).
-// Touch the screen during the first 2 seconds to learn a new one.
+// First start: the first card put on the reader becomes "Appeler papa", the second "J'ai besoin de
+// toi" (saved in flash). Touch the screen during the first 2 seconds to learn them again.
 //
-// Needs config_local.h (copy config_local.example.h), the RFID2 on Port A and the LED strip on Port B.
-// Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
+// Needs config_local.h (copy config_local.example.h: Wi-Fi and the PC address), the RFID2 on Port A
+// and the LED strip on Port B. Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
 #include <Adafruit_NeoPixel.h>
 #include <HTTPClient.h>
 #include <M5Unified.h>
-#include <WiFiClientSecure.h>
 #include <Preferences.h>
 #include <WiFi.h>
-#include <time.h>
 
 #include "config_local.h"
 
@@ -240,7 +238,6 @@ uint8_t ReadUid(uint8_t uid[7], uint8_t* sak) {
     Halt();
     return uid_len;
 }
-
 // ---- Sounds and LEDs ----------------------------------------------------------------------------
 
 constexpr uint32_t kRate = 16000;
@@ -328,154 +325,126 @@ void Screen(uint16_t phone_col, int waves, const char* line1, const char* line2,
     canvas.pushSprite(0, 0);
 }
 
-// ---- Contact card -------------------------------------------------------------------------------
+// ---- The two cards -------------------------------------------------------------------------------
 
 Preferences prefs;
-uint8_t contact_uid[7];
-uint8_t contact_len = 0;
+uint8_t card_uid[2][7];
+uint8_t card_len[2] = {0, 0};
+const char* const kKind[2] = {"appel", "besoin"};
 
-void LoadContact() {
+void LoadCards() {
     prefs.begin("appel", false);
-    contact_len = prefs.getUChar("len", 0);
-    if (contact_len > 7) contact_len = 0;
-    if (contact_len) prefs.getBytes("uid", contact_uid, contact_len);
-}
-
-void SaveContact(const uint8_t* uid, uint8_t len) {
-    memcpy(contact_uid, uid, len);
-    contact_len = len;
-    prefs.putUChar("len", len);
-    prefs.putBytes("uid", uid, len);
-}
-
-// ---- Parent rules -------------------------------------------------------------------------------
-
-constexpr int kMaxPerHour = CUBEKID_CALL_MAX_PER_HOUR;
-uint32_t sent_at[kMaxPerHour > 0 ? kMaxPerHour : 1];  // millis() of the last notifications
-int sent_count = 0;
-
-enum class Refusal { kNone, kQuietHours, kTooSoon, kTooMany, kNoClock };
-
-Refusal CheckRules(uint32_t now) {
-    struct tm t;
-    if (!getLocalTime(&t, 50)) return Refusal::kNoClock;
-    if (t.tm_hour < CUBEKID_CALL_FROM_HOUR || t.tm_hour >= CUBEKID_CALL_TO_HOUR) return Refusal::kQuietHours;
-    int in_last_hour = 0;
-    uint32_t last = 0;
-    bool any = false;
-    for (int i = 0; i < sent_count; ++i) {
-        if (now - sent_at[i] < 3600000UL) ++in_last_hour;
-        if (!any || int32_t(sent_at[i] - last) > 0) last = sent_at[i], any = true;
+    for (int c = 0; c < 2; ++c) {
+        char key[8];
+        snprintf(key, sizeof(key), "len%d", c);
+        card_len[c] = prefs.getUChar(key, 0);
+        if (card_len[c] > 7) card_len[c] = 0;
+        snprintf(key, sizeof(key), "uid%d", c);
+        if (card_len[c]) prefs.getBytes(key, card_uid[c], card_len[c]);
     }
-    if (any && now - last < CUBEKID_CALL_MIN_GAP_MIN * 60000UL) return Refusal::kTooSoon;
-    if (in_last_hour >= kMaxPerHour) return Refusal::kTooMany;
-    return Refusal::kNone;
 }
 
-void RememberSent(uint32_t now) {
-    if (sent_count < kMaxPerHour) {
-        sent_at[sent_count++] = now;
-        return;
-    }
-    int oldest = 0;  // replace the oldest one
-    for (int i = 1; i < sent_count; ++i)
-        if (int32_t(sent_at[i] - sent_at[oldest]) < 0) oldest = i;
-    sent_at[oldest] = now;
+void SaveCard(int c, const uint8_t* uid, uint8_t len) {
+    memcpy(card_uid[c], uid, len);
+    card_len[c] = len;
+    char key[8];
+    snprintf(key, sizeof(key), "len%d", c);
+    prefs.putUChar(key, len);
+    snprintf(key, sizeof(key), "uid%d", c);
+    prefs.putBytes(key, uid, len);
 }
 
-// ---- Notification -------------------------------------------------------------------------------
-
-// Returns the HTTP status, or a negative HTTPClient error.
-int SendNotification() {
-    if (WiFi.status() != WL_CONNECTED) return -100;
-    HTTPClient http;
-#ifdef CUBEKID_NTFY_SERVER
-    // Plan B (parent's choice, 19 December): public ntfy.sh, so the iPhone rings for sure. ntfy.sh sees
-    // only the topic and the fixed text below. Test sketch: the certificate is not checked.
-    WiFiClientSecure tls;
-    tls.setInsecure();
-    String url = String(CUBEKID_NTFY_SERVER) + "/" + CUBEKID_NTFY_TOPIC;
-    http.begin(tls, url);
-#else
-    String url = String("http://") + CUBEKID_SERVER_IP + ":" + CUBEKID_NTFY_PORT + "/" + CUBEKID_NTFY_TOPIC;
-    http.begin(url);
-#endif
-    http.setTimeout(4000);
-    http.addHeader("Title", "CubeKid");
-    http.addHeader("Priority", "high");
-    http.addHeader("Tags", "telephone_receiver");
-    // No first name, nothing about the child: just the call itself.
-    int code = http.POST("On aimerait te parler !");
-    http.end();
-    return code;
+int CardIndex(const uint8_t* uid, uint8_t len) {
+    for (int c = 0; c < 2; ++c)
+        if (card_len[c] == len && memcmp(card_uid[c], uid, len) == 0) return c;
+    return -1;
 }
 
-void CallContact(uint32_t now) {
-    char buf[64];
-    switch (CheckRules(now)) {
-        case Refusal::kQuietHours:
-            Play(snd_soft);
-            Screen(canvas.color565(120, 120, 150), 0, "C'est l'heure calme.", "On pourra appeler plus tard.");
-            Strip(10, 10, 30);
-            return;
-        case Refusal::kTooSoon:
-        case Refusal::kTooMany:
-            Play(snd_soft);
-            snprintf(buf, sizeof(buf), "%s est d\xC3\xA9j\xC3\xA0 pr\xC3\xA9venu.", CUBEKID_CONTACT_NAME);
-            Screen(canvas.color565(90, 170, 120), 0, buf, "Il a bien eu ton message.");
-            Strip(0, 25, 10);
-            return;
-        case Refusal::kNoClock:
-            Play(snd_soft);
-            Screen(canvas.color565(120, 120, 150), 0, "Pas de r\xC3\xA9seau pour l'instant.", "R\xC3\xA9" "essaie dans un moment.",
-                   "Heure inconnue : Wi-Fi ou Internet absent");
-            return;
-        case Refusal::kNone:
+// ---- Asking the home PC --------------------------------------------------------------------------
+
+// Reads the string value of "key" in a small flat JSON answer (enough for {"sent":..,"say":".."}).
+String JsonString(const String& json, const char* key) {
+    String k = String("\"") + key + "\":\"";
+    int a = json.indexOf(k);
+    if (a < 0) return "";
+    a += k.length();
+    String out;
+    for (int i = a; i < (int)json.length(); ++i) {
+        char ch = json[i];
+        if (ch == '\\' && i + 1 < (int)json.length()) {
+            out += json[++i];
+        } else if (ch == '"') {
             break;
+        } else {
+            out += ch;
+        }
     }
+    return out;
+}
 
+void Call(int c) {
     // Ringing animation while the request goes out.
     for (int w = 1; w <= 3; ++w) {
-        Screen(canvas.color565(250, 200, 90), w, "J'appelle...", "");
+        Screen(canvas.color565(250, 200, 90), w, c == 0 ? "J'appelle..." : "Je pr\xC3\xA9viens...", "");
         Strip(30 * w, 22 * w, 0);
-        delay(180);
+        delay(150);
     }
-    int code = SendNotification();
-    Serial.printf("ntfy: HTTP %d\n", code);
-    if (code >= 200 && code < 300) {
-        RememberSent(millis());
+    int code = -100;
+    String answer;
+    if (WiFi.status() == WL_CONNECTED) {
+        HTTPClient http;
+        http.begin(String("http://") + CUBEKID_SERVER_IP + ":8090/call");
+        http.setTimeout(10000);
+        http.addHeader("Content-Type", "application/json");
+        code = http.POST(String("{\"device_id\":\"cubekid\",\"kind\":\"") + kKind[c] + "\"}");
+        if (code > 0) answer = http.getString();
+        http.end();
+    }
+    Serial.printf("call %s: HTTP %d %s\n", kKind[c], code, answer.c_str());
+    String say = JsonString(answer, "say"), say2;
+    int cut = say.indexOf(". ");  // two short lines fit better than one long one
+    if (cut > 0) {
+        say2 = say.substring(cut + 2);
+        say = say.substring(0, cut + 1);
+    }
+    bool sent = answer.indexOf("\"sent\":true") >= 0;
+    if (code == 200 && sent) {
         Chime();
-        snprintf(buf, sizeof(buf), "J'ai pr\xC3\xA9venu %s !", CUBEKID_CONTACT_NAME);
-        Screen(canvas.color565(110, 210, 140), 3, buf, "Il va voir ton message.");
+        Screen(canvas.color565(110, 210, 140), 3, say.c_str(), say2.c_str());
         Strip(0, 60, 25);
+    } else if (code == 200) {  // a parent rule, said kindly by the PC
+        Play(snd_soft);
+        Screen(canvas.color565(120, 120, 150), 0, say.c_str(), say2.c_str());
+        Strip(10, 10, 30);
     } else {
         Play(snd_soft);
-        snprintf(buf, sizeof(buf), "Je n'arrive pas \xC3\xA0 joindre %s.", CUBEKID_CONTACT_NAME);
         char why[64];
-#ifdef CUBEKID_NTFY_SERVER
-        snprintf(why, sizeof(why), "Erreur %d : %s ?", code, CUBEKID_NTFY_SERVER);
-#else
-        snprintf(why, sizeof(why), "Erreur %d : ntfy sur %s:%d ?", code, CUBEKID_SERVER_IP, CUBEKID_NTFY_PORT);
-#endif
-        Screen(canvas.color565(235, 120, 85), 0, buf, "Va le chercher, c'est plus rapide !", why);
+        snprintf(why, sizeof(why), "Erreur %d : service CubeKid sur %s:8090 ?", code, CUBEKID_SERVER_IP);
+        Screen(canvas.color565(235, 120, 85), 0, "Je n'arrive pas \xC3\xA0 joindre papa.", "Va le chercher, c'est plus rapide !", why);
         Strip(40, 15, 0);
     }
 }
 
 void ShowIdle() {
-    char buf[64];
-    snprintf(buf, sizeof(buf), "Pose la carte pour appeler %s", CUBEKID_CONTACT_NAME);
-    Screen(canvas.color565(200, 200, 215), 0, buf, "", WiFi.status() == WL_CONNECTED ? "Wi-Fi OK" : "Wi-Fi en attente...");
+    Screen(canvas.color565(200, 200, 215), 0, "Pose une carte pour pr\xC3\xA9venir papa", "",
+           WiFi.status() == WL_CONNECTED ? "Wi-Fi OK" : "Wi-Fi en attente...");
     Strip(4, 4, 10);
 }
 
 bool reader_ok = false;
-bool learning = false;
+int learning = -1;  // card being learned (0 or 1), -1 = none
 uint8_t current_uid[7];
 uint8_t current_len = 0;
 int misses = 0;
 uint32_t last_poll = 0, shown_at = 0;
 bool showing_result = false;
+
+void AskForCard() {
+    if (learning == 0)
+        Screen(canvas.color565(250, 200, 90), 0, "Pose la carte \xC2\xAB Appeler papa \xC2\xBB", "");
+    else
+        Screen(canvas.color565(250, 120, 120), 0, "Pose la carte \xC2\xAB J'ai besoin de toi \xC2\xBB", "");
+}
 
 }  // namespace
 
@@ -497,27 +466,25 @@ void setup() {
         s.show();
     }
 
-    LoadContact();
-    // Touch the screen in the first 2 seconds to learn a new contact card.
-    Screen(canvas.color565(200, 200, 215), 0, "Appeler " CUBEKID_CONTACT_NAME, "Touche l'\xC3\xA9" "cran pour changer de carte");
+    LoadCards();
+    Screen(canvas.color565(200, 200, 215), 0, "Appeler papa", "Touche l'\xC3\xA9" "cran pour changer les cartes");
     uint32_t t0 = millis();
     while (millis() - t0 < 2000) {
         M5.update();
-        if (M5.Touch.getCount() > 0) contact_len = 0;
+        if (M5.Touch.getCount() > 0) card_len[0] = card_len[1] = 0;
         delay(20);
     }
-    learning = contact_len == 0;
+    learning = card_len[0] == 0 ? 0 : card_len[1] == 0 ? 1 : -1;
 
     WiFi.mode(WIFI_STA);
     WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
-    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org");  // Paris time, for the quiet hours
 
     M5.Ex_I2C.begin();
     reader_ok = InitReader();
     if (!reader_ok) {
         Screen(canvas.color565(235, 120, 85), 0, "Lecteur de cartes absent", "V\xC3\xA9rifie le port A (rouge)");
-    } else if (learning) {
-        Screen(canvas.color565(250, 200, 90), 0, "Pose la carte de " CUBEKID_CONTACT_NAME, "pour qu'elle devienne sa carte");
+    } else if (learning >= 0) {
+        AskForCard();
     } else {
         ShowIdle();
     }
@@ -532,7 +499,7 @@ void loop() {
     }
     if (showing_result && now - shown_at > 6000) {
         showing_result = false;
-        if (!learning) ShowIdle();
+        if (learning < 0) ShowIdle();
     }
     if (now - last_poll < kPollPeriodMs) {
         delay(5);
@@ -552,16 +519,25 @@ void loop() {
     memcpy(current_uid, uid, len);
     current_len = len;
 
-    if (learning) {
-        SaveContact(uid, len);
-        learning = false;
+    if (learning >= 0) {
+        if (learning == 1 && CardIndex(uid, len) == 0) return;  // the first card again: wait for the other one
+        SaveCard(learning, uid, len);
         Chime();
-        Screen(canvas.color565(110, 210, 140), 0, "C'est la carte de " CUBEKID_CONTACT_NAME " !", "Repose-la pour l'appeler.");
-    } else if (len == contact_len && memcmp(uid, contact_uid, len) == 0) {
-        CallContact(now);
+        if (learning == 0) {
+            learning = 1;
+            AskForCard();
+            return;
+        }
+        learning = -1;
+        Screen(canvas.color565(110, 210, 140), 0, "Les deux cartes sont pr\xC3\xAA" "tes !", "");
     } else {
-        Play(snd_soft);
-        Screen(canvas.color565(120, 120, 150), 0, "Cette carte n'appelle personne.", "");
+        int c = CardIndex(uid, len);
+        if (c >= 0) {
+            Call(c);
+        } else {
+            Play(snd_soft);
+            Screen(canvas.color565(120, 120, 150), 0, "Cette carte n'appelle personne.", "");
+        }
     }
     showing_result = true;
     shown_at = millis();
