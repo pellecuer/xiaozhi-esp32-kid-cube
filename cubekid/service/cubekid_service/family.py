@@ -4,8 +4,9 @@ The child never types and never speaks into it: she picks one of a few ready-mad
 screen ("Je t'aime", "J'ai fini !"...), and the Telegram bot writes it in the family group. Nothing
 she says or writes goes out, so nothing about her goes to Telegram but the message she chose.
 
-Only the family group set by the parent (CUBEKID_TELEGRAM_CHAT) can write to the box: every other chat
-is ignored. An answer is kept in memory only, shown and read aloud once on the box, then deleted; one
+What the child sends goes to the parent's private chat with the bot (CUBEKID_TELEGRAM_TO), so only that
+parent sees it; without it, to the family group. Only that chat and the family group set by the parent
+(CUBEKID_TELEGRAM_CHAT) can write to the box: every other chat is ignored. An answer is kept in memory only, shown and read aloud once on the box, then deleted; one
 that was never read is deleted after a day. A written answer is read with Mistral's text to speech,
 with the key the xiaozhi-server already uses (or CUBEKID_MISTRAL_KEY): without it, it is only shown.
 A voice message (up to a minute) is played in the family's own voice: Telegram's Opus file is turned
@@ -75,11 +76,12 @@ class Answer:
 
 
 class FamilyMessages:
-    def __init__(self, bot: Bot | None, chat_id: str, clock: Callable[[], float], now: Callable[[], datetime],
+    def __init__(self, bot: Bot | None, chats: list[str] | str, clock: Callable[[], float], now: Callable[[], datetime],
                  quiet_from: str = "20:30", quiet_until: str = "08:00", speak: Speak | None = None,
                  child_name: Callable[[], str] = lambda: "",
                  to_wav: Callable[[bytes], "bytes | None"] | None = None):
-        self._bot, self._chat_id, self._clock, self._now = bot, str(chat_id), clock, now
+        self._bot, self._clock, self._now = bot, clock, now
+        self._chats = {str(c) for c in ([chats] if isinstance(chats, str) else chats) if c}
         self._quiet = (quiet_from, quiet_until)
         self._speak = speak
         self._child_name = child_name
@@ -117,7 +119,7 @@ class FamilyMessages:
         """Keeps a text message from the family group; everything else is dropped."""
         message = update.get("message") or {}
         chat, sender = message.get("chat") or {}, message.get("from") or {}
-        if str(chat.get("id")) != self._chat_id or sender.get("is_bot"):
+        if str(chat.get("id")) not in self._chats or sender.get("is_bot"):
             return
         name = " ".join(str(sender.get("first_name", "")).split())[:20] or "Quelqu'un"
         voice = message.get("voice") or message.get("audio") or {}

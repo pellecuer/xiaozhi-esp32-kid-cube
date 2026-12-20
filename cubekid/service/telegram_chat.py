@@ -6,7 +6,8 @@
 2. Stop the service first (it reads the bot's messages too):  docker compose stop cubekid-service
    Then run, from cubekid/service:  python3 telegram_chat.py
    It reads CUBEKID_TELEGRAM_TOKEN from cubekid/.env and lists the chats the bot has seen.
-3. Copy the right number into cubekid/.env as CUBEKID_TELEGRAM_CHAT=...
+3. Copy the lines you need into cubekid/.env: CUBEKID_TELEGRAM_CHAT=... is the family group,
+   CUBEKID_TELEGRAM_TO=... your private chat with the bot (what the child sends is then seen by you only).
 
 The token is never printed.
 """
@@ -34,8 +35,10 @@ for update in updates:
     for key in ("message", "my_chat_member", "channel_post"):
         chat = update.get(key, {}).get("chat")
         if chat:
-            chats[chat["id"]] = chat.get("title") or chat.get("first_name") or chat.get("type")
+            chats[chat["id"]] = (chat.get("type"), chat.get("title") or chat.get("first_name") or "")
 if not chats:
     sys.exit("Aucun message reçu : écris d'abord un message à ton bot, puis relance.")
-for chat_id, name in chats.items():
-    print(f"CUBEKID_TELEGRAM_CHAT={chat_id}    ({name})")
+for chat_id, (kind, name) in chats.items():
+    key = "CUBEKID_TELEGRAM_TO" if kind == "private" else "CUBEKID_TELEGRAM_CHAT"
+    where = "toi seul" if kind == "private" else "groupe"
+    print(f"{key}={chat_id}    ({where} : {name})")

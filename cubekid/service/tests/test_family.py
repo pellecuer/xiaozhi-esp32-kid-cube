@@ -163,3 +163,32 @@ def test_ffmpeg_turns_ogg_into_wav():
     wav = ogg_to_wav(ogg)
     assert wav[:4] == b"RIFF" and 30000 < len(wav) < 34000  # 1 s, 16 kHz, 16 bits, mono
     assert ogg_to_wav(b"not a sound") is None
+
+
+def test_the_child_writes_to_the_parent_only_and_both_chats_can_answer(monkeypatch):
+    from cubekid_service import alerts
+
+    monkeypatch.setenv("CUBEKID_TELEGRAM_TOKEN", "t")
+    monkeypatch.setenv("CUBEKID_TELEGRAM_CHAT", "-100")
+    monkeypatch.setenv("CUBEKID_TELEGRAM_TO", "42")
+    bot, allowed = alerts.telegram_from_env()
+    assert bot._chat_id == "42" and allowed == ["42", "-100"]
+    monkeypatch.delenv("CUBEKID_SMS_USER", raising=False)
+    assert alerts.sender_from_env()._chat_id == "42"  # the call cards too
+    monkeypatch.delenv("CUBEKID_TELEGRAM_TO")
+    bot, allowed = alerts.telegram_from_env()
+    assert bot._chat_id == "-100" and allowed == ["-100"]
+
+
+def test_answers_from_the_parent_private_chat_reach_the_box(tmp_path):
+    from cubekid_service.family import FamilyMessages
+
+    family = FamilyMessages(FakeBot(), ["42", "-100"], Clock(), lambda: datetime(2026, 12, 20, 17, 0))
+    family.receive(message(1, 42, "Bravo !"))
+    family.receive(message(2, -100, "Bisous"))
+    family.receive(message(3, 7, "Intrus"))
+    assert family.next()["text"] == "Bravo !"
+    family.done(family.next()["id"])
+    assert family.next()["text"] == "Bisous"
+    family.done(family.next()["id"])
+    assert family.next() is None

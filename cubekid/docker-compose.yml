@@ -34,7 +34,8 @@ services:
     restart: unless-stopped
     # cubekid/.env (never committed) holds the Free Mobile SMS key for the "Appeler papa" cards:
     # CUBEKID_SMS_USER=..., CUBEKID_SMS_KEY=..., and/or the Telegram bot:
-    # CUBEKID_TELEGRAM_TOKEN=..., CUBEKID_TELEGRAM_CHAT=... (see service/cubekid_service/alerts.py).
+    # CUBEKID_TELEGRAM_TOKEN=..., CUBEKID_TELEGRAM_CHAT=... (family group), CUBEKID_TELEGRAM_TO=... (the parent
+    # only: what the child sends goes there) (see service/cubekid_service/alerts.py).
     env_file:
       - path: .env
         required: false

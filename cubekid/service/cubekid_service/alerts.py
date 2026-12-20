@@ -115,9 +115,19 @@ class AllSenders:
         return any(results)
 
 
-def telegram_from_env() -> tuple[TelegramBot | None, str]:
-    token, chat = os.environ.get("CUBEKID_TELEGRAM_TOKEN", ""), os.environ.get("CUBEKID_TELEGRAM_CHAT", "")
-    return (TelegramBot(token, chat) if token and chat else None), chat
+def telegram_chats() -> tuple[str, str]:
+    """(where the box writes, the family group). CUBEKID_TELEGRAM_TO is the parent's private chat with the
+    bot: what the child sends is seen by that parent only. Without it, the box writes in the group."""
+    group = os.environ.get("CUBEKID_TELEGRAM_CHAT", "")
+    return os.environ.get("CUBEKID_TELEGRAM_TO", "") or group, group
+
+
+def telegram_from_env() -> tuple[TelegramBot | None, list[str]]:
+    """The bot, writing to the parent (or the group), and the chats allowed to write to the box."""
+    token = os.environ.get("CUBEKID_TELEGRAM_TOKEN", "")
+    to, group = telegram_chats()
+    allowed = [c for c in dict.fromkeys([to, group]) if c]
+    return (TelegramBot(token, to) if token and to else None), allowed
 
 
 def sender_from_env() -> SmsSender | None:
@@ -126,7 +136,7 @@ def sender_from_env() -> SmsSender | None:
     user, key = env("CUBEKID_SMS_USER", ""), env("CUBEKID_SMS_KEY", "")
     if user and key:
         senders.append(FreeMobileSms(user, key))
-    token, chat = env("CUBEKID_TELEGRAM_TOKEN", ""), env("CUBEKID_TELEGRAM_CHAT", "")
+    token, chat = env("CUBEKID_TELEGRAM_TOKEN", ""), telegram_chats()[0]
     if token and chat:
         senders.append(TelegramBot(token, chat))
     if not senders:

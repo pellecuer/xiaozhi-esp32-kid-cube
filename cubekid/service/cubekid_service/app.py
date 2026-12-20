@@ -119,7 +119,7 @@ def create_app(
     sms: SmsSender | None = None,
     call_rules: Rules | None = None,
     family_bot: Bot | None = None,
-    family_chat: str = "",
+    family_chat: list[str] | str = "",
     speak: Speak | None = None,
     family_polling: bool = True,
     to_wav: Callable[[bytes], bytes | None] | None = None,

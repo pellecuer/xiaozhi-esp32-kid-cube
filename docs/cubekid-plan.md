@@ -378,7 +378,8 @@ Notées pendant les essais, à ne pas coder dans la V1.
   prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
   d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
 - **Messages avec la famille** (essai du 20 décembre, hors V1, à revoir après le test d'un mois) : par le même bot
-  Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), et les réponses du
+  Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), vu par papa seul
+  (discussion privée avec le bot, comme les cartes d'appel, à la demande du parent), et les réponses de papa et du
   groupe familial, et de lui seul, s'affichent avec le prénom et sont lues une fois à voix haute (voix Mistral) ; les messages
   vocaux de la famille sont joués avec leur vraie voix (ffmpeg sur le PC). Les messages envoyés portent le prénom de l'app
   parent, à la demande du parent. Avis du
