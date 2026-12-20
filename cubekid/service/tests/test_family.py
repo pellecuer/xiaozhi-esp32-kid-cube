@@ -162,6 +162,10 @@ def test_ffmpeg_turns_ogg_into_wav():
                           "-c:a", "libopus", "-f", "ogg", "pipe:1"], capture_output=True, check=True).stdout
     wav = ogg_to_wav(ogg)
     assert wav[:4] == b"RIFF" and 30000 < len(wav) < 34000  # 1 s, 16 kHz, 16 bits, mono
+    # The box's player needs real sizes and the "data" chunk right after "fmt " (no LIST chunk).
+    import struct
+    assert struct.unpack("<I", wav[4:8])[0] == len(wav) - 8
+    assert wav[36:40] == b"data" and struct.unpack("<I", wav[40:44])[0] == len(wav) - 44
     assert ogg_to_wav(b"not a sound") is None
 
 

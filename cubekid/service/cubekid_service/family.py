@@ -23,11 +23,13 @@ counter, no reminder; at the quiet hours an answer still comes, but without a ch
 from __future__ import annotations
 
 import base64
+import io
 import json
 import logging
 import os
 import subprocess
 import threading
+import wave
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -200,15 +202,26 @@ class FamilyMessages:
 
 
 def ogg_to_wav(ogg: bytes) -> bytes | None:
-    """Telegram's voice message (Ogg Opus) as 16 kHz mono WAV, which the box plays as it is."""
+    """Telegram's voice message (Ogg Opus) as 16 kHz mono WAV, which the box plays as it is.
+
+    ffmpeg writes raw samples and the WAV header is made here: a WAV that ffmpeg writes to a pipe has
+    no sizes (0xFFFFFFFF) and a LIST chunk, which the box's player (M5Unified playWav) refuses."""
     try:
         done = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-t", str(MAX_VOICE_SECONDS),
-                               "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"],
+                               "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"],
                               input=ogg, capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.SubprocessError) as error:
         log.warning("voice message not converted: %s", type(error).__name__)
         return None
-    return done.stdout if done.returncode == 0 and len(done.stdout) > 44 else None
+    if done.returncode != 0 or len(done.stdout) < 2:
+        return None
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(done.stdout[: len(done.stdout) // 2 * 2])
+    return out.getvalue()
 
 
 class MistralSpeech:
