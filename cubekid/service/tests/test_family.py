@@ -9,7 +9,10 @@ from cubekid_service.family import PREFIX, PRESETS, mistral_from_xiaozhi_config
 
 class FakeBot:
     def __init__(self):
-        self.sent, self.ok, self.pending = [], True, []
+        self.sent, self.ok, self.pending, self.files = [], True, [], {}
+
+    def download(self, file_id):
+        return self.files.get(file_id)
 
     def send(self, text):
         self.sent.append(text)
@@ -33,7 +36,7 @@ def make(tmp_path, hour=17, speak=None):
     now = {"t": datetime(2026, 12, 20, hour, 0)}
     app = create_app(db_path=tmp_path / "t.sqlite3", rng=random.Random(1), clock=clock, printer=object(),
                      now=lambda: now["t"], family_bot=bot, family_chat="-100", speak=speak or (lambda t: b"RIFF" + t.encode()),
-                     family_polling=False)
+                     family_polling=False, to_wav=lambda ogg: b"RIFF-voice-" + ogg)
     return TestClient(app), bot, clock, now, app
 
 
@@ -117,3 +120,46 @@ def test_reads_the_mistral_key_from_the_xiaozhi_config(tmp_path):
     config.write_text("TTS:\n  MistralTTS:\n    api_key: <CLE_API_MISTRAL>\n")
     assert mistral_from_xiaozhi_config(config) == ("", "")
     assert mistral_from_xiaozhi_config(tmp_path / "missing") == ("", "")
+
+
+def test_messages_carry_the_first_name_from_the_parent_app(tmp_path):
+    client, bot, _, _, app = make(tmp_path)
+    app.state.store.set_child("Emma", "CE2")
+    send(client, "fini")
+    assert bot.sent == ["Emma (via la boîte) : J'ai fini !"]
+
+
+def voice(update_id, chat, file_id, duration=8, name="Maman"):
+    return {"update_id": update_id, "message": {"chat": {"id": chat}, "voice": {"file_id": file_id, "duration": duration},
+                                                "from": {"first_name": name, "is_bot": False}}}
+
+
+def test_voice_messages_are_played_in_the_family_voice(tmp_path):
+    client, bot, _, _, app = make(tmp_path)
+    bot.files["f1"] = b"OGG"
+    family = app.state.family
+    family.receive(voice(1, -100, "f1"))
+    family.receive(voice(2, -100, "f2", duration=300))  # too long: left out
+    family.receive(voice(3, -999, "f3"))  # another chat: left out
+    first = client.get("/family/next").json()
+    assert first["kind"] == "voice" and first["sender"] == "Maman" and first["text"] == "" and first["voice"]
+    assert client.get(f"/family/{first['id']}/audio").content == b"RIFF-voice-OGG"
+    client.post(f"/family/{first['id']}/done")
+    assert client.get("/family/next").json() == {"id": 0}
+
+
+def test_ffmpeg_turns_ogg_into_wav():
+    import shutil
+    import subprocess
+
+    import pytest
+
+    from cubekid_service.family import ogg_to_wav
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg missing")
+    ogg = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+                          "-c:a", "libopus", "-f", "ogg", "pipe:1"], capture_output=True, check=True).stdout
+    wav = ogg_to_wav(ogg)
+    assert wav[:4] == b"RIFF" and 30000 < len(wav) < 34000  # 1 s, 16 kHz, 16 bits, mono
+    assert ogg_to_wav(b"not a sound") is None

@@ -1,9 +1,10 @@
 FROM python:3.12-slim
 
-# WeasyPrint needs Pango; lp talks to the host's CUPS through its mounted socket.
+# WeasyPrint needs Pango; lp talks to the host's CUPS through its mounted socket; ffmpeg turns
+# the family's Telegram voice messages into WAV for the box.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
-       fonts-dejavu-core cups-client \
+       fonts-dejavu-core cups-client ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/cubekid

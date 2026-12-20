@@ -1,7 +1,8 @@
 // CubeKid, "messages de la famille" (trial). The child picks a ready-made message with a picture
 // ("Je t'aime", "J'ai fini !"...), the box asks the CubeKid service on the home PC to write it in the
-// family Telegram group (POST /family/send). The family answers in the group: the box shows the answer
-// with the sender's first name and reads it aloud once (GET /family/next, /family/<id>/audio).
+// family Telegram group (POST /family/send). The family answers in the group: the box shows a written
+// answer with the sender's first name and reads it aloud once; a voice message is played once in the
+// family's own voice (GET /family/next, /family/<id>/audio).
 //
 // Council: no keyboard (too small and tiring at 6-9) and no dictation (the microphone is only for the
 // "Parle" button): six pictures, with a word for those who read; "Envoyer ?" before it goes, so a
@@ -23,7 +24,7 @@ namespace {
 constexpr int kW = 320, kH = 240;
 constexpr uint32_t kCheckEveryMs = 5000;  // asks the PC for an answer
 constexpr uint32_t kConfirmMs = 8000;     // "Envoyer ?" goes away by itself
-constexpr size_t kMaxAudio = 1500000;     // about 30 s of speech
+constexpr size_t kMaxAudio = 2100000;     // a voice message of a minute (16 kHz mono)
 
 LGFX_Sprite canvas(&M5.Display);
 const lgfx::IFont* kText = &fonts::efontJA_16_b;  // accented letters
@@ -220,6 +221,14 @@ int WrapLines(const String& text, String lines[], int max_lines, int width) {
 
 const Rect kAgain = {8, 184, 150, 50}, kOk = {166, 184, 146, 50};
 
+void DrawSpeaker(int cx, int cy, float k, uint16_t c) {
+    auto at = [&](float v) { return int(v * k); };
+    canvas.fillRect(cx - at(18), cy - at(7), at(10), at(14), c);
+    canvas.fillTriangle(cx - at(9), cy - at(7), cx + at(4), cy - at(18), cx + at(4), cy + at(18), c);
+    canvas.fillTriangle(cx - at(9), cy - at(7), cx + at(4), cy + at(18), cx - at(9), cy + at(7), c);
+    for (int w = 1; w <= 2; ++w) canvas.drawArc(cx + at(4), cy, at(8 + 8 * w), at(6 + 8 * w), -45, 45, c);
+}
+
 void ShowAnswer(const String& sender, const String& text, bool voice) {
     uint16_t bg = canvas.color565(40, 70, 120);
     canvas.fillScreen(bg);
@@ -229,9 +238,13 @@ void ShowAnswer(const String& sender, const String& text, bool voice) {
     canvas.setTextColor(canvas.color565(200, 215, 245));
     canvas.drawString((String("Message de ") + sender).c_str(), 66, 26);
     canvas.setTextColor(TFT_WHITE);
-    String lines[7];
-    int n = WrapLines(text, lines, 7, kW - 24);
-    for (int i = 0; i < n; ++i) canvas.drawString(lines[i].c_str(), 12, 60 + i * 18);
+    if (text.length()) {
+        String lines[7];
+        int n = WrapLines(text, lines, 7, kW - 24);
+        for (int i = 0; i < n; ++i) canvas.drawString(lines[i].c_str(), 12, 60 + i * 18);
+    } else {  // a voice message: the family's own voice, no text
+        DrawSpeaker(kW / 2, 112, 2.0f, TFT_WHITE);
+    }
     canvas.setTextDatum(middle_center);
     if (voice) {
         canvas.fillRoundRect(kAgain.x, kAgain.y, kAgain.w, kAgain.h, 14, canvas.color565(70, 100, 160));

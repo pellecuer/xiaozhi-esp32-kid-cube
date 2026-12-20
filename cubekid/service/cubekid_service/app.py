@@ -122,6 +122,7 @@ def create_app(
     family_chat: str = "",
     speak: Speak | None = None,
     family_polling: bool = True,
+    to_wav: Callable[[bytes], bytes | None] | None = None,
 ) -> FastAPI:
     db_path = db_path or os.environ.get("CUBEKID_DB", "cubekid.sqlite3")
     music_dir = Path(music_dir or os.environ.get("CUBEKID_MUSIC", Path(db_path).parent / "music"))
@@ -188,7 +189,8 @@ def create_app(
         speak = speech_from_env()
     rules = call_rules or Rules.from_env()
     family = FamilyMessages(family_bot, family_chat, clock, now, quiet_from=rules.call_until,
-                            quiet_until=rules.call_from, speak=speak)
+                            quiet_until=rules.call_from, speak=speak, child_name=lambda: store.get_child().name,
+                            to_wav=to_wav)
     app.state.family = family
     if family_polling:
         family.start_polling()

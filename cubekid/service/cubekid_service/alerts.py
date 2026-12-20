@@ -16,6 +16,7 @@ import logging
 import os
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,6 +26,8 @@ log = logging.getLogger("cubekid")
 
 FREE_MOBILE_URL = "https://smsapi.free-mobile.fr/sendmsg"
 TELEGRAM_URL = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM_FILE_URL = "https://api.telegram.org/bot{token}/getFile?file_id={file_id}"
+TELEGRAM_DOWNLOAD_URL = "https://api.telegram.org/file/bot{token}/{path}"
 TELEGRAM_UPDATES_URL = "https://api.telegram.org/bot{token}/getUpdates?offset={offset}&timeout={timeout}"
 
 MESSAGES = {
@@ -84,6 +87,21 @@ class TelegramBot:
         with urllib.request.urlopen(url, timeout=timeout + 10) as answer:
             result = json.load(answer).get("result", [])
         return result if isinstance(result, list) else []
+
+    def download(self, file_id: str) -> bytes | None:
+        """A file sent in the chat (a voice message), at most 5 MB."""
+        try:
+            url = TELEGRAM_FILE_URL.format(token=self._token, file_id=urllib.parse.quote(file_id))
+            with urllib.request.urlopen(url, timeout=self._timeout) as answer:
+                info = json.load(answer).get("result", {})
+            if not info.get("file_path") or int(info.get("file_size", 0)) > 5_000_000:
+                return None
+            url = TELEGRAM_DOWNLOAD_URL.format(token=self._token, path=info["file_path"])
+            with urllib.request.urlopen(url, timeout=30) as answer:
+                return answer.read(5_000_001)[:5_000_000]
+        except (OSError, ValueError) as error:
+            log.warning("telegram file failed: %s", type(error).__name__)
+            return None
 
 
 class AllSenders:

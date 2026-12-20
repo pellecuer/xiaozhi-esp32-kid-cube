@@ -6,8 +6,13 @@ she says or writes goes out, so nothing about her goes to Telegram but the messa
 
 Only the family group set by the parent (CUBEKID_TELEGRAM_CHAT) can write to the box: every other chat
 is ignored. An answer is kept in memory only, shown and read aloud once on the box, then deleted; one
-that was never read is deleted after a day. The voice is Mistral's text to speech, with the key the
-xiaozhi-server already uses (or CUBEKID_MISTRAL_KEY): without it, the answer is only shown.
+that was never read is deleted after a day. A written answer is read with Mistral's text to speech,
+with the key the xiaozhi-server already uses (or CUBEKID_MISTRAL_KEY): without it, it is only shown.
+A voice message (up to a minute) is played in the family's own voice: Telegram's Opus file is turned
+into WAV by ffmpeg on this PC.
+
+The messages carry the child's first name from the parent app ("Emma (via la boîte) : J'ai fini !"),
+as the parent asked: they only go to the family group.
 
 Council: ready-made messages with pictures (no keyboard at 6-9, nothing to read to send); no dictation
 (the microphone is for the "Parle" button only, and the voice would go out); no "read" ticks, no
@@ -20,6 +25,7 @@ import base64
 import json
 import logging
 import os
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -38,7 +44,8 @@ PRESETS = {
     "faim": "J'ai faim.",
     "bonne_nuit": "Bonne nuit !",
 }
-PREFIX = "CubeKid : "
+PREFIX = "CubeKid : "  # when the parent app has no first name yet
+MAX_VOICE_SECONDS = 60
 MAX_TEXT = 200  # an answer is cut there: a few lines on the screen
 KEEP_SECONDS = 24 * 3600
 INBOX_SIZE = 5
@@ -51,6 +58,7 @@ MISTRAL_SPEECH_URL = "https://api.mistral.ai/v1/audio/speech"
 class Bot(Protocol):
     def send(self, text: str) -> bool: ...
     def updates(self, offset: int, timeout: int) -> list[dict]: ...
+    def download(self, file_id: str) -> bytes | None: ...
 
 
 Speak = Callable[[str], "bytes | None"]
@@ -63,14 +71,19 @@ class Answer:
     text: str
     at: float
     audio: bytes | None = None
+    voice_file: str = ""  # a voice message: Telegram's file id
 
 
 class FamilyMessages:
     def __init__(self, bot: Bot | None, chat_id: str, clock: Callable[[], float], now: Callable[[], datetime],
-                 quiet_from: str = "20:30", quiet_until: str = "08:00", speak: Speak | None = None):
+                 quiet_from: str = "20:30", quiet_until: str = "08:00", speak: Speak | None = None,
+                 child_name: Callable[[], str] = lambda: "",
+                 to_wav: Callable[[bytes], "bytes | None"] | None = None):
         self._bot, self._chat_id, self._clock, self._now = bot, str(chat_id), clock, now
         self._quiet = (quiet_from, quiet_until)
         self._speak = speak
+        self._child_name = child_name
+        self._to_wav = to_wav or ogg_to_wav
         self._sent: list[float] = []
         self._inbox: list[Answer] = []
         self._next_id = 1
@@ -90,7 +103,9 @@ class FamilyMessages:
             if (self._sent and t - self._sent[-1] < SEND_GAP_SECONDS) or len(self._sent) >= SEND_PER_HOUR:
                 return {"sent": False, "reason": "already", "say": "Ton message est parti. Attends un peu."}
             self._sent.append(t)
-        if not self._bot.send(PREFIX + PRESETS[preset]):
+        name = " ".join(self._child_name().split())[:20]
+        prefix = f"{name} (via la boîte) : " if name else PREFIX
+        if not self._bot.send(prefix + PRESETS[preset]):
             with self._lock:
                 self._sent = [s for s in self._sent if s != t]
             return {"sent": False, "reason": "send_failed", "say": "Le message n'est pas parti. Réessaie plus tard."}
@@ -102,18 +117,30 @@ class FamilyMessages:
         """Keeps a text message from the family group; everything else is dropped."""
         message = update.get("message") or {}
         chat, sender = message.get("chat") or {}, message.get("from") or {}
+        if str(chat.get("id")) != self._chat_id or sender.get("is_bot"):
+            return
+        name = " ".join(str(sender.get("first_name", "")).split())[:20] or "Quelqu'un"
+        voice = message.get("voice") or message.get("audio") or {}
+        if voice.get("file_id"):
+            if int(voice.get("duration", 0)) > MAX_VOICE_SECONDS:
+                return
+            self._keep(Answer(0, name, "", self._clock(), voice_file=str(voice["file_id"])))
+            return
         text = message.get("text")
-        if str(chat.get("id")) != self._chat_id or not isinstance(text, str) or sender.get("is_bot"):
+        if not isinstance(text, str):
             return
         text = " ".join(text.split())
         if not text or text.startswith("/"):
             return
         if len(text) > MAX_TEXT:
             text = text[:MAX_TEXT - 1].rstrip() + "…"
-        name = " ".join(str(sender.get("first_name", "")).split())[:20] or "Quelqu'un"
+        self._keep(Answer(0, name, text, self._clock()))
+
+    def _keep(self, answer: Answer) -> None:
         with self._lock:
-            self._inbox.append(Answer(self._next_id, name, text, self._clock()))
+            answer.id = self._next_id
             self._next_id += 1
+            self._inbox.append(answer)
             del self._inbox[:-INBOX_SIZE]
 
     def poll_once(self, timeout: int = 25) -> None:
@@ -132,14 +159,20 @@ class FamilyMessages:
             a = self._inbox[0]
         hour = self._now().strftime("%H:%M")
         quiet = hour >= self._quiet[0] or hour < self._quiet[1]
-        return {"id": a.id, "sender": a.sender, "text": a.text, "quiet": quiet, "voice": self._speak is not None}
+        if a.voice_file:
+            return {"id": a.id, "sender": a.sender, "text": "", "kind": "voice", "quiet": quiet, "voice": True}
+        return {"id": a.id, "sender": a.sender, "text": a.text, "kind": "text", "quiet": quiet,
+                "voice": self._speak is not None}
 
     def audio(self, answer_id: int) -> bytes | None:
         with self._lock:
             a = next((a for a in self._inbox if a.id == answer_id), None)
-        if a is None or self._speak is None:
+        if a is None:
             return None
-        if a.audio is None:
+        if a.audio is None and a.voice_file and self._bot is not None:
+            ogg = self._bot.download(a.voice_file)
+            a.audio = self._to_wav(ogg) if ogg else None
+        elif a.audio is None and not a.voice_file and self._speak is not None:
             a.audio = self._speak(f"Message de {a.sender}. {a.text}")
         return a.audio
 
@@ -160,6 +193,18 @@ class FamilyMessages:
                     threading.Event().wait(10)
 
         threading.Thread(target=run, name="telegram-family", daemon=True).start()
+
+
+def ogg_to_wav(ogg: bytes) -> bytes | None:
+    """Telegram's voice message (Ogg Opus) as 16 kHz mono WAV, which the box plays as it is."""
+    try:
+        done = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-t", str(MAX_VOICE_SECONDS),
+                               "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"],
+                              input=ogg, capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError) as error:
+        log.warning("voice message not converted: %s", type(error).__name__)
+        return None
+    return done.stdout if done.returncode == 0 and len(done.stdout) > 44 else None
 
 
 class MistralSpeech:
