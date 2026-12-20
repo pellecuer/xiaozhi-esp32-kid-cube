@@ -9,42 +9,24 @@ void jeu_piano_lumineux_setup();
 void jeu_piano_lumineux_loop();
 void jeu_dessin_magique_setup();
 void jeu_dessin_magique_loop();
-void jeu_calculer_setup();
-void jeu_calculer_loop();
-void jeu_nombre_mystere_setup();
-void jeu_nombre_mystere_loop();
 void jeu_marchande_setup();
 void jeu_marchande_loop();
-void jeu_feu_artifice_setup();
-void jeu_feu_artifice_loop();
 void jeu_couleurs_echo_setup();
 void jeu_couleurs_echo_loop();
 void jeu_batterie_setup();
 void jeu_batterie_loop();
 void jeu_peinture_lumineuse_setup();
 void jeu_peinture_lumineuse_loop();
-void jeu_aquarium_setup();
-void jeu_aquarium_loop();
-void jeu_toupie_setup();
-void jeu_toupie_loop();
-void jeu_bille_qui_roule_setup();
-void jeu_bille_qui_roule_loop();
 void jeu_boite_secouee_setup();
 void jeu_boite_secouee_loop();
 void jeu_ciel_magique_setup();
 void jeu_ciel_magique_loop();
-void jeu_harpe_magique_setup();
-void jeu_harpe_magique_loop();
 void jeu_souffle_magique_setup();
 void jeu_souffle_magique_loop();
 void jeu_perroquet_rigolo_setup();
 void jeu_perroquet_rigolo_loop();
-void jeu_boussole_tresor_setup();
-void jeu_boussole_tresor_loop();
 void jeu_cartes_magiques_setup();
 void jeu_cartes_magiques_loop();
-void jeu_cameleon_setup();
-void jeu_cameleon_loop();
 void jeu_etat_batterie_setup();
 void jeu_etat_batterie_loop();
 void jeu_appel_papa_setup();
@@ -64,24 +46,15 @@ const Game kGames[] = {
     {"Kal\xC3\xA9""idoscope", "kaleidoscope", jeu_kaleidoscope_setup, jeu_kaleidoscope_loop, 150, 95, 220},
     {"Piano lumineux", "piano_lumineux", jeu_piano_lumineux_setup, jeu_piano_lumineux_loop, 70, 130, 230},
     {"Dessin magique", "dessin_magique", jeu_dessin_magique_setup, jeu_dessin_magique_loop, 230, 110, 160},
-    {"Calculer", "calculer", jeu_calculer_setup, jeu_calculer_loop, 60, 140, 200},
-    {"Nombre myst\xC3\xA8""re", "nombre_mystere", jeu_nombre_mystere_setup, jeu_nombre_mystere_loop, 235, 120, 85},
     {"Marchande", "marchande", jeu_marchande_setup, jeu_marchande_loop, 240, 175, 60},
-    {"Feu d'artifice", "feu_artifice", jeu_feu_artifice_setup, jeu_feu_artifice_loop, 200, 80, 140},
     {"Couleurs en \xC3\xA9""cho", "couleurs_echo", jeu_couleurs_echo_setup, jeu_couleurs_echo_loop, 80, 170, 110},
     {"Batterie", "batterie", jeu_batterie_setup, jeu_batterie_loop, 210, 90, 70},
     {"Peinture lumineuse", "peinture_lumineuse", jeu_peinture_lumineuse_setup, jeu_peinture_lumineuse_loop, 90, 150, 220},
-    {"Aquarium", "aquarium", jeu_aquarium_setup, jeu_aquarium_loop, 50, 160, 190},
-    {"Toupie", "toupie", jeu_toupie_setup, jeu_toupie_loop, 170, 110, 200},
-    {"Bille qui roule", "bille_qui_roule", jeu_bille_qui_roule_setup, jeu_bille_qui_roule_loop, 120, 170, 90},
     {"Bo\xC3\xAE""te qu'on secoue", "boite_secouee", jeu_boite_secouee_setup, jeu_boite_secouee_loop, 230, 140, 70},
     {"Ciel magique", "ciel_magique", jeu_ciel_magique_setup, jeu_ciel_magique_loop, 70, 90, 170},
-    {"Harpe magique", "harpe_magique", jeu_harpe_magique_setup, jeu_harpe_magique_loop, 190, 120, 170},
     {"Souffle magique", "souffle_magique", jeu_souffle_magique_setup, jeu_souffle_magique_loop, 110, 180, 200},
     {"Perroquet rigolo", "perroquet_rigolo", jeu_perroquet_rigolo_setup, jeu_perroquet_rigolo_loop, 90, 180, 90},
-    {"Boussole au tr\xC3\xA9""sor", "boussole_tresor", jeu_boussole_tresor_setup, jeu_boussole_tresor_loop, 180, 140, 80},
     {"Cartes magiques", "cartes_magiques", jeu_cartes_magiques_setup, jeu_cartes_magiques_loop, 140, 100, 210},
-    {"Cam\xC3\xA9""l\xC3\xA9""on", "cameleon", jeu_cameleon_setup, jeu_cameleon_loop, 100, 190, 120},
     {"Niveau batterie", "etat_batterie", jeu_etat_batterie_setup, jeu_etat_batterie_loop, 120, 125, 150},
     {"Appeler papa", "appel_papa", jeu_appel_papa_setup, jeu_appel_papa_loop, 225, 110, 90},
     {"Messages", "messages_famille", jeu_messages_famille_setup, jeu_messages_famille_loop, 80, 150, 200},

@@ -13,28 +13,22 @@ HERE = pathlib.Path(__file__).resolve().parent
 TESTS = HERE.parent
 
 # (folder, name shown in the menu, colour R, G, B). Order = order in the menu.
+# Left out of the demo by the parent (status "À supprimer" in the car-mode sort, 20 December):
+# calculer, nombre_mystere, feu_artifice, aquarium, toupie, bille_qui_roule, harpe_magique,
+# boussole_tresor, cameleon (their folders stay, each can still be uploaded alone).
 GAMES = [
     ("kaleidoscope", "Kal\u00e9idoscope", (150, 95, 220)),
     ("piano_lumineux", "Piano lumineux", (70, 130, 230)),
     ("dessin_magique", "Dessin magique", (230, 110, 160)),
-    ("calculer", "Calculer", (60, 140, 200)),
-    ("nombre_mystere", "Nombre myst\u00e8re", (235, 120, 85)),
     ("marchande", "Marchande", (240, 175, 60)),
-    ("feu_artifice", "Feu d'artifice", (200, 80, 140)),
     ("couleurs_echo", "Couleurs en \u00e9cho", (80, 170, 110)),
     ("batterie", "Batterie", (210, 90, 70)),
     ("peinture_lumineuse", "Peinture lumineuse", (90, 150, 220)),
-    ("aquarium", "Aquarium", (50, 160, 190)),
-    ("toupie", "Toupie", (170, 110, 200)),
-    ("bille_qui_roule", "Bille qui roule", (120, 170, 90)),
     ("boite_secouee", "Bo\u00eete qu'on secoue", (230, 140, 70)),
     ("ciel_magique", "Ciel magique", (70, 90, 170)),
-    ("harpe_magique", "Harpe magique", (190, 120, 170)),
     ("souffle_magique", "Souffle magique", (110, 180, 200)),
     ("perroquet_rigolo", "Perroquet rigolo", (90, 180, 90)),
-    ("boussole_tresor", "Boussole au tr\u00e9sor", (180, 140, 80)),
     ("cartes_magiques", "Cartes magiques", (140, 100, 210)),
-    ("cameleon", "Cam\u00e9l\u00e9on", (100, 190, 120)),
     ("etat_batterie", "Niveau batterie", (120, 125, 150)),
     # These two need the Wi-Fi and the CubeKid service on the home PC (see ../reseau/).
     ("appel_papa", "Appeler papa", (225, 110, 90)),
