@@ -425,11 +425,22 @@ void Call(int c) {
     }
 }
 
+// What the parent reads at the bottom of the screen about the Wi-Fi.
+const char* WifiText(wl_status_t s) {
+    switch (s) {
+        case WL_CONNECTED: return "Wi-Fi OK";
+        case WL_NO_SSID_AVAIL: return "Wi-Fi introuvable : nom du Wi-Fi ? (2,4 GHz)";
+        case WL_CONNECT_FAILED: return "Wi-Fi refus\xC3\xA9 : mot de passe ?";
+        default: return "Wi-Fi en attente...";
+    }
+}
+
 void ShowIdle() {
     Screen(canvas.color565(200, 200, 215), 0, "Pose une carte pour pr\xC3\xA9venir papa", "",
-           WiFi.status() == WL_CONNECTED ? "Wi-Fi OK" : "Wi-Fi en attente...");
+           WifiText(WiFi.status()));
     Strip(4, 4, 10);
 }
+
 
 bool reader_ok = false;
 int learning = -1;  // card being learned (0 or 1), -1 = none
@@ -447,6 +458,26 @@ void AskForCard() {
 }
 
 }  // namespace
+
+// The Wi-Fi is tried again every 15 s while it is not there (after a box restart, a router restart or
+// a box started too far away), and the idle screen follows its state.
+uint32_t wifi_tried_at = 0;
+wl_status_t wifi_shown = WL_IDLE_STATUS;
+
+void KeepWifi(uint32_t now) {
+    wl_status_t s = WiFi.status();
+    if (s != WL_CONNECTED && now - wifi_tried_at > 15000) {
+        Serial.printf("wifi: status %d, trying again\n", int(s));
+        WiFi.disconnect();
+        WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
+        wifi_tried_at = now;
+    }
+    if (s != wifi_shown) {
+        wifi_shown = s;
+        Serial.printf("wifi: %s\n", WifiText(s));
+        if (!showing_result && learning < 0) ShowIdle();
+    }
+}
 
 void setup() {
     auto cfg = M5.config();
@@ -477,7 +508,9 @@ void setup() {
     learning = card_len[0] == 0 ? 0 : card_len[1] == 0 ? 1 : -1;
 
     WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
     WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
+    wifi_tried_at = millis();
 
     M5.Ex_I2C.begin();
     reader_ok = InitReader();
@@ -497,6 +530,7 @@ void loop() {
         delay(50);
         return;
     }
+    KeepWifi(now);
     if (showing_result && now - shown_at > 6000) {
         showing_result = false;
         if (learning < 0) ShowIdle();
