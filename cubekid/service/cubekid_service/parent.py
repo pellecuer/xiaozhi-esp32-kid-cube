@@ -118,7 +118,7 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
             recordings=store.recordings(), wifi=store.wifi_networks(), tunes=[t.title for t in music.TUNES.values()],
             settings={k: store.get_setting(k) for k in
-                      ("prints_per_day", "print_from", "print_until", "max_volume")},
+                      ("prints_per_day", "print_from", "print_until", "max_volume", "alert_channel")},
         )
 
     @router.get("", response_class=HTMLResponse)
@@ -189,6 +189,15 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             return dashboard(request, "Volume : entre 10 et 100.", 400)
         store.set_setting("max_volume", str(max_volume))
         return back("volume")
+
+    @router.post("/alert-channel")
+    def alert_channel(request: Request, channel: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        if channel not in ("telegram", "sms"):
+            return dashboard(request, "Choix inconnu.", 400)
+        store.set_setting("alert_channel", channel)
+        return back("alertes")
 
     @router.post("/wifi")
     def add_wifi(request: Request, ssid: str = Form(...), password: str = Form(""), place: str = Form("")):

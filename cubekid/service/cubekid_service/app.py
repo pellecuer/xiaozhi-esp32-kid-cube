@@ -179,7 +179,8 @@ def create_app(
             return FileResponse(path, media_type=music.AUDIO_TYPES[path.suffix])
         raise HTTPException(404, "unknown music")
 
-    alerts = Alerts(sms if sms is not None else sender_from_env(), call_rules or Rules.from_env(), clock, now,
+    papa_sender = sms if sms is not None else sender_from_env(lambda: store.get_setting("alert_channel"))
+    alerts = Alerts(papa_sender, call_rules or Rules.from_env(), clock, now,
                     contact=os.environ.get("CUBEKID_CONTACT_NAME", "papa"),
                     others={"maman": maman if maman is not None else maman_from_env()})
 

@@ -99,20 +99,36 @@ def test_sender_from_env_combines_sms_and_telegram(monkeypatch):
     assert isinstance(alerts.sender_from_env(), alerts.FreeMobileSms)
     monkeypatch.setenv("CUBEKID_TELEGRAM_TOKEN", "t")
     monkeypatch.setenv("CUBEKID_TELEGRAM_CHAT", "42")
-    assert isinstance(alerts.sender_from_env(), alerts.AllSenders)
+    assert isinstance(alerts.sender_from_env(), alerts.FirstThatWorks)
     monkeypatch.delenv("CUBEKID_SMS_USER")
     assert isinstance(alerts.sender_from_env(), alerts.TelegramBot)
 
 
-def test_message_gets_through_if_one_way_works(tmp_path):
-    from cubekid_service.alerts import AllSenders
+def test_one_message_only_by_the_preferred_way(tmp_path):
+    from cubekid_service.alerts import FirstThatWorks
 
-    broken, working = FakeSms(), FakeSms()
-    broken.ok = False
-    client, _, _, _ = make(tmp_path, sms=AllSenders([broken, working]))
+    sms, telegram = FakeSms(), FakeSms()
+    choice = {"first": "telegram"}
+    client, _, clock, _ = make(tmp_path, sms=FirstThatWorks({"sms": sms, "telegram": telegram}, lambda: choice["first"]))
     assert call(client, "besoin")["sent"] is True
-    assert broken.sent == working.sent == [MESSAGES["besoin"]]
+    assert telegram.sent == [MESSAGES["besoin"]] and sms.sent == []
+    telegram.ok = False  # Telegram does not answer: the text message goes instead
+    clock.now += 600
+    assert call(client, "besoin")["sent"] is True
+    assert len(telegram.sent) == 2 and sms.sent == [MESSAGES["besoin"]]
+    choice["first"] = "sms"
+    clock.now += 600
+    call(client, "besoin")
+    assert len(sms.sent) == 2 and len(telegram.sent) == 2
 
+
+def test_parent_chooses_the_way(tmp_path):
+    client, _, _, _ = make(tmp_path)
+    client.post("/parent/setup", data={"pin": "2468", "pin2": "2468"})
+    assert 'value="telegram" selected' in client.get("/parent").text
+    client.post("/parent/alert-channel", data={"channel": "sms"})
+    assert 'value="sms" selected' in client.get("/parent").text
+    assert client.post("/parent/alert-channel", data={"channel": "pigeon"}).status_code == 400
 
 def test_telegram_bot_posts_to_the_chat(monkeypatch):
     from cubekid_service import alerts

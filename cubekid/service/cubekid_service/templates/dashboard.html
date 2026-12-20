@@ -48,6 +48,19 @@
 </section>
 
 <section>
+  <h2>Cartes « Appeler papa »</h2>
+  <form method="post" action="/parent/alert-channel">
+    <label for="channel">Le message part par</label>
+    <select id="channel" name="channel">
+      <option value="telegram" {% if settings.alert_channel == "telegram" %}selected{% endif %}>Telegram (SMS seulement si Telegram ne répond pas)</option>
+      <option value="sms" {% if settings.alert_channel == "sms" %}selected{% endif %}>SMS Free (Telegram seulement si le SMS ne part pas)</option>
+    </select>
+    <p class="hint">Un seul message par carte. Les cartes de maman passent toujours par sa discussion Telegram.</p>
+    <div><button>Enregistrer</button></div>
+  </form>
+</section>
+
+<section>
   <h2>Wi-Fi de la boîte</h2>
   {% if wifi %}
   <table>

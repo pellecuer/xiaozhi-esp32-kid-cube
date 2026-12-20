@@ -104,15 +104,17 @@ class TelegramBot:
             return None
 
 
-class AllSenders:
-    """Sends through every way the parent set up; the message got through if one of them worked."""
+class FirstThatWorks:
+    """One message only: the way the parent prefers (Telegram by default), and the other one only if the
+    first could not send it."""
 
-    def __init__(self, senders: list[SmsSender]):
-        self._senders = senders
+    def __init__(self, senders: dict[str, SmsSender], first: Callable[[], str] = lambda: "telegram"):
+        self._senders, self._first = senders, first
 
     def send(self, text: str) -> bool:
-        results = [sender.send(text) for sender in self._senders]
-        return any(results)
+        preferred = self._first()
+        order = sorted(self._senders, key=lambda name: name != preferred)
+        return any(self._senders[name].send(text) for name in order)  # any() stops at the first success
 
 
 def telegram_chats() -> tuple[str, str]:
@@ -130,18 +132,19 @@ def telegram_from_env() -> tuple[TelegramBot | None, list[str]]:
     return (TelegramBot(token, to) if token and to else None), allowed
 
 
-def sender_from_env() -> SmsSender | None:
+def sender_from_env(first: Callable[[], str] = lambda: "telegram") -> SmsSender | None:
+    """Papa's cards: Telegram and/or the Free Mobile text, one of them per message (see FirstThatWorks)."""
     env = os.environ.get
-    senders: list[SmsSender] = []
+    senders: dict[str, SmsSender] = {}
     user, key = env("CUBEKID_SMS_USER", ""), env("CUBEKID_SMS_KEY", "")
     if user and key:
-        senders.append(FreeMobileSms(user, key))
+        senders["sms"] = FreeMobileSms(user, key)
     token, chat = env("CUBEKID_TELEGRAM_TOKEN", ""), telegram_chats()[0]
     if token and chat:
-        senders.append(TelegramBot(token, chat))
+        senders["telegram"] = TelegramBot(token, chat)
     if not senders:
         return None
-    return senders[0] if len(senders) == 1 else AllSenders(senders)
+    return next(iter(senders.values())) if len(senders) == 1 else FirstThatWorks(senders, first)
 
 
 @dataclass(frozen=True)
