@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 #include <Preferences.h>
@@ -438,7 +439,7 @@ void DrawLearn() {
     Text(line, kW / 2, 180, canvas.color565(170, 170, 200), top_center);
     Text("Touche l'écran pour passer celle-ci", kW / 2, 206, canvas.color565(170, 170, 200), top_center);
     Text(learn_note, kW / 2, 60, canvas.color565(250, 140, 120), top_center);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // Shopping screen: the list on the left, the total on the right, "Payer" at the bottom right.
@@ -486,7 +487,7 @@ void DrawShop() {
             Text(s, x + 35, y + 68, canvas.color565(90, 90, 110), top_center);
         }
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // The money that can be touched on the paying screen, in a row at the bottom.
@@ -532,7 +533,7 @@ void DrawPay() {
         snprintf(s, sizeof(s), "Il manque %d euros", total - given);
         Text(s, kW / 2, 220, canvas.color565(200, 90, 80), top_center);
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 void DrawChange() {
@@ -579,7 +580,7 @@ void DrawChange() {
         Text("Compte juste : pas de monnaie à rendre.", kW / 2, 130, canvas.color565(60, 60, 70), top_center);
     }
     Button(90, 192, 140, 42, "Nouveau client", canvas.color565(220, 90, 90));
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 void AddToy(int e) {
@@ -714,7 +715,7 @@ void jeu_marchande_setup() {
     if (have) {
         canvas.fillScreen(canvas.color565(30, 34, 52));
         Text("Touche l'écran pour réapprendre les cartes", kW / 2, kH / 2, TFT_WHITE, middle_center);
-        canvas.pushSprite(0, 0);
+        BoxPush(canvas);
         uint32_t start = millis();
         while (millis() - start < 2000) {
             M5.update();

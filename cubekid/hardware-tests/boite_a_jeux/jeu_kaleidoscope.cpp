@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le kaleidoscope musical". The finger draws on the screen and the stroke is
@@ -253,6 +254,6 @@ void jeu_kaleidoscope_loop() {
 
     hue += touching ? 0.9f : 0.4f;
     led_level += ((touching ? 1.0f : 0.25f) - led_level) * 0.08f;
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
     ShowLeds(hue, now);
 }

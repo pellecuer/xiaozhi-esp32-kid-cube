@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 #include <Preferences.h>
@@ -271,7 +272,7 @@ void Render(uint32_t now) {
             break;
         }
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // One tap (finger just down) at (x, y).

@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 #include <Preferences.h>
@@ -203,7 +204,7 @@ void DrawCompass(float heading, float warmth) {
     canvas.setTextColor(ring);
     const char* word = warmth > 0.85f ? "Brulant !" : warmth > 0.65f ? "Chaud" : warmth > 0.4f ? "Tiede" : "Froid";
     canvas.drawString(word, kCx, 226);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 void DrawChest(float t) {
@@ -228,7 +229,7 @@ void DrawChest(float t) {
     canvas.setTextColor(canvas.color565(255, 220, 90));
     canvas.setTextSize(3);
     canvas.drawString("Tresor !", 160, 30);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- The hunt ---------------------------------------------------------------------------------

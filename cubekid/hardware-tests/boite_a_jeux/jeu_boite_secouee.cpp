@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "la boite qu'on secoue". Shake the box: the LED strip (Port B) turns into
@@ -124,7 +125,7 @@ void DrawDieFace(int value, uint16_t colour) {
 void PushScene(float angle, float zoom) {
     scene.pushSprite(&canvas, 0, 0);
     if (zoom > 0.02f) die.pushRotateZoom(&canvas, 160, 120, angle, zoom, zoom, kKey);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 void ShowWaiting() {
@@ -140,7 +141,7 @@ void ShowWaiting() {
 void ShowSnow() {
     sky.pushSprite(&canvas, 0, 0);
     Flakes(canvas, 70);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 float EaseOut(float t) {

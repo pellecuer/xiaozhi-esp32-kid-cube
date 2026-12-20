@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le perroquet rigolo". Hold a finger on the screen and talk, then let go:
@@ -251,7 +252,7 @@ void DrawParrot(uint32_t now) {
     canvas.setTextColor(TFT_WHITE);
     const char* hint = mode == Mode::kRecording ? "Je t'ecoute..." : mode == Mode::kPlaying ? "" : "Garde le doigt et parle";
     canvas.drawString(hint, kW / 2, 6);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 }  // namespace

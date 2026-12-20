@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "la harpe magique". Move a hand above the CoreS3 proximity sensor (top
@@ -165,7 +166,7 @@ void DrawScreen(float hand, bool present) {
         canvas.setTextSize(2);
         canvas.drawString("Approche ou eloigne ta main", 160, 110);
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- Hand tracking ----------------------------------------------------------------------------

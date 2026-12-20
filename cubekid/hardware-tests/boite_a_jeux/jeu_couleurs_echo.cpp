@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "les couleurs en echo". The box lights a little sequence of colours, each
@@ -114,7 +115,7 @@ void Draw(int lit, const char* label) {
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(canvas.color565(40, 40, 60));
     canvas.drawString(label, kW / 2, kH / 2);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- The game ---------------------------------------------------------------------------------

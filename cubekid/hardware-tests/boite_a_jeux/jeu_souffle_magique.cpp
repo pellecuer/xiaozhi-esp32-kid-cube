@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le souffle magique". A birthday cake with six candles. Keep a finger on
@@ -211,7 +212,7 @@ void DrawScene(uint32_t now, bool listening) {
     canvas.setTextSize(2);
     const char* hint = flowers ? "Touche pour rallumer" : listening ? "Souffle !" : "Doigt sur l'ecran, et souffle";
     canvas.drawString(hint, kW / 2, 8);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 }  // namespace

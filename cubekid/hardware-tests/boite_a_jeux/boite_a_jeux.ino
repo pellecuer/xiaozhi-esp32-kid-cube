@@ -3,8 +3,8 @@
 //
 // The menu shows one big card per game; arrows or a swipe turn the page (a short 3D page turn).
 // Touch the card: the box restarts straight into the game (each game starts clean).
-// Back to the menu: hold the small house in the top-left corner for one second (a ring fills up), or a
-// short press on the power button (left side). Any restart also comes back to the menu.
+// Back to the menu: touch the small house in the top-left corner, then "Oui"; or a short press on the
+// power button (left side). Any restart also comes back to the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
@@ -14,6 +14,7 @@
 #include <M5Unified.h>
 #include <Preferences.h>
 
+#include "boite.h"
 #include "jeux.h"
 
 namespace {
@@ -21,7 +22,6 @@ namespace {
 constexpr int kW = 320, kH = 240;
 
 int current = -1;  // game running, -1 = menu
-uint32_t corner_since = 0;
 
 int ReadChoice() {
     Preferences prefs;
@@ -70,7 +70,7 @@ const Rect kCard = {kCardX, kCardY, kCardW, kCardH};
 const Rect kPrev = {0, 30, kCardX, 200};
 const Rect kNext = {kCardX + kCardW, 30, kW - kCardX - kCardW, 200};
 constexpr uint16_t kKey = 0x0120;  // "transparent" colour around the rounded card
-constexpr uint32_t kTurnMs = 420;
+constexpr uint32_t kTurnMs = 900;
 
 int shown = 0;  // game on the card
 
@@ -227,38 +227,71 @@ void MenuLoop() {
     delay(10);
 }
 
-// Inside a game: a small house in the top-left corner leads back to the menu. The council chose a
-// visible button (the parent could not find the way out) that must be held for one second, with a
-// ring that fills up, so a stray touch in the middle of a game does not end it (child, designer).
-// A short press on the power button does the same.
-constexpr int kHomeX = 18, kHomeY = 18, kHomeR = 15;
-constexpr uint32_t kHoldMs = 1000;
+// Inside a game: a small house in the top-left corner leads back to the menu. A tap on it asks
+// "Revenir au menu ?" with two big answers, so a stray touch in the middle of a game does not end it
+// (council, after the parent found the 1-second hold too hard). It is drawn into each frame of the
+// game before the frame is shown (BoxPush), so it does not flicker. A short press on the power
+// button also goes back to the menu.
+constexpr int kHomeX = 20, kHomeY = 20, kHomeR = 16;
+bool frames_have_home = false;  // the game shows its frames through BoxPush()
 
-void DrawHome(float held) {
+template <class T>
+void DrawHome(T& d) {
+    uint16_t ink = d.color565(235, 236, 250), bg = d.color565(40, 44, 70);
+    d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, bg);
+    d.fillTriangle(kHomeX - 9, kHomeY - 1, kHomeX + 9, kHomeY - 1, kHomeX, kHomeY - 10, ink);  // roof
+    d.fillRect(kHomeX - 6, kHomeY - 1, 12, 9, ink);                                             // walls
+    d.fillRect(kHomeX - 2, kHomeY + 3, 4, 5, bg);                                               // door
+}
+
+void Ask() {
     auto& d = M5.Display;
-    uint16_t ink = d.color565(235, 236, 250);
-    d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, d.color565(40, 44, 70));
-    d.fillTriangle(kHomeX - 8, kHomeY - 1, kHomeX + 8, kHomeY - 1, kHomeX, kHomeY - 9, ink);  // roof
-    d.fillRect(kHomeX - 6, kHomeY - 1, 12, 9, ink);                                            // walls
-    d.fillRect(kHomeX - 2, kHomeY + 3, 4, 5, d.color565(40, 44, 70));                        // door
-    if (held > 0) d.fillArc(kHomeX, kHomeY, kHomeR + 3, kHomeR, -90, -90 + 360 * min(1.0f, held), d.color565(120, 220, 150));
+    const int x = 40, y = 50, w = 240, h = 140;
+    const Rect yes = {x + 16, y + 74, 96, 48}, no = {x + w - 112, y + 74, 96, 48};
+    d.fillSmoothRoundRect(x, y, w, h, 18, d.color565(34, 37, 58));
+    d.setFont(&fonts::efontJA_16_b);
+    d.setTextSize(1);
+    d.setTextDatum(middle_center);
+    d.setTextColor(TFT_WHITE);
+    d.drawString("Revenir au menu ?", x + w / 2, y + 36);
+    d.fillSmoothRoundRect(yes.x, yes.y, yes.w, yes.h, 16, d.color565(60, 140, 90));
+    d.fillSmoothRoundRect(no.x, no.y, no.w, no.h, 16, d.color565(70, 76, 110));
+    d.drawString("Oui", yes.x + yes.w / 2, yes.y + yes.h / 2 + 1);
+    d.drawString("Non", no.x + no.w / 2, no.y + no.h / 2 + 1);
+    bool was_down = true;  // wait for the finger of the tap on the house to lift first
+    for (;;) {
+        M5.update();
+        bool down = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
+        if (down && !was_down) {
+            auto t = M5.Touch.getDetail(0);
+            if (yes.Hit(t.x, t.y)) ESP.restart();  // the menu comes back after the restart
+            if (no.Hit(t.x, t.y)) {
+                d.fillScreen(TFT_BLACK);  // the game draws its next frame over it
+                return;
+            }
+        }
+        was_down = down;
+        if (M5.BtnPWR.wasClicked()) ESP.restart();
+        delay(10);
+    }
 }
 
 void CheckBackToMenu() {
-    bool on_home = false;
+    if (!frames_have_home) DrawHome(M5.Display);  // games that draw straight on the screen
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        on_home = t.isPressed() && t.x < 44 && t.y < 44;
+        if (t.wasPressed() && t.x < 48 && t.y < 48) Ask();
     }
-    uint32_t now = millis();
-    if (!on_home) corner_since = 0;
-    else if (corner_since == 0) corner_since = now ? now : 1;
-    float held = corner_since ? (now - corner_since) / float(kHoldMs) : 0;
-    DrawHome(held);  // drawn after each frame of the game, so it stays on top
-    if (M5.BtnPWR.wasClicked() || held >= 1) ESP.restart();  // the menu comes back after the restart
+    if (M5.BtnPWR.wasClicked()) ESP.restart();
 }
 
 }  // namespace
+
+void BoxPush(LGFX_Sprite& frame) {
+    frames_have_home = true;
+    DrawHome(frame);
+    frame.pushSprite(0, 0);
+}
 
 void setup() {
     current = ReadChoice();

@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le nombre mystere". The box shows a number to find and a few small
@@ -482,7 +483,7 @@ void Draw(uint32_t now) {
         }
     }
 
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- Actions ----------------------------------------------------------------------------------

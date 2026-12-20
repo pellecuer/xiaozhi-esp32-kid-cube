@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "la toupie". Lay the box flat on the table and spin it. The gyroscope
@@ -105,7 +106,7 @@ void DrawSpiral(float angle, float spin01, uint16_t hue_shift) {
     }
     canvas.fillSmoothCircle(kCx, kCy, 16, canvas.color565(250, 250, 255));
     canvas.fillSmoothCircle(kCx, kCy, 10, Hsv565(hue_shift, 200, 255));
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- Spin tracking ----------------------------------------------------------------------------

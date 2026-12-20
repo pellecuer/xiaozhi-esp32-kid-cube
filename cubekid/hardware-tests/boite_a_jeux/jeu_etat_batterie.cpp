@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid hardware test: battery state. Shows, once a second, whether a battery is found, its
@@ -102,7 +103,7 @@ void Draw(int level, int mv, int vbus_mv, int charge, int ma, uint32_t now) {
     canvas.drawString(buf, kW / 2, 200);
     snprintf(buf, sizeof(buf), "Courant %d mA", ma);
     canvas.drawString(buf, kW / 2, 222);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
     ShowStrip(mv < 2500 ? -1 : level, charging, now);
 }
 

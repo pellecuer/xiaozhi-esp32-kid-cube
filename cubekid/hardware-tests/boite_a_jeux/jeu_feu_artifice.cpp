@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le feu d'artifice". Touch the night sky on the screen: a rocket whistles up
@@ -251,7 +252,7 @@ void DrawFrame(uint32_t now) {
         float twinkle = s.life < 0.3f && random(100) < 30 ? 0.4f : 1.0f;
         canvas.fillSmoothCircle(s.x, s.y, 0.8f + 1.6f * s.life, Hsv565(s.hue, uint8_t(160 + 90 * (1 - s.life)), uint8_t(255 * min(1.0f, s.life * 1.4f) * twinkle)));
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 uint32_t last_shake = 0;

@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le ciel magique". Switch the light off, or cover the top of the box with
@@ -154,7 +155,7 @@ void DrawScene(float night, float constellation, uint32_t now) {
         canvas.drawFastVLine(x, h1, kH - h1, Mix565(90, 160, 80, 15, 25, 35, night));
         canvas.drawFastVLine(x, h2, kH - h2, Mix565(60, 125, 60, 8, 14, 22, night));
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- Day and night ----------------------------------------------------------------------------

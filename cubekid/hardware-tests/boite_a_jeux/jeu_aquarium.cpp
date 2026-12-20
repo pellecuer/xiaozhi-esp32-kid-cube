@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "l'aquarium". Colourful fish swim on the screen and come to the finger
@@ -180,7 +181,7 @@ void DrawScene(uint32_t now, float tilt_x, float tilt_y) {
         canvas.fillSmoothCircle(b.x - b.r / 3, b.y - b.r / 3, max(1.0f, b.r / 4), TFT_WHITE);
     }
     for (auto& f : fish) DrawFish(f);
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 void SpawnBubble(float x, float y) {

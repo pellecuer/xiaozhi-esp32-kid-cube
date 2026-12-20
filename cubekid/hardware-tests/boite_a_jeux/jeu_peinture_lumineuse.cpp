@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "la peinture lumineuse". Draw with a finger on the screen: the brush
@@ -223,7 +224,7 @@ void jeu_peinture_lumineuse_loop() {
     }
 
     if (dirty) {
-        paper.pushSprite(0, 0);
+        BoxPush(paper);
         dirty = false;
     }
     delay(10);

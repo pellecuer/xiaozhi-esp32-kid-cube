@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "le piano lumineux". Eight keys on the screen, from do to the next do, each
@@ -152,7 +153,7 @@ void Draw(const bool* down, int guide, const char* message, uint32_t now) {
         canvas.drawString(kNames[k], x + kKeyW / 2, y + kKeyH - 26);
         if (k == guide) canvas.fillSmoothCircle(x + kKeyW / 2, y + 70, 7, TFT_WHITE);  // "play me"
     }
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // ---- Game --------------------------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 // python3 generer.py again.
 
 #include <Arduino.h>
+#include "boite.h"
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
 // CubeKid, just for fun: "la bille qui roule". Tilt the box and a coloured marble rolls on the
@@ -183,7 +184,7 @@ void DrawScreen(uint32_t now) {
     }
     canvas.fillCircle(bx, by, kRadius, Rgb565FromHue(ball_hue, 230, 255));
     canvas.fillCircle(bx - 4, by - 5, 4, TFT_WHITE);  // little highlight
-    canvas.pushSprite(0, 0);
+    BoxPush(canvas);
 }
 
 // The more the box leans, the harder the marble is pushed: a slight tilt rolls it slowly, a steep
