@@ -1,20 +1,24 @@
 // CubeKid, just for fun: "le dessin magique". The child draws on the screen with a finger; after a
 // short pause the box reads the drawing, without any AI and without network:
-//   - a calculation written in full, like "3 + 4 = 7": if it is right, it shines in green with a
-//     little tune; if not, the box shows it as it read it and offers dots to count again, kindly
-//     (no mark, no score). The box never gives the result itself: "3 + 4 =" alone asks the child to
-//     write it.
+//   - a question like "3 + 4 =": it moves to a small line at the top, "3 + 4 = ?", and the child
+//     writes the answer underneath. Right: the line turns green, a green wave runs on the LEDs, a
+//     little tune plays. Not right: a soft orange glow (never red), the box says what it read and
+//     shows dots to count again; she simply writes again. No mark, no score, no limit. The box never
+//     gives the result. A calculation written in full ("3 + 4 = 7") works too.
 //   - a shape: heart (pulses in pink), star (twinkles), sun (rays turn), moon (with stars), house
 //     (the window lights up), fish (swims away), smiley (blinks).
+// "Mon ecriture": the child writes each digit and sign once; the box keeps these as extra models
+// (in its own flash only), so it reads her handwriting better. Do it again to replace them.
+// "Nouveau" (top right) starts again; shaking the box does the same, as a bonus.
 // Recognition: the "$P point-cloud recognizer" (Vatavu, Anthony, Wobbrock, 2012) with templates
 // written below as lines and arcs; strokes are grouped into symbols by their horizontal overlap.
 //
-// Touch the bin (top right) to start again; a new drawing after a result also starts again.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries.
 // Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
 #include <Adafruit_NeoPixel.h>
 #include <M5Unified.h>
+#include <Preferences.h>
 
 namespace {
 
@@ -117,7 +121,7 @@ float CloudDistance(const Cloud& a, const Cloud& b, int start) {
 }
 
 float GreedyMatch(const Cloud& a, const Cloud& b) {
-    const int step = 5;  // floor(kCloud ^ 0.5)
+    const int step = 5;  // about kCloud ^ 0.5
     float best = 1e9f;
     for (int i = 0; i < kCloud; i += step) best = min(best, min(CloudDistance(a, b, i), CloudDistance(b, a, i)));
     return best;
@@ -140,7 +144,7 @@ struct Template {
     uint8_t sym;
     Cloud cloud;
 };
-constexpr int kMaxTemplates = 48;
+constexpr int kMaxTemplates = 64;
 Template templates[kMaxTemplates];
 int template_count = 0;
 
@@ -197,10 +201,13 @@ void BuildTemplates() {
     { TBegin(); const float f[] = {0.25f, 0.25f, 0.5f, 0, 0.5f, 1}; TPoly(f, 3); TAdd(k1); }
     TBegin(); TArc(0.5f, 0.3f, 0.32f, 0.3f, -170, 20, false); { const float t[] = {0.78f, 0.45f, 0.15f, 1, 0.88f, 1}; TPoly(t, 3); } TAdd(k2);
     TBegin(); TArc(0.48f, 0.26f, 0.3f, 0.26f, -150, 90, false); TArc(0.48f, 0.74f, 0.34f, 0.26f, -90, 150); TAdd(k3);
+    TBegin(); TArc(0.5f, 0.25f, 0.3f, 0.25f, -165, 90, false); TArc(0.5f, 0.75f, 0.3f, 0.25f, -90, 165); TAdd(k3);
+    { TBegin(); const float a[] = {0.15f, 0, 0.85f, 0, 0.45f, 0.4f}; TPoly(a, 3, false); TArc(0.48f, 0.7f, 0.34f, 0.3f, -100, 150); TAdd(k3); }
     { TBegin(); const float a[] = {0.62f, 0, 0.1f, 0.68f, 0.92f, 0.68f}; TPoly(a, 3); TLine(0.68f, 0.3f, 0.68f, 1); TAdd(k4); }
     { TBegin(); const float a[] = {0.2f, 0, 0.15f, 0.62f, 0.9f, 0.62f}; TPoly(a, 3); TLine(0.68f, 0, 0.68f, 1); TAdd(k4); }
     { TBegin(); const float a[] = {0.82f, 0, 0.25f, 0, 0.2f, 0.45f}; TPoly(a, 3, false); TArc(0.5f, 0.7f, 0.33f, 0.3f, -130, 150); TAdd(k5); }
     { TBegin(); TLine(0.25f, 0, 0.82f, 0); const float a[] = {0.25f, 0, 0.2f, 0.45f}; TPoly(a, 2, false); TArc(0.5f, 0.7f, 0.33f, 0.3f, -130, 150); TAdd(k5); }
+    { TBegin(); const float a[] = {0.85f, 0.02f, 0.3f, 0.02f, 0.22f, 0.42f}; TPoly(a, 3, false); TArc(0.52f, 0.68f, 0.32f, 0.3f, -150, 150); TAdd(k5); }
     TBegin(); TArc(0.58f, 0.62f, 0.42f, 0.62f, -70, -180, false); TArc(0.5f, 0.72f, 0.34f, 0.28f, 180, -180); TAdd(k6);
     { TBegin(); const float a[] = {0.1f, 0, 0.9f, 0, 0.4f, 1}; TPoly(a, 3); TAdd(k7); }
     { TBegin(); const float a[] = {0.1f, 0, 0.9f, 0, 0.4f, 1}; TPoly(a, 3); TLine(0.3f, 0.5f, 0.82f, 0.5f); TAdd(k7); }
@@ -236,13 +243,16 @@ struct Match {
     float dist;
 };
 
-Match Classify(const Drawing& d, const int* ids, int count, bool symbols_only) {
+enum class Only { kAll, kSymbols, kDigits };
+
+Match Classify(const Drawing& d, const int* ids, int count, Only only) {
     Cloud c;
     MakeCloud(d, ids, count, c);
     Match best = {-1, 1e9f};
     for (int t = 0; t < template_count; ++t) {
         int s = templates[t].sym;
-        if (symbols_only && s > kEquals) continue;
+        if (only == Only::kSymbols && s > kEquals) continue;
+        if (only == Only::kDigits && s > k9) continue;
         float dist = GreedyMatch(c, templates[t].cloud);
         if (dist < best.dist) best = {s, dist};
     }
@@ -304,7 +314,7 @@ struct Reading {
     char text[32] = "";               // "3 + 4 = 7", as read
 };
 
-constexpr float kAccept = 2.5f;  // best $P distance accepted (tuned on the PC test)
+constexpr float kAccept = 2.6f;  // best $P distance accepted (tuned on the PC test)
 
 Reading Read(const Drawing& d) {
     Reading r;
@@ -317,7 +327,7 @@ Reading Read(const Drawing& d) {
         int syms[kMaxStrokes];
         bool ok = true, has_op = false;
         for (int g = 0; g < n && ok; ++g) {
-            Match m = Classify(d, groups[g].ids, groups[g].count, true);
+            Match m = Classify(d, groups[g].ids, groups[g].count, Only::kSymbols);
             if (m.dist > kAccept) ok = false;
             syms[g] = m.sym;
             if (IsOperator(m.sym)) has_op = true;
@@ -354,7 +364,7 @@ Reading Read(const Drawing& d) {
     // Otherwise the whole drawing is one thing: a shape, or a single digit.
     int all[kMaxStrokes];
     for (int s = 0; s < d.strokes; ++s) all[s] = s;
-    Match m = Classify(d, all, d.strokes, false);
+    Match m = Classify(d, all, d.strokes, Only::kAll);
     if (m.sym < 0 || m.dist > kAccept) {
         r.kind = Kind::kUnknown;
     } else if (m.sym >= kHeart) {
@@ -367,6 +377,34 @@ Reading Read(const Drawing& d) {
         r.kind = Kind::kUnknown;
     }
     return r;
+}
+
+// The answer written under a question: digits only. Returns -1 if it cannot be read.
+int ReadNumber(const Drawing& d) {
+    if (d.strokes == 0) return -1;
+    static Group groups[kMaxStrokes];
+    int n = GroupStrokes(d, groups), value = 0;
+    if (n > 3) return -1;
+    for (int g = 0; g < n; ++g) {
+        Match m = Classify(d, groups[g].ids, groups[g].count, Only::kDigits);
+        if (m.sym < 0 || m.dist > kAccept) return -1;
+        value = value * 10 + m.sym;
+    }
+    return value;
+}
+
+// Templates from the child's own writing ("Apprends mon ecriture"), one per symbol, added after the
+// built-in ones; learning a symbol again replaces its own template.
+int own_slot[kEquals + 1] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+
+void SetOwnTemplate(uint8_t sym, const Cloud& cloud) {
+    if (sym > kEquals) return;
+    if (own_slot[sym] >= 0) {
+        templates[own_slot[sym]].cloud = cloud;
+    } else if (template_count < kMaxTemplates) {
+        own_slot[sym] = template_count;
+        templates[template_count++] = {sym, cloud};
+    }
 }
 
 // ==== Box side: sound, LEDs, screen ================================================================== //BOX
@@ -445,13 +483,6 @@ void DrawInk(uint16_t col, float width) {
         for (int i = a + 1; i < b; ++i)
             canvas.drawWedgeLine(drawing->pts[i - 1].x, drawing->pts[i - 1].y, drawing->pts[i].x, drawing->pts[i].y, width, width, col);
     }
-}
-
-void DrawBin() {
-    uint16_t c = canvas.color565(150, 155, 185);
-    canvas.fillSmoothRoundRect(286, 10, 22, 4, 2, c);
-    canvas.fillSmoothRoundRect(293, 6, 8, 5, 2, c);
-    canvas.fillSmoothRoundRect(289, 16, 16, 18, 3, c);
 }
 
 void Caption(const char* line, uint16_t col, int y = 222) {
@@ -591,108 +622,231 @@ const char* const kShapeName[] = {"Un c\xC5\x93ur !", "Une \xC3\xA9toile !", "Un
 const uint8_t kShapeRgb[][3] = {{250, 120, 170}, {250, 210, 80}, {250, 190, 60}, {200, 200, 255},
                                 {250, 180, 90}, {250, 150, 70}, {250, 210, 80}};
 
+
 // ---- Game state ----------------------------------------------------------------------------------
+//
+//  kFree      the child draws: a shape, a full calculation "3 + 4 = 7", or a question "3 + 4 ="
+//  kAnswer    the question stays on a small line at the top ("3 + 4 = ?"); the child writes the answer below
+//  kRight     the calculation is right: green line, green LEDs, little tune
+//  kShape     a shape comes alive
+//  kLearn     "Apprends mon ecriture": the child writes each digit and sign once
 
-enum class Phase { kDrawing, kResult };
-Phase phase = Phase::kDrawing;
-Reading reading;
-uint32_t last_up = 0, result_at = 0;
-bool finger_down = false;
-bool ignore_touch = false;  // until the finger is lifted (after the bin, or a touch that ends a result)
+enum class Phase { kFree, kAnswer, kRight, kShape, kLearn };
+Phase phase = Phase::kFree;
+Reading question;          // the calculation being worked on
+int last_answer = -1;      // the last answer read, when it was not right
+int shape = -1;
+uint32_t phase_at = 0, last_up = 0, flash_until = 0;
+bool finger_down = false, ignore_touch = false;
+char note[64] = "";        // one short line under the question
+int learn_index = 0;       // symbol being learned
+Preferences prefs;
 
-void ClearDrawing() {
+const char* OpText(int op) { return op == kPlus ? "+" : op == kMinus ? "-" : "\xC3\x97"; }
+int Truth(const Reading& r) { return r.op == kPlus ? r.a + r.b : r.op == kMinus ? r.a - r.b : r.a * r.b; }
+
+void ClearInk() {
     drawing->strokes = 0;
     drawing->n = 0;
     drawing->start[0] = 0;
-    phase = Phase::kDrawing;
 }
 
-void ShowResult(uint32_t now) {
-    reading = Read(*drawing);
-    phase = Phase::kResult;
-    result_at = now;
-    switch (reading.kind) {
-        case Kind::kCalcRight:
-            for (int i = 0; i < 4; ++i) PlayLater(now + i * 120, snd_notes[i]);
+void GoFree() {
+    ClearInk();
+    phase = Phase::kFree;
+    note[0] = 0;
+}
+
+void LoadOwnTemplates() {
+    prefs.begin("dessin", false);
+    for (int sym = 0; sym <= kEquals; ++sym) {
+        char key[6];
+        snprintf(key, sizeof(key), "t%d", sym);
+        Cloud c;
+        if (prefs.getBytes(key, &c, sizeof(c)) == sizeof(c)) SetOwnTemplate(sym, c);
+    }
+}
+
+void Right(uint32_t now) {
+    phase = Phase::kRight;
+    phase_at = now;
+    for (int i = 0; i < 4; ++i) PlayLater(now + i * 120, snd_notes[i]);
+}
+
+void AskAnswer(uint32_t now, int wrong) {
+    phase = Phase::kAnswer;
+    phase_at = now;
+    last_answer = wrong;
+    ClearInk();
+    if (wrong >= 0) {
+        flash_until = now + 1500;  // a soft orange glow, never red
+        Play(snd_soft);
+        snprintf(note, sizeof(note), "J'ai lu %d. Recompte avec les points !", wrong);
+    } else {
+        snprintf(note, sizeof(note), "\xC3\x89" "cris le r\xC3\xA9sultat en dessous");
+    }
+}
+
+// The child lifted her finger for a moment: read what she wrote.
+void OnPause(uint32_t now) {
+    switch (phase) {
+        case Phase::kFree: {
+            Reading r = Read(*drawing);
+            if (r.kind == Kind::kCalcRight) {
+                question = r;
+                Right(now);
+            } else if (r.kind == Kind::kCalcWrong) {
+                question = r;
+                AskAnswer(now, r.c);
+            } else if (r.kind == Kind::kCalcNoResult) {
+                question = r;
+                AskAnswer(now, -1);
+            } else if (r.kind == Kind::kShape) {
+                shape = r.shape;
+                phase = Phase::kShape;
+                phase_at = now;
+                PlayLater(now, snd_notes[2]);
+                PlayLater(now + 150, snd_notes[4]);
+            } else {
+                Play(snd_soft);
+                snprintf(note, sizeof(note), "Je ne reconnais pas, essaie plus grand");
+                ClearInk();
+            }
             break;
-        case Kind::kShape:
-            PlayLater(now, snd_notes[2]);
-            PlayLater(now + 150, snd_notes[4]);
+        }
+        case Phase::kAnswer: {
+            int v = ReadNumber(*drawing);
+            if (v < 0) {
+                Play(snd_soft);
+                snprintf(note, sizeof(note), "Je n'ai pas bien lu, r\xC3\xA9" "\xC3\xA9" "cris plus grand");
+                ClearInk();
+            } else if (v == Truth(question)) {
+                question.c = v;
+                Right(now);
+            } else {
+                AskAnswer(now, v);
+            }
             break;
-        case Kind::kDigit:
-            PlayLater(now, snd_notes[1]);
+        }
+        case Phase::kLearn: {
+            int all[kMaxStrokes];
+            for (int k = 0; k < drawing->strokes; ++k) all[k] = k;
+            Cloud c;
+            MakeCloud(*drawing, all, drawing->strokes, c);
+            SetOwnTemplate(learn_index, c);
+            char key[6];
+            snprintf(key, sizeof(key), "t%d", learn_index);
+            prefs.putBytes(key, &c, sizeof(c));
+            Play(snd_notes[learn_index % 5]);
+            ClearInk();
+            if (++learn_index > kEquals) {
+                GoFree();
+                snprintf(note, sizeof(note), "Merci ! Je connais ton \xC3\xA9" "criture.");
+            }
             break;
+        }
         default:
-            Play(snd_soft);
             break;
     }
+}
+
+// ---- Screen ----------------------------------------------------------------------------------------
+
+struct Rect {
+    int x, y, w, h;
+    bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+};
+
+const Rect kNewButton = {236, 4, 80, 30};
+const Rect kLearnButton = {4, 4, 112, 30};
+
+void Button(const Rect& b, const char* label) {
+    canvas.fillSmoothRoundRect(b.x, b.y, b.w, b.h, 15, canvas.color565(55, 60, 90));
+    canvas.setFont(&fonts::efontJA_12);
+    canvas.setTextDatum(middle_center);
+    canvas.setTextColor(canvas.color565(210, 212, 235));
+    canvas.drawString(label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+}
+
+// The question line at the top: "3 + 4 = ?" or, when right, "3 + 4 = 7".
+void QuestionLine(bool right, float glow) {
+    char buf[32];
+    if (right)
+        snprintf(buf, sizeof(buf), "%d %s %d = %d", question.a, OpText(question.op), question.b, question.c);
+    else
+        snprintf(buf, sizeof(buf), "%d %s %d = ?", question.a, OpText(question.op), question.b);
+    canvas.setFont(kText);
+    canvas.setTextSize(1.6f);
+    canvas.setTextDatum(middle_center);
+    canvas.setTextColor(right ? canvas.color565(120 + 60 * glow, 240, 150) : canvas.color565(240, 240, 250));
+    canvas.drawString(buf, 118, 20);
+    canvas.setTextSize(1);
 }
 
 void Render(uint32_t now) {
     canvas.fillScreen(kBg);
-    float t = (now - result_at) / 1000.0f;
-    char buf[48];
-    if (phase == Phase::kDrawing) {
-        DrawInk(canvas.color565(240, 240, 250), 3.2f);
-        if (drawing->strokes == 0) Caption("Dessine ou \xC3\xA9" "cris un calcul", canvas.color565(130, 135, 165), 120);
-        ShowLeds(10, 12, 30, 1);
-    } else {
-        switch (reading.kind) {
-            case Kind::kCalcRight: {
-                float k = 0.6f + 0.4f * sinf(t * 5);
-                DrawInk(canvas.color565(60, 120 + 60 * k, 80), 7.0f);  // green glow under the ink
-                DrawInk(canvas.color565(170, 255, 190), 3.2f);
-                for (int i = 0; i < 10; ++i) {
-                    float a = i * 0.63f + t, rr = 40 + fmodf(t * 60 + i * 23, 120);
-                    canvas.fillSmoothCircle(kW / 2 + rr * cosf(a), 110 + rr * 0.6f * sinf(a), 2.5f, canvas.color565(200, 255, 210));
-                }
-                snprintf(buf, sizeof(buf), "%s  Bravo !", reading.text);
-                Caption(buf, canvas.color565(150, 240, 170));
-                ShowLeds(30, 200, 80, k);
-                break;
+    float t = (now - phase_at) / 1000.0f;
+    switch (phase) {
+        case Phase::kFree:
+            DrawInk(canvas.color565(240, 240, 250), 3.2f);
+            if (drawing->strokes == 0) {
+                Caption(note[0] ? note : "Dessine, ou \xC3\xA9" "cris un calcul : 2 + 3 =", canvas.color565(150, 155, 185), 128);
+                Button(kLearnButton, "Mon \xC3\xA9" "criture");
             }
-            case Kind::kCalcWrong:
-                DrawDots(reading);
-                snprintf(buf, sizeof(buf), "J'ai lu %s", reading.text);
-                Caption(buf, canvas.color565(250, 200, 120), 30);
-                Caption("Recompte doucement avec les points", canvas.color565(220, 220, 235));
-                ShowLeds(200, 120, 30, 0.6f + 0.2f * sinf(t * 2));
-                break;
-            case Kind::kCalcNoResult:
-                DrawInk(canvas.color565(240, 240, 250), 3.2f);
-                snprintf(buf, sizeof(buf), "%s ? \xC3\x80 toi d'\xC3\xA9" "crire le r\xC3\xA9sultat", reading.text);
-                Caption(buf, canvas.color565(220, 220, 235));
-                ShowLeds(90, 130, 220, 0.7f);
-                break;
-            case Kind::kShape: {
-                int i = reading.shape - kHeart;
-                AnimateShape(reading.shape, t);
-                Caption(kShapeName[i], canvas.color565(240, 240, 250));
-                float pulse = reading.shape == kHeart ? 0.6f + 0.4f * max(0.0f, sinf(t * 7.0f)) : 0.7f + 0.3f * sinf(t * 3);
-                ShowLeds(kShapeRgb[i][0], kShapeRgb[i][1], kShapeRgb[i][2], pulse);
-                break;
+            ShowLeds(10, 12, 30, 1);
+            break;
+        case Phase::kAnswer: {
+            QuestionLine(false, 0);
+            canvas.drawFastHLine(12, 40, 296, canvas.color565(60, 64, 96));
+            if (last_answer >= 0) DrawDots(question);
+            DrawInk(canvas.color565(240, 240, 250), 3.2f);
+            if (drawing->strokes == 0) Caption(note, canvas.color565(220, 220, 235));
+            if (int32_t(flash_until - now) > 0)
+                ShowLeds(220, 120, 30, 0.3f + 0.4f * float(flash_until - now) / 1500);  // soft orange, fading
+            else
+                ShowLeds(30, 50, 120, 0.6f);
+            break;
+        }
+        case Phase::kRight: {
+            float k = 0.5f + 0.5f * sinf(t * 5);
+            QuestionLine(true, k);
+            for (int i = 0; i < 14; ++i) {
+                float a = i * 0.45f + t, rr = 30 + fmodf(t * 70 + i * 19, 150);
+                canvas.fillSmoothCircle(kW / 2 + rr * cosf(a), 135 + rr * 0.6f * sinf(a), 2.5f, canvas.color565(190, 255, 205));
             }
-            case Kind::kDigit: {
-                float k = 1 + 0.08f * sinf(t * 4);
-                canvas.setFont(&fonts::FreeSansBold24pt7b);
-                canvas.setTextDatum(middle_center);
-                canvas.setTextColor(canvas.color565(250, 210, 90));
-                canvas.setTextSize(2 * k);
-                canvas.drawNumber(reading.a, kW / 2, 110);
-                canvas.setTextSize(1);
-                snprintf(buf, sizeof(buf), "Un beau %d !", reading.a);
-                Caption(buf, canvas.color565(240, 240, 250));
-                ShowLeds(200, 160, 40, 0.7f);
-                break;
+            Caption("Bravo, c'est juste !", canvas.color565(150, 240, 170), 135);
+            // A green wave runs along the strip.
+            for (uint16_t i = 0; i < kLedCount; ++i) {
+                float w = 0.5f + 0.5f * sinf(t * 8 - i * 0.5f);
+                uint32_t c = Adafruit_NeoPixel::Color(uint8_t(20 * w), uint8_t(40 + 180 * w), uint8_t(60 * w));
+                for (auto& s : strips) s.setPixelColor(i, c);
             }
-            default:
-                DrawInk(canvas.color565(170, 170, 190), 3.2f);
-                Caption("Je ne reconnais pas, essaie plus grand", canvas.color565(220, 220, 235));
-                ShowLeds(40, 40, 80, 0.7f);
-                break;
+            for (auto& s : strips) s.show();
+            break;
+        }
+        case Phase::kShape: {
+            int i = shape - kHeart;
+            AnimateShape(shape, t);
+            Caption(kShapeName[i], canvas.color565(240, 240, 250));
+            float pulse = shape == kHeart ? 0.6f + 0.4f * max(0.0f, sinf(t * 7.0f)) : 0.7f + 0.3f * sinf(t * 3);
+            ShowLeds(kShapeRgb[i][0], kShapeRgb[i][1], kShapeRgb[i][2], pulse);
+            break;
+        }
+        case Phase::kLearn: {
+            char buf[40];
+            const char* names[] = {"un 0", "un 1", "un 2", "un 3", "un 4", "un 5", "un 6", "un 7", "un 8", "un 9",
+                                   "un +", "un -", "un \xC3\x97", "un ="};
+            snprintf(buf, sizeof(buf), "\xC3\x89" "cris %s, bien grand", names[learn_index]);
+            canvas.setFont(kText);
+            canvas.setTextDatum(middle_center);
+            canvas.setTextColor(canvas.color565(250, 210, 120));
+            canvas.drawString(buf, 118, 20);
+            DrawInk(canvas.color565(240, 240, 250), 3.2f);
+            ShowLeds(60, 40, 120, 0.6f);
+            break;
         }
     }
-    DrawBin();
+    Button(kNewButton, "Nouveau");
     canvas.pushSprite(0, 0);
 }
 
@@ -722,7 +876,8 @@ void setup() {
         while (true) delay(1000);
     }
     BuildTemplates();
-    ClearDrawing();
+    LoadOwnTemplates();
+    GoFree();
 }
 
 void loop() {
@@ -730,27 +885,44 @@ void loop() {
     uint32_t now = millis();
     RunQueue(now);
 
+    // "Nouveau" on the screen; shaking the box does the same (a bonus, the button is the main way).
+    float ax = 0, ay = 0, az = 0;
+    M5.Imu.getAccel(&ax, &ay, &az);
+    bool shaken = sqrtf(ax * ax + ay * ay + az * az) > 2.4f && now - phase_at > 800;
+
     bool pressed = false;
     int tx = 0, ty = 0;
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
         pressed = t.isPressed();
         tx = t.x, ty = t.y;
-        if (t.wasPressed() && tx > 276 && ty < 44) {  // the bin
-            Play(snd_soft);
-            ClearDrawing();
-            finger_down = false;
+        if (t.wasPressed() && kNewButton.Hit(tx, ty)) {
+            shaken = true;
             ignore_touch = true;
-        } else if (t.wasPressed() && phase == Phase::kResult) {  // a touch ends the result
-            ClearDrawing();
+        } else if (t.wasPressed() && phase == Phase::kFree && drawing->strokes == 0 && kLearnButton.Hit(tx, ty)) {
+            phase = Phase::kLearn;
+            learn_index = 0;
+            ClearInk();
+            ignore_touch = true;
+        } else if (t.wasPressed() && (phase == Phase::kRight || phase == Phase::kShape)) {
+            GoFree();  // a touch after a result starts a new drawing
             ignore_touch = true;
         }
     }
+    if (shaken) {
+        Play(snd_soft);
+        GoFree();
+        phase_at = now;
+        finger_down = false;
+    }
     if (!pressed) ignore_touch = false;
     if (ignore_touch) pressed = false;
+    // Under a question or while learning, the top line is not for writing.
+    if (pressed && (phase == Phase::kAnswer || phase == Phase::kLearn) && ty < 44) pressed = false;
 
     if (pressed) {
-        if (!finger_down) {                           // new stroke
+        note[0] = 0;
+        if (!finger_down) {  // new stroke
             finger_down = true;
             if (drawing->strokes >= kMaxStrokes) drawing->strokes = kMaxStrokes - 1;
             drawing->start[drawing->strokes] = drawing->n;
@@ -770,9 +942,10 @@ void loop() {
         last_up = now;
     }
 
-    // Read the drawing after a short pause without touching.
-    if (phase == Phase::kDrawing && !finger_down && drawing->strokes > 0 && now - last_up > 1300) ShowResult(now);
-    if (phase == Phase::kResult && now - result_at > 12000) ClearDrawing();
+    if (!finger_down && drawing->strokes > 0 && now - last_up > 1300 &&
+        (phase == Phase::kFree || phase == Phase::kAnswer || phase == Phase::kLearn))
+        OnPause(now);
+    if ((phase == Phase::kRight || phase == Phase::kShape) && now - phase_at > 15000) GoFree();
 
     Render(now);
     delay(10);
