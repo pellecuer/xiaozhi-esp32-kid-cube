@@ -1,10 +1,10 @@
 // CubeKid, "la boite a jeux": every game that runs on the CoreS3 alone (no arcade buttons), behind
 // one touch menu, so they can all be tried without uploading each one.
 //
-// The menu shows one big card per game; arrows or a swipe turn the page (a short 3D page turn).
-// Touch the card: the box restarts straight into the game (each game starts clean).
-// Back to the menu: touch the small house in the top-left corner, then "Oui"; or a short press on the
-// power button (left side). Any restart also comes back to the menu.
+// The menu shows one big card per game. Keep a finger on the card to play (a ring fills up), touch
+// it twice quickly for the next game (a short 3D page turn); a swipe also turns the page.
+// Back to the menu: two quick touches on the small house in the top-left corner, or a short press on
+// the power button (left side). Leaving a game restarts the box, which always opens on the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
@@ -23,16 +23,7 @@ constexpr int kW = 320, kH = 240;
 
 int current = -1;  // game running, -1 = menu
 
-int ReadChoice() {
-    Preferences prefs;
-    prefs.begin("boite_jeux", false);
-    int choice = prefs.getInt("jeu", -1);
-    prefs.putInt("jeu", -1);  // next restart, whatever its cause, goes back to the menu
-    prefs.end();
-    return (choice >= 0 && choice < kGameCount) ? choice : -1;
-}
-
-// The game's colour and name, full screen: before the restart and again right after it.
+// The game's colour and name, full screen, while the game gets ready.
 void Splash(int i) {
     const Game& g = kGames[i];
     M5.Display.fillScreen(M5.Display.color565(g.r, g.g, g.b));
@@ -44,24 +35,30 @@ void Splash(int i) {
     M5.Display.setTextSize(1);
 }
 
-// Before the restart, the screen fills with the game's colour and its name, so the second the box
-// takes to restart is not a black screen.
+void ReleaseMenu();
+
+// Starts game i straight away, without a restart (the restart took about a second of black screen):
+// the menu's memory is given back first. Leaving a game still restarts the box, so every game
+// starts from a clean box.
 void StartGame(int i) {
-    Preferences prefs;
-    prefs.begin("boite_jeux", false);
-    prefs.putInt("jeu", i);
-    prefs.end();
     Splash(i);
-    delay(100);
-    ESP.restart();
+    while (M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed()) {  // the game starts finger up
+        M5.update();
+        delay(10);
+    }
+    ReleaseMenu();
+    current = i;
+    kGames[i].setup();
 }
 
 // ---- Menu: one big card per game, turned like the page of a book ---------------------------------
 //
 // The council's choices (20 December): one card at a time, big, in the game's colour, with its name
-// and "Touche pour jouer" (child, designer); the card fills the screen and a finger swipe turns it
-// (the parent asked to drop the arrows); a 3D page turn, no sound, no counter of games or pages
-// (mum, teacher); the box opens again on the last card seen.
+// (child, designer); the card fills the screen; a 3D page turn, no sound, no counter of games or
+// pages (mum, teacher); the box opens again on the last card seen.
+// Gestures asked by the parent (the swipe was not intuitive): keep the finger on the card to play
+// (a ring fills up, so a stray touch does not start a game), touch twice quickly for the next game.
+// A swipe still turns the page, as a bonus.
 
 LGFX_Sprite menu(&M5.Display);
 LGFX_Sprite card_a(&M5.Display), card_b(&M5.Display);  // the two pages of a turn
@@ -73,7 +70,8 @@ struct Rect {
 constexpr int kCardW = 304, kCardH = 224, kCardX = (kW - kCardW) / 2, kCardY = (kH - kCardH) / 2;
 const Rect kCard = {kCardX, kCardY, kCardW, kCardH};
 constexpr uint16_t kKey = 0x0120;  // "transparent" colour around the rounded card
-constexpr uint32_t kTurnMs = 900;
+constexpr uint32_t kTurnMs = 650;
+constexpr uint32_t kHoldToPlayMs = 700, kDoubleTapMs = 400;
 
 int shown = 0;  // game on the card
 
@@ -105,12 +103,12 @@ void PaintCard(LGFX_Sprite& c, int i) {
         if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, kCardH / 2 + 2);
     }
     c.setTextSize(1);
-    c.fillSmoothRoundRect(60, kCardH - 58, kCardW - 120, 36, 18, Shade(g, 0.62f));
+    c.fillSmoothRoundRect(44, kCardH - 62, kCardW - 88, 36, 18, Shade(g, 0.62f));
     c.setFont(&fonts::efontJA_16_b);
-    c.drawString("Touche pour jouer", kCardW / 2, kCardH - 40);
+    c.drawString("Garde le doigt pour jouer", kCardW / 2, kCardH - 44);
     c.setFont(&fonts::efontJA_12);
-    c.setTextColor(Shade(g, 0.45f));
-    c.drawString("\xE2\x86\x90  glisse le doigt pour les autres jeux  \xE2\x86\x92", kCardW / 2, kCardH - 10);
+    c.setTextColor(Shade(g, 0.42f));
+    c.drawString("Touche deux fois : jeu suivant", kCardW / 2, kCardH - 12);
 }
 
 void DrawFrame() { menu.fillScreen(menu.color565(22, 24, 36)); }
@@ -138,11 +136,16 @@ void PutTurning(LGFX_Sprite& c, float angle, uint16_t back) {
         int top = int(kCardY + kCardH / 2.0f - h / 2), bottom = int(kCardY + kCardH / 2.0f + h / 2);
         int sx = min(kCardW - 1, int(u * w));
         if (cs < 0) sx = kCardW - 1 - sx;  // the back is the front seen from behind
-        for (int y = max(0, top); y < min(kH, bottom); ++y) {
-            int sy = min(kCardH - 1, int((y - top) * kCardH / h));
-            uint16_t px = src[sy * kCardW + sx];
-            if (px == __builtin_bswap16(kKey)) continue;
-            dst[y * kW + x] = cs >= 0 ? px : back_sw;
+        const uint16_t key_sw = __builtin_bswap16(kKey);
+        uint32_t step = uint32_t(65536.0f * kCardH / h);  // source rows per screen row, 16.16
+        int y0 = max(0, top);
+        uint32_t acc = uint32_t(y0 - top) * step;
+        const uint16_t* col = src + sx;
+        uint16_t* out = dst + y0 * kW + x;
+        for (int y = y0; y < min(kH, bottom); ++y, acc += step, out += kW) {
+            uint32_t sy = min<uint32_t>(kCardH - 1, acc >> 16);
+            uint16_t px = col[sy * kCardW];
+            if (px != key_sw) *out = cs >= 0 ? px : back_sw;
         }
     }
 }
@@ -201,29 +204,69 @@ void MenuSetup() {
     ShowCard();
 }
 
+void ReleaseMenu() {
+    menu.deleteSprite();
+    card_a.deleteSprite();
+    card_b.deleteSprite();
+}
+
 int down_x = -1, down_y = -1, last_x = 0;
+uint32_t down_at = 0, last_tap_at = 0;
+bool ring_shown = false;
+
+// The ring that fills while the finger stays on the card.
+void ShowHold(float k) {
+    DrawFrame();
+    PutFlat(card_a);
+    const Game& g = kGames[shown];
+    int cx = kW / 2, cy = kCardY + kCardH / 2 + 34;
+    menu.fillSmoothCircle(cx, cy, 22, Shade(g, 0.62f));
+    menu.fillArc(cx, cy, 22, 16, -90, -90 + 360 * k, TFT_WHITE);
+    menu.pushSprite(0, 0);
+    ring_shown = true;
+}
 
 void MenuLoop() {
     M5.update();
-    if (M5.Touch.getCount() > 0) {
+    uint32_t now = millis();
+    bool pressed = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
+    if (pressed) {
         auto t = M5.Touch.getDetail(0);
-        if (t.wasPressed()) down_x = t.x, down_y = t.y;
-        if (t.isPressed()) last_x = t.x;
-    } else if (down_x >= 0) {  // finger lifted: a swipe turns, a tap plays or turns
+        if (down_x < 0) down_x = t.x, down_y = t.y, down_at = now;
+        last_x = t.x;
+        bool still = abs(t.x - down_x) < 20 && abs(t.y - down_y) < 20;
+        uint32_t held = now - down_at;
+        if (still && held > 150) ShowHold(min(1.0f, (held - 150) / float(kHoldToPlayMs - 150)));
+        if (still && held >= kHoldToPlayMs) {
+            StartGame(shown);
+            return;
+        }
+    } else if (down_x >= 0) {  // finger lifted
         int dx = last_x - down_x;
-        if (dx <= -40) Turn(1);  // swipe to the left: next, like a book
-        else if (dx >= 40) Turn(-1);
-        else if (kCard.Hit(down_x, down_y)) StartGame(shown);
+        bool tap = abs(dx) < 20 && now - down_at < 300;
+        if (dx <= -40) {
+            Turn(1);  // swipe to the left: next, like a book
+        } else if (dx >= 40) {
+            Turn(-1);
+        } else if (tap && now - last_tap_at < kDoubleTapMs) {
+            last_tap_at = 0;
+            Turn(1);  // second quick touch: next game
+        } else {
+            if (tap) last_tap_at = now;
+            if (ring_shown) ShowCard();  // a hold let go too early: the ring goes away
+        }
+        ring_shown = false;
         down_x = -1;
     }
     delay(10);
 }
 
-// Inside a game: a small house in the top-left corner leads back to the menu. A tap on it asks
-// "Revenir au menu ?" with two big answers, so a stray touch in the middle of a game does not end it
-// (council, after the parent found the 1-second hold too hard). It is drawn into each frame of the
-// game before the frame is shown (BoxPush), so it does not flicker. A short press on the power
-// button also goes back to the menu.
+// Inside a game: a small house in the top-left corner leads back to the menu with two quick touches
+// on it (the parent's choice). Council: only on the house, never two touches anywhere, because the
+// drums, the piano, the keypad or a drawing are full of quick touches; one touch on the house does
+// nothing, so a stray touch never ends a game. The house is drawn into each frame of the game before
+// the frame is shown (BoxPush), so it does not flicker. A short press on the power button also goes
+// back to the menu.
 constexpr int kHomeX = 20, kHomeY = 20, kHomeR = 16;
 bool frames_have_home = false;  // the game shows its frames through BoxPush()
 
@@ -236,43 +279,17 @@ void DrawHome(T& d) {
     d.fillRect(kHomeX - 2, kHomeY + 3, 4, 5, bg);                                               // door
 }
 
-void Ask() {
-    auto& d = M5.Display;
-    const int x = 40, y = 50, w = 240, h = 140;
-    const Rect yes = {x + 16, y + 74, 96, 48}, no = {x + w - 112, y + 74, 96, 48};
-    d.fillSmoothRoundRect(x, y, w, h, 18, d.color565(34, 37, 58));
-    d.setFont(&fonts::efontJA_16_b);
-    d.setTextSize(1);
-    d.setTextDatum(middle_center);
-    d.setTextColor(TFT_WHITE);
-    d.drawString("Revenir au menu ?", x + w / 2, y + 36);
-    d.fillSmoothRoundRect(yes.x, yes.y, yes.w, yes.h, 16, d.color565(60, 140, 90));
-    d.fillSmoothRoundRect(no.x, no.y, no.w, no.h, 16, d.color565(70, 76, 110));
-    d.drawString("Oui", yes.x + yes.w / 2, yes.y + yes.h / 2 + 1);
-    d.drawString("Non", no.x + no.w / 2, no.y + no.h / 2 + 1);
-    bool was_down = true;  // wait for the finger of the tap on the house to lift first
-    for (;;) {
-        M5.update();
-        bool down = M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).isPressed();
-        if (down && !was_down) {
-            auto t = M5.Touch.getDetail(0);
-            if (yes.Hit(t.x, t.y)) ESP.restart();  // the menu comes back after the restart
-            if (no.Hit(t.x, t.y)) {
-                d.fillScreen(TFT_BLACK);  // the game draws its next frame over it
-                return;
-            }
-        }
-        was_down = down;
-        if (M5.BtnPWR.wasClicked()) ESP.restart();
-        delay(10);
-    }
-}
+uint32_t home_tap_at = 0;
 
 void CheckBackToMenu() {
     if (!frames_have_home) DrawHome(M5.Display);  // games that draw straight on the screen
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        if (t.wasPressed() && t.x < 48 && t.y < 48) Ask();
+        if (t.wasPressed() && t.x < 48 && t.y < 48) {
+            uint32_t now = millis();
+            if (home_tap_at && now - home_tap_at < kDoubleTapMs) ESP.restart();  // the menu comes back
+            home_tap_at = now;
+        }
     }
     if (M5.BtnPWR.wasClicked()) ESP.restart();
 }
@@ -286,15 +303,7 @@ void BoxPush(LGFX_Sprite& frame) {
 }
 
 void setup() {
-    current = ReadChoice();
-    if (current >= 0) {
-        auto cfg = M5.config();
-        M5.begin(cfg);  // once, here: generer.py takes it out of the games
-        Splash(current);
-        kGames[current].setup();
-    } else {
-        MenuSetup();
-    }
+    MenuSetup();  // M5.begin() is done once, there: generer.py takes it out of the games
 }
 
 void loop() {
