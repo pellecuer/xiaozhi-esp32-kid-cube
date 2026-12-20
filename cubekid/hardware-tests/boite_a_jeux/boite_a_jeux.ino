@@ -272,17 +272,21 @@ void MenuLoop() {
 // back to the menu.
 constexpr int kHomeX = 28, kHomeY = 28, kHomeR = 25;  // big enough for a child's finger
 bool frames_have_home = false;  // the game shows its frames through BoxPush()
+uint32_t home_tap_at = 0;  // first touch on the house, waiting for the second one
 
+// The house; right after a first touch it grows a little and turns green, so the child sees that
+// her touch was felt and that one more touch takes her home.
 template <class T>
 void DrawHome(T& d) {
-    uint16_t ink = d.color565(235, 236, 250), bg = d.color565(40, 44, 70);
-    d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, bg);
-    d.fillTriangle(kHomeX - 14, kHomeY - 1, kHomeX + 14, kHomeY - 1, kHomeX, kHomeY - 15, ink);  // roof
-    d.fillRect(kHomeX - 9, kHomeY - 1, 18, 14, ink);                                              // walls
-    d.fillRect(kHomeX - 3, kHomeY + 5, 6, 8, bg);                                                 // door
+    bool lit = home_tap_at && millis() - home_tap_at < kDoubleTapMs;
+    float k = lit ? 1.25f : 1.0f;
+    auto at = [&](float v) { return int(v * k); };
+    uint16_t ink = d.color565(235, 236, 250), bg = lit ? d.color565(60, 160, 95) : d.color565(40, 44, 70);
+    d.fillSmoothCircle(kHomeX, kHomeY, at(kHomeR), bg);
+    d.fillTriangle(kHomeX - at(14), kHomeY - 1, kHomeX + at(14), kHomeY - 1, kHomeX, kHomeY - at(15), ink);  // roof
+    d.fillRect(kHomeX - at(9), kHomeY - 1, at(18), at(14), ink);                                            // walls
+    d.fillRect(kHomeX - at(3), kHomeY + at(5), at(6), at(8), bg);                                           // door
 }
-
-uint32_t home_tap_at = 0;
 
 void CheckBackToMenu() {
     if (!frames_have_home) DrawHome(M5.Display);  // games that draw straight on the screen
