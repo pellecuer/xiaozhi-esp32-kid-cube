@@ -187,7 +187,7 @@ int DrumFor(float dx, float dy, float dz) {
 
 void jeu_batterie_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(110);  // moderate master volume, each drum adds its own strength

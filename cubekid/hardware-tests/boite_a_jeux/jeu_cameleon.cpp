@@ -114,7 +114,7 @@ void Vivid(float r, float g, float b, float* or_, float* og, float* ob) {
 
 void jeu_cameleon_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     for (auto& s : strips) {
         s.begin();
@@ -138,7 +138,7 @@ void jeu_cameleon_loop() {
     }
     float r, g, b, tr, tg, tb;
     CentreColour(fb, &r, &g, &b);
-    M5.Display.pushImage(0, 0, fb->width, fb->height, (const lgfx::swap565_t*)fb->buf);
+    BoxPushImage(fb->buf, fb->width, fb->height);
     esp_camera_fb_return(fb);  // the image is dropped here, nothing is kept
 
     Vivid(r, g, b, &tr, &tg, &tb);

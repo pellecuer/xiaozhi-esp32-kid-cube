@@ -189,7 +189,7 @@ void Message(const char* text) {
 
 void jeu_harpe_magique_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(40);  // moderate, out of 255

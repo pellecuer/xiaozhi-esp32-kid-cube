@@ -512,7 +512,7 @@ uint32_t last_frame = 0;
 
 void jeu_cartes_magiques_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(110);  // moderate, out of 255

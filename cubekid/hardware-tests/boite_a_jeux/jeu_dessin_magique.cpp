@@ -355,7 +355,7 @@ void OnTap(int x, int y, uint32_t now) {
 
 void jeu_dessin_magique_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     M5.Speaker.setVolume(70);
     const float notes[5] = {523.3f, 659.3f, 784.0f, 1046.5f, 1318.5f};

@@ -152,7 +152,7 @@ void FlashPad(int p) {
 
 void jeu_couleurs_echo_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(80);  // moderate

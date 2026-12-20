@@ -259,7 +259,7 @@ void DrawParrot(uint32_t now) {
 
 void jeu_perroquet_rigolo_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     voice = (int16_t*)heap_caps_calloc(kMaxSamples, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     work_in = (float*)heap_caps_calloc(kMaxSamples, sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

@@ -111,7 +111,7 @@ void Draw(int level, int mv, int vbus_mv, int charge, int ma, uint32_t now) {
 
 void jeu_etat_batterie_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     canvas.setPsram(true);
     canvas.setColorDepth(16);

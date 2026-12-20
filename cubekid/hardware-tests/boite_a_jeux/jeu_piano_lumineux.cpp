@@ -178,7 +178,7 @@ void Celebrate(uint32_t now) {
 
 void jeu_piano_lumineux_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     M5.Speaker.setVolume(75);  // moderate
     for (int k = 0; k < kKeys; ++k) notes[k] = MakeNote(kFreq[k]);

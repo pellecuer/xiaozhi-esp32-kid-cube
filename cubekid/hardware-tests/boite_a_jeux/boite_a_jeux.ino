@@ -32,6 +32,18 @@ int ReadChoice() {
     return (choice >= 0 && choice < kGameCount) ? choice : -1;
 }
 
+// The game's colour and name, full screen: before the restart and again right after it.
+void Splash(int i) {
+    const Game& g = kGames[i];
+    M5.Display.fillScreen(M5.Display.color565(g.r, g.g, g.b));
+    M5.Display.setFont(&fonts::efontJA_16_b);
+    M5.Display.setTextSize(1.8f);
+    M5.Display.setTextDatum(middle_center);
+    M5.Display.setTextColor(TFT_WHITE);
+    M5.Display.drawString(g.name, kW / 2, kH / 2);
+    M5.Display.setTextSize(1);
+}
+
 // Before the restart, the screen fills with the game's colour and its name, so the second the box
 // takes to restart is not a black screen.
 void StartGame(int i) {
@@ -39,24 +51,17 @@ void StartGame(int i) {
     prefs.begin("boite_jeux", false);
     prefs.putInt("jeu", i);
     prefs.end();
-    const Game& g = kGames[i];
-    M5.Display.fillScreen(M5.Display.color565(g.r, g.g, g.b));
-    M5.Display.setFont(&fonts::efontJA_16_b);
-    M5.Display.setTextSize(1.5f);
-    M5.Display.setTextDatum(middle_center);
-    M5.Display.setTextColor(TFT_WHITE);
-    M5.Display.drawString(g.name, kW / 2, kH / 2);
-    M5.Display.setTextSize(1);
-    delay(150);
+    Splash(i);
+    delay(100);
     ESP.restart();
 }
 
 // ---- Menu: one big card per game, turned like the page of a book ---------------------------------
 //
 // The council's choices (20 December): one card at a time, big, in the game's colour, with its name
-// and "Touche pour jouer" (child, designer); big arrows on both sides and a finger swipe to turn
-// (designer); a short 3D page turn, no sound, no counter of games or pages (mum, teacher); the box
-// opens again on the last card seen.
+// and "Touche pour jouer" (child, designer); the card fills the screen and a finger swipe turns it
+// (the parent asked to drop the arrows); a 3D page turn, no sound, no counter of games or pages
+// (mum, teacher); the box opens again on the last card seen.
 
 LGFX_Sprite menu(&M5.Display);
 LGFX_Sprite card_a(&M5.Display), card_b(&M5.Display);  // the two pages of a turn
@@ -65,10 +70,8 @@ struct Rect {
     int x, y, w, h;
     bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
-constexpr int kCardW = 216, kCardH = 184, kCardX = (kW - kCardW) / 2, kCardY = 36;
+constexpr int kCardW = 304, kCardH = 224, kCardX = (kW - kCardW) / 2, kCardY = (kH - kCardH) / 2;
 const Rect kCard = {kCardX, kCardY, kCardW, kCardH};
-const Rect kPrev = {0, 30, kCardX, 200};
-const Rect kNext = {kCardX + kCardW, 30, kW - kCardX - kCardW, 200};
 constexpr uint16_t kKey = 0x0120;  // "transparent" colour around the rounded card
 constexpr uint32_t kTurnMs = 900;
 
@@ -86,40 +89,31 @@ void PaintCard(LGFX_Sprite& c, int i) {
     c.fillSmoothRoundRect(0, 0, kCardW, kCardH - 6, 24, Shade(g, 1.0f));
     c.fillSmoothRoundRect(10, 8, kCardW - 20, 54, 18, Shade(g, 1.15f));  // a soft light at the top
     c.setFont(&fonts::efontJA_16_b);
-    c.setTextSize(1.5f);
+    c.setTextSize(1.8f);
     c.setTextDatum(middle_center);
     c.setTextColor(TFT_WHITE);
     const char* name = g.name;
     if (c.textWidth(name) <= kCardW - 24) {
-        c.drawString(name, kCardW / 2, 82);
+        c.drawString(name, kCardW / 2, kCardH / 2 - 14);
     } else {  // two lines, cut at the space nearest the middle
         int len = strlen(name), cut = -1;
         for (int k = 0; k < len; ++k)
             if (name[k] == ' ' && (cut < 0 || abs(k - len / 2) < abs(cut - len / 2))) cut = k;
         char first[48] = "";
         snprintf(first, sizeof(first), "%.*s", cut > 0 ? cut : len, name);
-        c.drawString(first, kCardW / 2, 66);
-        if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, 98);
+        c.drawString(first, kCardW / 2, kCardH / 2 - 30);
+        if (cut > 0) c.drawString(name + cut + 1, kCardW / 2, kCardH / 2 + 2);
     }
     c.setTextSize(1);
-    c.fillSmoothRoundRect(36, kCardH - 50, kCardW - 72, 32, 16, Shade(g, 0.62f));
+    c.fillSmoothRoundRect(60, kCardH - 58, kCardW - 120, 36, 18, Shade(g, 0.62f));
+    c.setFont(&fonts::efontJA_16_b);
+    c.drawString("Touche pour jouer", kCardW / 2, kCardH - 40);
     c.setFont(&fonts::efontJA_12);
-    c.drawString("Touche pour jouer", kCardW / 2, kCardH - 34);
+    c.setTextColor(Shade(g, 0.45f));
+    c.drawString("\xE2\x86\x90  glisse le doigt pour les autres jeux  \xE2\x86\x92", kCardW / 2, kCardH - 10);
 }
 
-void DrawFrame() {
-    menu.fillScreen(menu.color565(22, 24, 36));
-    menu.setFont(&fonts::efontJA_16_b);
-    menu.setTextDatum(middle_center);
-    menu.setTextColor(menu.color565(200, 202, 225));
-    menu.drawString("Bo\xC3\xAE" "te \xC3\xA0 jeux", kW / 2, 17);
-    uint16_t arrow = menu.color565(190, 195, 230), disc = menu.color565(48, 52, 80);
-    int cy = kCardY + kCardH / 2, lx = kCardX / 2, rx = kW - kCardX / 2;
-    menu.fillSmoothCircle(lx, cy, 20, disc);
-    menu.fillSmoothCircle(rx, cy, 20, disc);
-    menu.fillTriangle(lx - 8, cy, lx + 5, cy - 11, lx + 5, cy + 11, arrow);
-    menu.fillTriangle(rx + 8, cy, rx - 5, cy - 11, rx - 5, cy + 11, arrow);
-}
+void DrawFrame() { menu.fillScreen(menu.color565(22, 24, 36)); }
 
 // A card lying flat.
 void PutFlat(LGFX_Sprite& c) { c.pushSprite(&menu, kCardX, kCardY, kKey); }
@@ -219,8 +213,6 @@ void MenuLoop() {
         int dx = last_x - down_x;
         if (dx <= -40) Turn(1);  // swipe to the left: next, like a book
         else if (dx >= 40) Turn(-1);
-        else if (kPrev.Hit(down_x, down_y)) Turn(-1);
-        else if (kNext.Hit(down_x, down_y)) Turn(1);
         else if (kCard.Hit(down_x, down_y)) StartGame(shown);
         down_x = -1;
     }
@@ -293,10 +285,21 @@ void BoxPush(LGFX_Sprite& frame) {
     frame.pushSprite(0, 0);
 }
 
+void BoxPushImage(uint8_t* buf, int w, int h) {
+    static LGFX_Sprite wrap(&M5.Display);
+    frames_have_home = true;
+    wrap.setBuffer(buf, w, h, 16);  // the camera's RGB565 is byte-swapped like a sprite's
+    DrawHome(wrap);
+    M5.Display.pushImage(0, 0, w, h, (const lgfx::swap565_t*)buf);
+}
+
 void setup() {
     current = ReadChoice();
     if (current >= 0) {
-        kGames[current].setup();  // the game calls M5.begin() itself
+        auto cfg = M5.config();
+        M5.begin(cfg);  // once, here: generer.py takes it out of the games
+        Splash(current);
+        kGames[current].setup();
     } else {
         MenuSetup();
     }

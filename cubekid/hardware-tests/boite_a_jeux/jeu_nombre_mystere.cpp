@@ -629,7 +629,7 @@ void OnTouch(int x, int y, uint32_t now) {
 
 void jeu_nombre_mystere_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(70);  // moderate

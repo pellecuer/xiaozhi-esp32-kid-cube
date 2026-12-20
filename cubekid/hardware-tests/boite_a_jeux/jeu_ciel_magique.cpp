@@ -169,7 +169,7 @@ uint32_t night_since = 0;
 
 void jeu_ciel_magique_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     randomSeed(esp_random());
     M5.Speaker.setVolume(40);  // moderate, out of 255

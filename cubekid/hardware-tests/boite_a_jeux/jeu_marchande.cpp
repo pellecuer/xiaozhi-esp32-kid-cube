@@ -693,7 +693,7 @@ bool reader_ok = false;
 
 void jeu_marchande_setup() {
     auto cfg = M5.config();
-    M5.begin(cfg);
+    (void)cfg;  // M5.begin() is done by the game box
     Serial.begin(115200);
     M5.Speaker.setVolume(80);
     BuildSounds();
