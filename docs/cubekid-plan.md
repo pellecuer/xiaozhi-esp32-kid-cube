@@ -97,7 +97,8 @@ Suivre `docs/custom-board.md` et la chaîne de AGENTS.md :
 - `CMakeLists.txt` : bloc `elseif(CONFIG_BOARD_TYPE_M5STACK_CUBEKID)` calqué sur `STACKCHAN`, qui ajoute
   `boards/m5stack/core-s3/cores3_audio_codec.cc` aux sources.
 - Classe `CubeKidBoard : public WifiBoard` reprenant l'init de `M5StackCoreS3Board`
-  (PMIC, AW9523, écran, tactile, codec), **sans caméra** (`GetCamera()` renvoie `nullptr`).
+  (PMIC, AW9523, écran, tactile, codec), **sans caméra** (`GetCamera()` renvoie `nullptr`) jusqu'à l'étape 11 (caméléon), où la board pilote la caméra
+  elle-même, sans l'exposer à l'IA.
 - Un seul `DECLARE_BOARD(CubeKidBoard)`.
 
 Garde-fous à coder dans la board :
@@ -133,6 +134,16 @@ Garde-fous à coder dans la board :
 - Événement `card` à la **pose** d'une carte (UID nouveau ou carte reposée après retrait), pas en continu.
 - La boîte n'envoie que l'UID en hexadécimal. La correspondance UID → carte (lion, 7, +, hiver…) vit dans
   cubekid-service, éditable dans l'app parent, sans reflasher.
+- **Cartes magiques** (choisi par le parent après l'essai `cubekid/hardware-tests/cartes_magiques/`) :
+  à la pose, chaque carte a sa petite surprise immédiate, avant la mission : un court jingle original
+  (quelques notes, joué par la boîte même hors ligne), une couleur et une animation de LEDs propres à la carte,
+  et l'émotion assortie à l'écran. Le **dessin** de la carte (lion, flocon…) s'affiche 2 secondes à l'écran,
+  puis l'écran revient à l'émotion et au prénom (règle 7 élargie par le parent) ; il est aussi imprimé sur la
+  fiche A4. Les dessins sont des images sobres rangées dans les assets de la board. Le jingle et la couleur sont rangés dans le catalogue des cartes de
+  cubekid-service (`cubekid/content/`) et renvoyés dans la réponse à l'événement `card` ; la board garde
+  une surprise par défaut pour une carte inconnue ou sans serveur. À faire avec les étapes 4 et 5.
+  Leçon de l'essai : les UID des NTAG215 d'un même lot sont très proches, ne jamais choisir quoi que ce soit
+  par un hachage de l'UID, toujours passer par le catalogue.
 
 ### 4.4 Événements boîte → serveur
 
@@ -166,13 +177,18 @@ Enregistrés dans la board avec `McpServer::AddTool` (voir `docs/mcp-usage.md`) 
 | Outil | Paramètres | Effet |
 |---|---|---|
 | `self.cubekid.set_leds` | `pattern` (string : `off`, `calme`, `mission`, `impression`, `erreur`, `veilleuse`), `r`, `g`, `b` (0–255) | Motif de la bande LED |
-| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
 
-Outils réservés à l'app parent (`AddUserOnlyTool`) :
+**LEDs qui dansent** (choisi par le parent après l'essai `cubekid/hardware-tests/leds_voix/`) : la bande suit
+le volume de la voix de la boîte et des berceuses (niveau du son joué, sans micro), et celui de la voix de
+l'enfant **seulement pendant l'appui sur Parle** (le micro est déjà ouvert). Le niveau est calculé dans la board
+et jamais conservé. Aucune écoute en dehors de Parle (règle 4). À faire avec l'étape 3.
+
+Outils réservés au greffon, cachés au LLM (`AddUserOnlyTool`), avec les valeurs saisies dans l'app parent :
 
 | Outil | Paramètres | Effet |
 |---|---|---|
-| `self.cubekid.set_max_volume` | `volume` (0–100) | Plafond de volume, stocké en NVS |
+| `self.cubekid.show_name` | `name` (string) | Affiche le prénom à l'écran |
+| `self.cubekid.set_volume` | `volume` (10–100) | Règle le volume et en fait le plafond, stocké en NVS |
 | `self.cubekid.get_last_card` | — | Dernier UID lu, pour enregistrer une nouvelle carte |
 
 L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont
@@ -231,13 +247,28 @@ Moteur de missions :
   directement (IPP Everywhere / AirPrint). Coloriages au trait, sans aplats.
 - Si l'impression échoue (imprimante éteinte, papier) ou si le quota est atteint : phrase courte d'excuse,
   motif LED `erreur`, pas de nouvelle tentative en rafale.
+- **Autocorrection intégrée** (principe validé par le parent le 20 décembre, issu de l'analyse Montessori) :
+  chaque fiche porte son propre contrôle de l'erreur. L'enfant sait sans aide si c'est juste, sans réponse à lire
+  ni à plier, et sans avoir à montrer sa fiche à un adulte (pied de fiche : « Si tu veux, montre-la à quelqu'un. »).
+  - Carte « + » ou « × » : coloriage magique avec cette seule opération (une case fausse ne va pas avec le dessin),
+    code secret ou boutique ; plus de liste de calculs sans contrôle.
+  - Carte « − » : liste de calculs, chacun avec sa vérification par l'addition
+    (« Vérifie : ton résultat + 4 doit redonner 9. ») ; pour « + » et « × », l'opération inverse ou l'autre ordre.
+  - Code secret : la fiche liste les mots possibles du niveau ; un résultat absent de la clé ou un mot absent
+    de la liste dit de refaire le calcul. Plus de défi imprimé à l'envers.
+  - Boutique : « prix + ce qui te reste = 100 € ». Prix ronds sur une fiche, prix avec retenue sur la suivante
+    (alternance selon le nombre de boutiques déjà imprimées).
+  - CP : à côté de chaque calcul, des ronds à colorier ou à barrer, puis à compter.
+  - Comptage : « remets tout ensemble et recompte, tu dois retrouver 7 ».
+  - Parle : la consigne système interdit de donner un résultat ; la boîte propose un geste (compter avec des
+    objets, refaire le calcul dans l'autre sens, regarder si le dessin ou le mot a du sens).
 
 Activités V1 à livrer en premier (marquées V1 dans le cahier des charges) :
 
 | Activité | Déclencheur | Fiche imprimée |
 |---|---|---|
 | Compter jusqu'à 10 (« pose la carte 7, va chercher 7 objets ») | Bouton Jeu + carte nombre | Fiche à cocher |
-| Opérations en jouant (+ − × selon le niveau) | Bouton Jeu + carte opération | Mission de calcul illustrée |
+| Opérations en jouant (+ − × selon le niveau) | Bouton Jeu + carte opération | Coloriage magique, code secret, boutique ou calculs avec vérification (autocorrection) |
 | Devine l'animal | Bouton Jeu, puis carte animal | — (indices dits, l'enfant pose la carte) |
 | Enquête à lire (CE1–CE2) | Bouton Jeu | Énigme + indices à cacher |
 | Mission maison / chasse au trésor | Bouton Jeu | Indices imprimés |
@@ -253,6 +284,7 @@ La consigne système du LLM (fichier versionné `cubekid/content/prompt.fr.md`) 
 - l'âge et le niveau de l'enfant, un vocabulaire adapté ;
 - 3 phrases maximum par réponse, puis s'arrêter ;
 - encourager l'effort, jamais de note, de score, de comparaison ni de chrono ;
+- ne jamais donner le résultat d'un calcul ni la réponse d'une fiche : proposer un geste pour trouver sans aide ;
 - sujets interdits (violence, peur gratuite, contenus adultes, conseils médicaux, achats) et renvoi vers
   un adulte en cas de question sensible ;
 - ne jamais demander d'informations personnelles et ne rien mémoriser de ce que dit l'enfant ;
@@ -265,6 +297,8 @@ l'avance et mises en attente de validation dans l'app parent.
 ## 8. Étapes de la V1, dans l'ordre
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
+
+**Règle graphique des étapes 11 à 30** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -279,7 +313,27 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 8 | App parent : profil, niveau, cartes (via `get_last_card`), quotas, volume max, validation des histoires, effacement | `cubekid/service/` | Le parent configure tout sans toucher au code ; « tout effacer » vide la base |
 | 9 | Consigne système, filtre de sortie, histoires et blagues | `cubekid/content/`, greffon | Sur 20 essais, aucune réponse de plus de 3 phrases ni hors sujet ; histoires sensibles bloquées tant que non validées |
 | 10 | Écran : prénom + 6 émotions ; messages hors ligne (Wi-Fi ou serveur absent) | Board | L'enfant comprend l'état de la boîte sans lire de texte |
-| 11 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 11 | **Le caméléon** : l'enfant montre un objet à la caméra, la bande LED prend sa couleur, rendue vive ; l'écran ne montre plus l'image mais se remplit de la couleur en temps réel, avec « Montre un objet à la caméra » (choix du parent le 20 décembre ; essai validé le 19 décembre, `cubekid/hardware-tests/cameleon/`) | Board | Caméra allumée seulement pendant ce jeu (lancé par une carte ou un bouton), signe visible tant qu'elle est allumée ; image analysée dans la boîte puis jetée, rien n'est envoyé ni gardé |
+| 12 | **La boîte qu'on secoue** : la centrale inertielle de la CoreS3 détecte une secousse, LEDs en boule à neige, puis un dé à l'écran. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/boite_secouee/`) : ciel de nuit bleu-violet avec flocons pastel, dé de couleur vive aux points blancs qui arrive petit en tournant, faces qui défilent, puis repart en tournant après 5 s ; carillon doux de 3 notes avec fondu d'entrée et de sortie, volume bas | Board | Une secousse = un seul déclenchement ; pas de score ni de compte |
+| 13 | **La bille qui roule** : on penche la boîte, une bille colorée roule à l'écran et attrape des étoiles qui éclatent en paillettes, traînée de lumière sur la bande LED. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/bille_qui_roule/`) : la bille accélère d'autant plus que la boîte penche, rebond doux avec petit « toc », carillon doux, volume modéré | Board | Ni score, ni chrono, ni compte d'étoiles ; la bille reste immobile boîte à plat |
+| 14 | **Le ciel magique** : lumière éteinte ou main sur le haut de la boîte, la nuit tombe à l'écran (soleil couchant, lune, étoiles, Grande Ourse qui se dessine trait par trait), la bande LED scintille en bleu nuit ; le soleil se lève au retour de la lumière. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/ciel_magique/`) : capteur de lumière ambiante LTR-553 (seuils relatifs à la lumière de la pièce), transitions de 4 s, carillons doux au crépuscule et à l'aube | Board | La nuit tombe en couvrant le capteur et le jour revient en le découvrant, sans faux déclenchement à la lumière normale |
+| 15 | **La peinture lumineuse** : on dessine du doigt sur l'écran, le trait passe par l'arc-en-ciel, des notes douces suivent le doigt (aiguës en haut), la bande LED reprend la couleur sous le doigt ; secouer la boîte efface tout comme une ardoise magique. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/peinture_lumineuse/`) : effacement en fondu d'environ 1 s avec scintillement blanc de la bande et glissando doux, volume modéré | Board | Le dessin suit le doigt sans retard visible ; une secousse efface, rien n'est gardé ni envoyé |
+| 16 | **Le perroquet rigolo** : l'enfant parle en maintenant Parle, au lâcher le perroquet répète la phrase en voix de souris ou de géant ; il bat des ailes et ouvre le bec, la bande LED pulse avec la voix. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/perroquet_rigolo/`, où l'appui se fait sur l'écran) : la moitié gauche ou droite de l'écran choisit la voix, hauteur changée sans changer la vitesse (grains de 40 ms recollés, WSOLA) avec des facteurs modérés (×1,35 et ×0,8), 5 s au plus | Board | En mode perroquet, le son de Parle reste dans la boîte : rien n'est envoyé au serveur ; la phrase est rejouée une fois puis effacée de la mémoire (règles 4 et 5) |
+| 17 | **La boussole au trésor** : boîte à plat, une boussole montre le nord et un trésor est caché dans une direction au hasard ; la bande LED et l'anneau passent du bleu (froid) au rouge (brûlant) quand on se tourne vers lui ; une seconde face au trésor : carillon, coffre qui s'ouvre, pièces d'or, puis nouveau trésor. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/boussole_tresor/`) : magnétomètre BMM150 avec compensation d'inclinaison, calibration en huit de 15 s gardée en flash | Board | Ni score ni compte de trésors ; calibration refaisable depuis la boîte |
+| 18 | **Le souffle magique** : un gâteau à 6 bougies, l'enfant souffle en maintenant Parle et les bougies s'éteignent une à une (plus vite si on souffle fort), puis des fleurs poussent avec un carillon doux ; la bande LED vacille comme des flammes et s'éteint avec elles ; un appui rallume. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/souffle_magique/`, où l'appui se fait sur l'écran) : souffle distingué de la voix (pas de hauteur détectée par autocorrélation), blocs de 32 ms réduits à deux nombres | Board | Micro seulement pendant l'appui, rien n'est enregistré ni envoyé ; parler ou chanter n'éteint pas les bougies |
+| 19 | **La batterie** : on tapote la boîte et chaque tape joue un tambour selon le côté tapé (face ou dos : grosse caisse, côtés : caisse claire ou tom, bords haut et bas : charleston), avec un flash de couleur à l'écran et sur la bande LED ; 4 pads tactiles en plus ; plus fort quand on tape fort. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/batterie/`) : sons synthétisés, grosse caisse et tom remontés dans l'aigu avec harmoniques et « clac » pour rester audibles sur le petit haut-parleur ; pads aux bords lissés avec liseré blanc et reflet, police proportionnelle | Board | Une tape = un seul son ; ni score ni rythme imposé |
+| 20 | **L'aquarium** : six poissons colorés nagent et viennent tourner autour du doigt posé sur l'écran ; en penchant la boîte, la surface de l'eau penche, les algues se couchent et les bulles remontent vers le haut réel ; bulles d'un coquillage avec un « bloup » doux ; bande LED qui ondule en bleu-vert avec reflets. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/aquarium/`) : formes lissées (`drawWedgeLine`, `fillSmoothCircle`) dans un sprite, volume doux | Board | Fluide et sans scintillement ; rien à gagner ni à compter |
+| 21 | **La toupie** : on fait tourner la boîte à plat sur la table ; la bande LED tourbillonne à la vitesse et dans le sens de la rotation, une spirale arc-en-ciel tourne à l'écran, et une petite mélodie originale accélère avec la vitesse puis ralentit doucement. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/toupie/`) : gyroscope (axe Z) avec correction de dérive au repos, formes lissées | Board | Le sens et la vitesse sont suivis ; rien n'est compté |
+| 22 | **Les couleurs en écho** : la boîte montre une suite de couleurs, chacune avec sa note, sur 4 grandes zones de l'écran et sur la bande LED ; l'enfant la refait en touchant les zones ; réussite : petite mélodie, arc-en-ciel et une couleur de plus ; erreur : note douce et la même suite remontrée calmement, plus courte d'une couleur après deux essais ratés ; à 10 couleurs, petite fête puis nouvelle suite courte. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/couleurs_echo/`) : zones aux bords lissés, rond central « Regarde » / « À toi ! » | Board | Ni score, ni chrono, ni longueur affichée, aucune pénalité |
+| 23 | **Le feu d'artifice** : on touche le ciel nocturne au-dessus d'une ville, une fusée part en sifflant et explose à l'endroit touché (pivoine, cœur, étoile ou saule doré) avec un « boum » doux ; la bande LED éclate de la même couleur puis des étincelles y retombent ; secouer lance un bouquet final de 10 fusées. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/feu_artifice/`) : étincelles lissées dans un sprite, sons synthétisés, volume modéré | Board | Fluide même pendant le bouquet final ; rien n'est compté |
+| 24 | **La marchande** — ⚠️ **À retravailler** : l'enfant pose des cartes jouets (chacune a un prix), le total monte au fur et à mesure, puis il paie avec des cartes pièces et billets ; la caisse rend la monnaie en l'expliquant (barre et pièces dessinées). Version actuelle validée telle quelle par le parent le 19 décembre, en mode d'essai à 2 cartes (ballon 3 € et billet de 10 €, le reste touché à l'écran) (`cubekid/hardware-tests/marchande/`). **Reste à faire** : prix adaptés au niveau CP, CE1 ou CE2 ; version complète avec les 19 cartes (8 jouets, 11 pièces et billets) ; finitions à revoir | Board | Parcours complet sans erreur de calcul ; rien n'est compté ni noté |
+| 25 | **Le nombre mystère** : un nombre à trouver et 4 ou 5 petits nombres ; l'enfant touche un nombre, une opération puis un autre nombre, chacun une seule fois. Chaque calcul s'affiche sur sa propre ligne (« 3 + 2 = 5 ») et son résultat reste touchable ; les nombres déjà utilisés restent visibles, barrés. Trois niveaux (+ −, puis ×, puis ÷), partie toujours faisable avec des entiers positifs (vérifiée par un solveur), « Annuler », indice doux en deux temps, « tout près » sans pénalité, fête quand c'est trouvé. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/nombre_mystere/`) | Board | 4 lignes de calcul tiennent à l'écran ; rien n'est compté, pas de chrono |
+| 26 | **Indicateur de batterie discret** : la batterie de 500 mAh est dans le socle DIN Base, dont l'interrupteur doit être sur ON (sinon la boîte s'éteint sans USB-C). Petite icône de pile dans un coin de l'écran seulement quand la batterie est faible (moins de 20 %) ou en charge ; bref passage orange des LEDs au démarrage si elle est faible. Jamais de pourcentage affiché à l'enfant ni d'alerte sonore répétée ; le niveau exact va dans l'app parent. Test validé par le parent le 19 décembre (`cubekid/hardware-tests/etat_batterie/`) | Board + service | L'icône apparaît sous 20 % et en charge, disparaît sinon ; niveau visible dans l'app parent |
+| 27 | **Le kaléidoscope musical** : le trait du doigt se reflète 12 fois autour du centre (6 rotations × 2 miroirs) en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche sur une gamme pentatonique (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs (spirales), secouer efface sur un accord doux ; laissé seul, il dessine sans bruit. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/kaleidoscope/`) | Board | Fluide, sons doux sans saturation ; rien n'est compté |
+| 28 | **Le piano lumineux** : 8 touches à l'écran de do à do, un nom et une couleur fixe par note ; chaque note allume sa zone de la bande LED ; deux doigts et glissando possibles. Mode « chanson lumineuse » : la note suivante brille à l'écran et sur les LEDs, l'enfant la joue à son rythme, une fausse note joue simplement sa note, arc-en-ciel à la fin. Chansons du domaine public seulement (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells en air seul, Berceuse de Brahms). Version validée par le parent le 19 décembre (`cubekid/hardware-tests/piano_lumineux/`) | Board | Mélodies justes, sons doux ; aucun score, aucun chrono |
+| 29 | **Le dessin magique** et **Calculer** (sans IA, tout dans la boîte), deux jeux séparés à la demande du parent le 20 décembre (lire l'écriture et deviner les formes n'était pas assez fiable, et on ne comprenait pas ce qui était demandé). **Dessin magique** (« Mon dessin prend vie ») : l'enfant dessine ce qu'elle veut sur tout l'écran, puis touche une des quatre images et son propre dessin s'anime (il bat comme un cœur, nage comme un poisson, tourne ou scintille en arc-en-ciel), LEDs assorties ; rien n'est deviné, ça marche avec tous les dessins ; « Effacer » et les images n'apparaissent que quand elle lève le doigt un instant (`cubekid/hardware-tests/dessin_magique/`). **Calculer** : la boîte affiche « 3 + 4 = ? » selon le niveau (CP : + − jusqu'à 10 ; CE1 : jusqu'à 20 et tables de 2 à 5 ; CE2 : jusqu'à 100 et tables de 2 à 9), l'enfant tape sa réponse sur 10 grosses touches puis OK. Juste : la ligne devient verte, vague verte sur les LEDs, petite mélodie. Pas encore : lueur orange douce (jamais rouge, avis du conseil), la réponse s'efface et des ronds apparaissent pour recompter ; sans limite ni note ni chrono ; elle ne donne jamais le résultat (avis de la maîtresse) (`cubekid/hardware-tests/calculer/`). Les deux sont aussi dans la boîte à jeux | Board | Tout dessin s'anime ; la réponse tapée est toujours lue juste ; jamais de résultat donné, rien de compté |
+| 30 | **Les cartes « Appeler papa » et « J'ai besoin de toi »** : c'est l'enfant qui décide, en posant la carte ; la boîte demande au service de la maison (`POST /call`) d'envoyer un SMS au parent par l'option gratuite Free Mobile « Notifications par SMS » (rien à installer sur le téléphone, clé seulement sur le PC dans `cubekid/.env`). Aucun prénom dans le SMS ; la boîte dit « J'ai prévenu papa » ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes d'écart ; cartes désactivables. Pas de détection des pleurs (avis du conseil). Essai validé par le parent le 20 décembre, SMS reçu (`cubekid/hardware-tests/appel_papa/`). Depuis le 20 décembre, deux cartes de plus pour maman (« Appeler maman », « J'ai besoin de toi » maman), envoyées dans sa discussion privée avec le bot, à la demande du parent ; pas d'icône SOS (avis du conseil : « danger » fait peur et attire les essais, la boîte n'est pas un appareil de secours). Un seul message par carte : Telegram d'abord, le SMS Free seulement si Telegram ne répond pas (ou l'inverse, au choix dans l'app parent). Validé aussi le 20 décembre, à côté du SMS (les deux messages reçus) : un bot Telegram (gratuit) qui écrit dans un groupe familial, pour que les deux parents soient prévenus (`CUBEKID_TELEGRAM_TOKEN` et `CUBEKID_TELEGRAM_CHAT` dans `cubekid/.env`) ; le message passe par les serveurs de Telegram, sans prénom. Reste : accord de la maman, réglages dans l'app parent | Board + service | SMS reçu en quelques secondes ; règles d'heures et d'écart respectées ; rien de l'enfant dans le SMS |
+| 31 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
@@ -288,3 +342,77 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 - Modèle exact de l'imprimante de la maison et prise en charge d'IPP Everywhere / AirPrint.
 - Version du PbHub reçue (v1.1 pour piloter la bande LED) et alimentation 5 V du port A sur batterie.
 - Qui écrit et valide les histoires et comptines de base.
+
+## 10. Idées pour plus tard (après le test d'un mois)
+
+Notées pendant les essais, à ne pas coder dans la V1.
+
+- **Usage en voiture** (question du parent, 19 décembre) : le parent compte emmener le Raspberry Pi.
+  - Le Pi et la boîte se connectent tous les deux au **partage de connexion du téléphone** : la boîte mémorise
+    plusieurs réseaux Wi-Fi (maison et téléphone), le Pi aussi. L'IA cloud passe par les données mobiles du téléphone.
+  - La boîte doit **retrouver le serveur sur ce réseau** : adresse fixe du Pi sur le partage de connexion si le téléphone
+    le permet, sinon découverte automatique (mDNS, par exemple `cubekid.local`) plutôt qu'une adresse IP codée en dur.
+  - **Alimentation** : le Pi 5 sur une prise USB-C de voiture d'au moins 3 A (le bloc officiel fait 5 A ; à 3 A le Pi
+    marche mais limite le courant de ses ports USB). La CoreS3 se charge en USB-C 5 V sur n'importe quelle prise USB.
+  - **L'impression ne marchera pas** (pas d'imprimante dans la voiture) : les missions qui impriment sont à mettre de côté
+    ou à remplacer par une version orale courte ; les jeux hors ligne des étapes 11 à 25 marchent sans rien d'autre.
+- **Pi amovible, maison et voyage** (idée du parent, 19 décembre) : un seul Raspberry Pi, qui change de place.
+  - **À la maison**, le Pi reste près de la box internet, branché au secteur.
+  - **En voyage**, il se loge dans un emplacement prévu dans la coque 3D, ou s'accroche à la boîte avec une fixation spéciale
+    (glissière ou clip), alimenté par une prise USB de voiture d'au moins 3 A. Il peut alors créer son propre Wi-Fi pour la boîte
+    et passer par le partage de connexion du téléphone pour l'IA cloud.
+  - **Peu de chaleur et silence** : pas de boîtier aluminium (trop cher, écarté par le parent). Petits dissipateurs à coller
+    sur les puces (quelques euros) et aérations dans la coque PETG. Le ventilateur officiel du Pi 5 reste une option :
+    il ne tourne que quand il fait chaud. Garder la partie chaude loin des mains de l'enfant.
+  - **La boîte retrouve le Pi toute seule** dans les deux cas : réseaux Wi-Fi mémorisés et découverte automatique
+    (mDNS, par exemple `cubekid.local`), jamais d'adresse IP codée en dur.
+  - **Taille et énergie** : environ 9 × 6 cm pour le Pi 5 nu, plus le boîtier ; il consomme trop pour la batterie
+    de 500 mAh de la CoreS3, donc il reste toujours branché.
+- **Cartes « Appeler papa » et « J'ai besoin de toi »** (cahier des charges, « Plus tard » ; reprises le 20 décembre à la demande
+  du parent). Premier essai par ntfy arrêté le 19 décembre (l'iPhone ne sonnait pas, mise en place trop compliquée). Nouvelle
+  voie, plus simple pour le parent : l'option gratuite Free Mobile « Notifications par SMS » (SMS vers son propre numéro, rien
+  à installer sur le téléphone). La boîte appelle `POST /call` du service ; la clé reste sur le PC (`cubekid/.env`).
+  **Pas de détection des pleurs** (avis du conseil) : rien n'est déduit en écoutant l'enfant (règle 3, et le règlement européen
+  sur l'IA encadre la reconnaissance des émotions) ; une fausse alerte fait peur, une alerte manquée donne une fausse sécurité.
+  C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
+  prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
+  d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
+- **Déplacer la boîte sans la recharger** (20 décembre, demande du parent) : la boîte retient plusieurs Wi-Fi et rejoint
+  le plus fort ; sans Wi-Fi connu, elle ouvre son propre Wi-Fi « CubeKid » (mot de passe propre à la boîte) et montre un
+  QR code pour choisir le Wi-Fi du lieu depuis un téléphone ; l'app parent garde la liste des Wi-Fi préférés, que la
+  boîte reçoit à la maison (`GET /box/wifi`, réseau de la maison seulement) ; le PC ou le Raspberry Pi est retrouvé
+  tout seul (dernière adresse, puis recherche sur le réseau local avec `GET /health`). Le Pi branché par câble au
+  routeur n'a rien à régler. Le firmware CubeKid final a déjà son propre mode de réglage du Wi-Fi (amont XiaoZhi).
+- **Messages avec la famille** (essai du 20 décembre, hors V1, à revoir après le test d'un mois) : par le même bot
+  Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), vu par papa seul
+  (discussion privée avec le bot, comme les cartes d'appel, à la demande du parent), et les réponses de papa et du
+  groupe familial, et de lui seul, s'affichent avec le prénom et sont lues une fois à voix haute (voix Mistral) ; les messages
+  vocaux de la famille sont joués avec leur vraie voix (ffmpeg sur le PC). Les messages envoyés portent le prénom de l'app
+  parent, à la demande du parent. Avis du
+  conseil : pas de clavier (trop petit à 6–9 ans), pas de dictée (le micro est réservé au bouton « Parle » et la voix
+  sortirait de la maison), pas de « lu », de compteur ni de relance, pas de carillon aux heures calmes ; les réponses
+  restent en mémoire, effacées une fois lues ou au bout d'un jour. Croquis `cubekid/hardware-tests/messages_famille/`,
+  service `family.py`.
+- **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
+  histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
+  avec ampli (module Grove ou I2S) logé dans la coque.
+- **Projecteur d'étoiles au plafond** : piste peu coûteuse, un couvercle perforé au-dessus de la bande LED
+  en mode « veilleuse », imprimé avec la coque.
+- **Autres usages de la caméra** : seul le caméléon (étape 11, image traitée dans la boîte) est prévu ; tout usage qui
+  enverrait des images au fournisseur cloud reste exclu.
+- **Autres voix** : Manon, Léa et Camille sont refusées par le modèle TTS actuel de Mistral.
+- **Volume appliqué tout de suite** : aujourd'hui il change au prochain appui sur un bouton.
+- **Serveur toujours allumé** : déménager le serveur du PC vers un Raspberry Pi 5 (8 Go, SSD, câble, adresse fixe).
+  Les images Docker existent en arm64. Un hébergement en ligne est écarté : l'imprimante est sur le réseau de la maison
+  et la règle 5 veut que la boîte ne parle qu'au serveur de la maison.
+- **Mode 100 % maison** : se passer de Mistral avec une carte d'IA sur le Pi (AI HAT+ 2, Hailo-10H, 240 € en décembre 2026)
+  ou des modèles locaux sur le processeur. À évaluer : qualité du français, intégration à xiaozhi-server, place du SSD.
+- **Boîte hors de la maison** : le Pi crée son propre Wi-Fi et voyage avec la boîte (sans impression loin de l'imprimante),
+  ou le serveur de la maison est ouvert sur Internet avec chiffrement et mot de passe.
+- **Volume réglable par l'enfant** : une molette ou deux boutons + et −, toujours sous le plafond du parent.
+  En V1, elle peut déjà le demander au bouton Parle (« baisse le son »), sans dépasser ce plafond.
+- **Mode adulte** (demandé par le parent) : une carte NFC « adulte » + un code à 4 chiffres tapé sur l'écran
+  débloque des fonctions hors règles enfant, d'abord le **mode fête** (LEDs qui dansent sur les claps et la musique,
+  micro ouvert, rien n'est envoyé ni gardé). Garde-fous : signe visible tant que le mode est actif (LED ou écran),
+  retour automatique en mode enfant après 30 minutes et à chaque redémarrage, code choisi et changé dans l'app parent
+  (stocké haché), la carte seule ne suffit pas. Le cahier des charges sera complété par le parent avant de le coder.

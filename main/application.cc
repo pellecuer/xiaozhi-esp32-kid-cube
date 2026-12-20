@@ -815,6 +815,41 @@ void Application::StartListening() { xEventGroupSetBits(event_group_, MAIN_EVENT
 
 void Application::StopListening() { xEventGroupSetBits(event_group_, MAIN_EVENT_STOP_LISTENING); }
 
+void Application::SendDeviceEvent(std::string type,
+                                  std::vector<std::pair<std::string, std::string>> fields) {
+    Schedule([this, type = std::move(type), fields = std::move(fields)]() mutable {
+        if (!protocol_) {
+            return;
+        }
+        auto state = GetDeviceState();
+        if (state == kDeviceStateSpeaking) {
+            AbortSpeaking(kAbortReasonNone);
+        } else if (state != kDeviceStateIdle) {
+            ESP_LOGW(TAG, "Device event ignored in state %d", static_cast<int>(state));
+            return;
+        }
+        // The reply must end in idle, never in listening.
+        listening_mode_ = kListeningModeManualStop;
+        if (protocol_->IsAudioChannelOpened()) {
+            protocol_->SendDeviceEvent(type, fields);
+            return;
+        }
+        SetDeviceState(kDeviceStateConnecting);
+        Schedule([this, type = std::move(type), fields = std::move(fields)]() {
+            if (GetDeviceState() != kDeviceStateConnecting) {
+                return;
+            }
+            Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+            if (!protocol_->IsAudioChannelOpened() && !protocol_->OpenAudioChannel()) {
+                SetDeviceState(kDeviceStateIdle);
+                return;
+            }
+            protocol_->SendDeviceEvent(type, fields);
+            SetDeviceState(kDeviceStateIdle);
+        });
+    });
+}
+
 void Application::HandleToggleChatEvent() {
     auto state = GetDeviceState();
 

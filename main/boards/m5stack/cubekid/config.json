@@ -1,0 +1,15 @@
+{
+    "manufacturer": "m5stack",
+    "type": "m5stack-cubekid",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "m5stack-cubekid",
+            "sdkconfig_append": [
+                "CONFIG_SPIRAM_MODE_QUAD=y",
+                "CONFIG_WAKE_WORD_DISABLED=y",
+                "CONFIG_OTA_URL=\"http://cubekid-server.invalid:8003/xiaozhi/ota/\""
+            ]
+        }
+    ]
+}
