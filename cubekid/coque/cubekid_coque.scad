@@ -3,7 +3,7 @@
 // Usage :
 //   openscad -o capot.stl -D 'part="capot"' cubekid_coque.scad
 //   parties : assembly, socle, capot, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
-//             test_coupon, theme_plate, facade
+//             test_coupon, capot_essai, theme_plate, facade
 //
 // Forme : devant, une tablette basse porte les 4 boutons en carré 2 x 2 (près des mains) ;
 // derrière, un plan incliné à 50° porte l'écran (à gauche) et le lutrin à carte avec le
@@ -559,7 +559,8 @@ module sleeve() {
 
 
 /* ================= Pièce d'essai (25 min) ================= */
-// trou de bouton 30 mm dans 3 mm, 1,8 mm de plastique devant le RFID2, tunnel USB-C
+// trou de bouton 30 mm dans 3 mm, tunnel USB-C, et une plaquette de 3,8 mm (capot 3 + fond de
+// la façade 0,8) : poser une carte dessus, le RFID2 dessous, et vérifier que la carte est lue.
 module test_coupon() {
     difference() {
         union() {
@@ -567,8 +568,25 @@ module test_coupon() {
             translate([52, 0, 0]) cube([18, 17, 12]);
         }
         translate([22, 22, -1]) cylinder(d = BTN_HOLE, h = SHELF_T + 2, $fn = 96);
-        translate([42, 6, SHELF_T - CARD_DEPTH]) cube([8, 32, 3]);
         translate([51, 8.5, 6.5]) rotate([0, 90, 0]) linear_extrude(20) rrect_c(USB_HOLE[1], USB_HOLE[0], 3);
+    }
+    // plaquette RFID : épaisseur réelle devant l'antenne, avec un rebord de 1 mm pour caler la carte
+    translate([0, 48, 0]) difference() {
+        cube([70, 34, WALL + FAC_T - CARD_DEPTH + 1]);
+        translate([3, 3, WALL + FAC_T - CARD_DEPTH]) cube([64, 40, 2]);
+    }
+}
+
+/* ================= Morceau de capot (essai, environ 2 h) ================= */
+// La pente seule, avec ce qu'elle porte dessous (nervures du module, bride, conduit du
+// haut-parleur, équerres du RFID2), coupée à 40 mm sous sa face. Imprimée face extérieure
+// sur le plateau : les ergots et le rebord du lutrin, qui dépassent dehors, sont retirés.
+// On y glisse la vraie CoreS3, on visse la bride, on pose la façade et une carte.
+module capot_section() {
+    difference() {
+        intersection() { capot(); slope_frame() translate([-1, 0, -40]) cube([W - 3, SLOPE_L, 40]); }
+        for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = ZT);   // bouts de bossages isolés
+        shelf_ribs();
     }
 }
 
@@ -625,6 +643,7 @@ module card_viz() {
 if (part == "assembly") assembly();
 else if (part == "socle") socle();
 else if (part == "capot") translate([0, 0, D]) rotate([-90, 0, 0]) capot();   // dos sur le plateau
+else if (part == "capot_essai") mirror([0, 0, 1]) rotate([-TILT, 0, 0]) translate([0, -SH, -ZS]) capot_section();
 else if (part == "facade") rotate([-TILT, 0, 0]) translate([0, -SH, -ZS]) facade();   // dos sur le plateau
 else if (part == "diffuser") translate([0, 0, -TRAY_H]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
