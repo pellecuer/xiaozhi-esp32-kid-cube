@@ -116,7 +116,7 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             request, "dashboard.html", status, sensitive=sensitive,
             child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
-            recordings=store.recordings(), tunes=[t.title for t in music.TUNES.values()],
+            recordings=store.recordings(), wifi=store.wifi_networks(), tunes=[t.title for t in music.TUNES.values()],
             settings={k: store.get_setting(k) for k in
                       ("prints_per_day", "print_from", "print_until", "max_volume")},
         )
@@ -189,6 +189,26 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             return dashboard(request, "Volume : entre 10 et 100.", 400)
         store.set_setting("max_volume", str(max_volume))
         return back("volume")
+
+    @router.post("/wifi")
+    def add_wifi(request: Request, ssid: str = Form(...), password: str = Form(""), place: str = Form("")):
+        if not logged_in(request):
+            return back()
+        ssid, place = ssid.strip(), " ".join(place.split())[:40]
+        bad = any(ch in ssid + password for ch in "\t\r\n")
+        if not 1 <= len(ssid.encode()) <= 32 or bad:
+            return dashboard(request, "Nom du Wi-Fi : 1 à 32 caractères.", 400)
+        if password and not 8 <= len(password) <= 63:
+            return dashboard(request, "Mot de passe du Wi-Fi : 8 à 63 caractères (ou vide pour un Wi-Fi ouvert).", 400)
+        store.add_wifi(ssid, password, place)
+        return back("wifi")
+
+    @router.post("/wifi/remove")
+    def remove_wifi(request: Request, ssid: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        store.remove_wifi(ssid)
+        return back("wifi")
 
     @router.post("/cards")
     def bind_card(request: Request, uid: str = Form(...), card_id: str = Form(...)):

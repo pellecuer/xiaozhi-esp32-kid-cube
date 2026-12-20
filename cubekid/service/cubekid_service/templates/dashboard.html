@@ -48,6 +48,28 @@
 </section>
 
 <section>
+  <h2>Wi-Fi de la boîte</h2>
+  {% if wifi %}
+  <table>
+    {% for ssid, password, place in wifi %}
+    <tr><td>{{ place }}</td><td>{{ ssid }}{% if not password %} (ouvert){% endif %}</td>
+      <td><form method="post" action="/parent/wifi/remove"><input type="hidden" name="ssid" value="{{ ssid }}"><button class="link">Retirer</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <form method="post" action="/parent/wifi">
+    <label for="place">Lieu (facultatif)</label>
+    <input id="place" name="place" maxlength="40" placeholder="Chez mamie">
+    <label for="ssid">Nom du Wi-Fi</label>
+    <input id="ssid" name="ssid" maxlength="32" required>
+    <label for="wifi_password">Mot de passe du Wi-Fi</label>
+    <input id="wifi_password" name="password" type="password" maxlength="63" autocomplete="off">
+    <p class="hint">La boîte retient ces Wi-Fi la prochaine fois qu'elle est à la maison, et se connecte ensuite toute seule à celui qu'elle trouve. Ailleurs, si elle n'en connaît aucun, elle ouvre son propre Wi-Fi « CubeKid » et montre un QR code : scanne-le avec ton téléphone pour choisir le Wi-Fi du lieu.</p>
+    <div><button>Ajouter ce Wi-Fi</button></div>
+  </form>
+</section>
+
+<section>
   <h2>Cartes</h2>
   {% if last_uid %}
   <form method="post" action="/parent/cards">

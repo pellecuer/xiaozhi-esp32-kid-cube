@@ -1,4 +1,5 @@
-// Copy this file to config_local.h (same folder) and fill it in.
+// Optional: copy this file to config_local.h (same folder) and fill it in. Without it, the box asks for
+// its Wi-Fi on its screen (QR code) and finds the PC by itself (see cubekid_reseau.h).
 // config_local.h is ignored by git: your Wi-Fi password never leaves your PC.
 #pragma once
 

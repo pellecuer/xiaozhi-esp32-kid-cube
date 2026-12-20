@@ -22,7 +22,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 
-#include "config_local.h"
+#include "cubekid_reseau.h"  // known Wi-Fi networks, setup page by QR code, the PC found by itself
 
 namespace {
 
@@ -399,15 +399,16 @@ void Call(int c) {
     }
     int code = -100;
     String answer;
-    if (WiFi.status() == WL_CONNECTED) {
+    if (reseau::Ready()) {
         HTTPClient http;
-        http.begin(String("http://") + CUBEKID_SERVER_IP + ":8090/call");
+        http.begin(reseau::Url("/call"));
         http.setTimeout(10000);
         http.addHeader("Content-Type", "application/json");
         code = http.POST(String("{\"device_id\":\"cubekid\",\"kind\":\"") + kKind[c] + "\",\"who\":\"" + kWho[c] +
                          "\"}");
         if (code > 0) answer = http.getString();
         http.end();
+        if (code < 0) reseau::Lost();  // the PC may have a new address
     }
     Serial.printf("call %s %s: HTTP %d %s\n", kKind[c], kWho[c], code, answer.c_str());
     String say = JsonString(answer, "say"), say2;
@@ -428,7 +429,7 @@ void Call(int c) {
     } else {
         Play(snd_soft);
         char why[64];
-        snprintf(why, sizeof(why), "Erreur %d : service CubeKid sur %s:8090 ?", code, CUBEKID_SERVER_IP);
+        snprintf(why, sizeof(why), "Erreur %d. %s", code, reseau::StatusText());
         bool papa = !strcmp(kWho[c], "papa");
         Screen(canvas.color565(235, 120, 85), 0, papa ? "Je n'arrive pas \xC3\xA0 joindre papa." : "Je n'arrive pas \xC3\xA0 joindre maman.",
                papa ? "Va le chercher, c'est plus rapide !" : "Va la chercher, c'est plus rapide !", why);
@@ -436,19 +437,9 @@ void Call(int c) {
     }
 }
 
-// What the parent reads at the bottom of the screen about the Wi-Fi.
-const char* WifiText(wl_status_t s) {
-    switch (s) {
-        case WL_CONNECTED: return "Wi-Fi OK";
-        case WL_NO_SSID_AVAIL: return "Wi-Fi introuvable : nom du Wi-Fi ? (2,4 GHz)";
-        case WL_CONNECT_FAILED: return "Wi-Fi refus\xC3\xA9 : mot de passe ?";
-        default: return "Wi-Fi en attente...";
-    }
-}
-
 void ShowIdle() {
     Screen(canvas.color565(200, 200, 215), 0, "Pose une carte pour pr\xC3\xA9venir", "",
-           WifiText(WiFi.status()));
+           reseau::Ready() ? "Wi-Fi OK" : reseau::StatusText());
     Strip(4, 4, 10);
 }
 
@@ -482,23 +473,19 @@ void LearnNext() {
 
 }  // namespace
 
-// The Wi-Fi is tried again every 15 s while it is not there (after a box restart, a router restart or
-// a box started too far away), and the idle screen follows its state.
-uint32_t wifi_tried_at = 0;
-wl_status_t wifi_shown = WL_IDLE_STATUS;
-
-void KeepWifi(uint32_t now) {
-    wl_status_t s = WiFi.status();
-    if (s != WL_CONNECTED && now - wifi_tried_at > 15000) {
-        Serial.printf("wifi: status %d, trying again\n", int(s));
-        WiFi.disconnect();
-        WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
-        wifi_tried_at = now;
-    }
-    if (s != wifi_shown) {
-        wifi_shown = s;
-        Serial.printf("wifi: %s\n", WifiText(s));
-        if (!showing_result && learning < 0) ShowIdle();
+// The network (cubekid_reseau.h): the setup screen when the box is somewhere new, and the idle
+// screen follows the state of the Wi-Fi and of the search for the PC.
+void KeepNetwork() {
+    reseau::Loop();
+    if (!reseau::Changed()) return;
+    Serial.printf("network: %s\n", reseau::StatusText());
+    if (reseau::InSetup()) {
+        reseau::DrawSetup(canvas);
+        canvas.pushSprite(0, 0);
+    } else if (!showing_result && learning < 0 && reader_ok) {
+        ShowIdle();
+    } else if (learning >= 0 && reader_ok) {
+        AskForCard();
     }
 }
 
@@ -539,11 +526,6 @@ void setup() {
     int next = prefs.getUChar("next", card_len[0] && card_len[1] ? 2 : 0);
     learning = next < kSlots ? next : -1;
 
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
-    wifi_tried_at = millis();
-
     M5.Ex_I2C.begin();
     reader_ok = InitReader();
     if (!reader_ok) {
@@ -553,6 +535,7 @@ void setup() {
     } else {
         ShowIdle();
     }
+    reseau::Begin();
 }
 
 void loop() {
@@ -562,7 +545,11 @@ void loop() {
         delay(50);
         return;
     }
-    KeepWifi(now);
+    KeepNetwork();
+    if (reseau::InSetup()) {
+        delay(5);
+        return;
+    }
     if (learning >= 0 && M5.Touch.getCount() > 0 && M5.Touch.getDetail(0).wasPressed()) {
         LearnNext();  // this card is skipped
         return;

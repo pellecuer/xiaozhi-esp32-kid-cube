@@ -10,14 +10,14 @@
 // counter; at the quiet hours (set on the PC) an answer comes without a chime. Only the family group
 // set on the PC can write to the box.
 //
-// Needs config_local.h (copy the one of appel_papa: Wi-Fi and the PC address) and the "M5Unified"
-// library. Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
+// Wi-Fi and the home PC: see cubekid_reseau.h (known networks, setup page by QR code, the PC found by
+// itself); config_local.h is optional. Needs the "M5Unified" library. Uploading this sketch replaces the CubeKid firmware: flash the box again afterwards.
 
 #include <HTTPClient.h>
 #include <M5Unified.h>
 #include <WiFi.h>
 
-#include "config_local.h"
+#include "cubekid_reseau.h"
 
 namespace {
 
@@ -261,7 +261,7 @@ void ShowAnswer(const String& sender, const String& text, bool voice) {
 
 // ---- Talking to the PC ----------------------------------------------------------------------------
 
-String Url(const String& path) { return String("http://") + CUBEKID_SERVER_IP + ":8090" + path; }
+String Url(const String& path) { return reseau::Url(path); }
 
 String JsonString(const String& json, const char* key) {
     String k = String("\"") + key + "\":\"";
@@ -289,7 +289,7 @@ long JsonInt(const String& json, const char* key) {
 }
 
 int Request(const char* method, const String& path, const String& body, String* answer) {
-    if (WiFi.status() != WL_CONNECTED) return -100;
+    if (!reseau::Ready()) return -100;
     HTTPClient http;
     http.begin(Url(path));
     http.setTimeout(path == "/family/next" ? 3000 : 10000);  // the check must not hold the touch long
@@ -302,6 +302,7 @@ int Request(const char* method, const String& path, const String& body, String* 
     }
     if (code > 0 && answer) *answer = http.getString();
     http.end();
+    if (code < 0) reseau::Lost();  // the PC may have a new address
     return code;
 }
 
@@ -317,7 +318,7 @@ void FreeAudio() {
 
 bool FetchAudio(long id) {
     FreeAudio();
-    if (WiFi.status() != WL_CONNECTED) return false;
+    if (!reseau::Ready()) return false;
     HTTPClient http;
     http.begin(Url(String("/family/") + id + "/audio"));
     http.setTimeout(20000);
@@ -345,20 +346,6 @@ void Speak() {
     if (audio) M5.Speaker.playWav(audio, audio_len, 1, 2, true);
 }
 
-// ---- Wi-Fi (tried again every 15 s while it is not there) -----------------------------------------
-
-uint32_t wifi_tried_at = 0;
-wl_status_t wifi_shown = WL_IDLE_STATUS;
-
-const char* WifiText(wl_status_t s) {
-    switch (s) {
-        case WL_CONNECTED: return "";
-        case WL_NO_SSID_AVAIL: return "Wi-Fi introuvable : nom du Wi-Fi ? (2,4 GHz)";
-        case WL_CONNECT_FAILED: return "Wi-Fi refus\xC3\xA9 : mot de passe ?";
-        default: return "Wi-Fi en attente...";
-    }
-}
-
 // ---- State ----------------------------------------------------------------------------------------
 
 enum class Mode { kTiles, kConfirm, kAnswer };
@@ -373,18 +360,15 @@ void GoTiles() {
     ShowTiles();
 }
 
-void KeepWifi(uint32_t now) {
-    wl_status_t s = WiFi.status();
-    if (s != WL_CONNECTED && now - wifi_tried_at > 15000) {
-        WiFi.disconnect();
-        WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
-        wifi_tried_at = now;
-    }
-    if (s != wifi_shown) {
-        wifi_shown = s;
-        wifi_note = WifiText(s);
-        Serial.printf("wifi: %d\n", int(s));
-        if (mode == Mode::kTiles) ShowTiles();
+void KeepNetwork() {
+    reseau::Loop();
+    if (!reseau::Changed()) return;
+    wifi_note = reseau::StatusText();
+    if (reseau::InSetup()) {
+        reseau::DrawSetup(canvas);
+        canvas.pushSprite(0, 0);
+    } else if (mode == Mode::kTiles) {
+        ShowTiles();
     }
 }
 
@@ -444,18 +428,18 @@ void setup() {
     canvas.setPsram(true);
     canvas.setColorDepth(16);
     canvas.createSprite(kW, kH);
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(CUBEKID_WIFI_SSID, CUBEKID_WIFI_PASSWORD);
-    wifi_tried_at = millis();
-    wifi_note = WifiText(WiFi.status());
-    GoTiles();
+    ShowTiles();
+    reseau::Begin();
 }
 
 void loop() {
     M5.update();
     uint32_t now = millis();
-    KeepWifi(now);
+    KeepNetwork();
+    if (reseau::InSetup()) {
+        delay(5);
+        return;
+    }
     auto t = M5.Touch.getDetail(0);
     bool tap = M5.Touch.getCount() > 0 && t.wasPressed();
     switch (mode) {

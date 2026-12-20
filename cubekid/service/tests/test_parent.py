@@ -189,3 +189,29 @@ def test_recordings_need_the_parent_session(ctx):
     client, store, _ = ctx
     client.post("/parent/music", data={"title": "X"}, files={"audio": ("x.mp3", b"x", "audio/mpeg")})
     assert store.recordings() == []
+
+
+def test_parent_keeps_the_wifi_networks_the_box_learns(ctx):
+    client = ctx[0]
+    setup_pin(client)
+    client.post("/parent/wifi", data={"ssid": "Box-Mamie", "password": "secret123", "place": "Chez mamie"})
+    client.post("/parent/wifi", data={"ssid": "Gite", "password": ""})
+    page = client.get("/parent").text
+    assert "Chez mamie" in page and "Box-Mamie" in page and "secret123" not in page
+    assert client.get("/box/wifi").text == "Box-Mamie\tsecret123\nGite\t\n"
+    assert client.post("/parent/wifi", data={"ssid": "X", "password": "court"}).status_code == 400
+    assert client.post("/parent/wifi", data={"ssid": "a\tb", "password": "secret123"}).status_code == 400
+    client.post("/parent/wifi/remove", data={"ssid": "Gite"})
+    assert client.get("/box/wifi").text == "Box-Mamie\tsecret123\n"
+
+
+def test_wifi_needs_the_parent_pin(ctx):
+    client = ctx[0]
+    setup_pin(client)
+    client.cookies.clear()
+    client.post("/parent/wifi", data={"ssid": "Intrus", "password": "secret123"})
+    assert client.get("/box/wifi").text == ""
+
+
+def test_health_says_it_is_the_cubekid_service(ctx):
+    assert ctx[0].get("/health").json()["service"] == "cubekid"

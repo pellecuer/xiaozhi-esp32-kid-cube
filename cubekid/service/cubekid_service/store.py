@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS recording (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL
 );
+-- Wi-Fi networks the box may join (home, grandma's, holidays): entered by the parent, sent to the box
+-- on the home network so it can be moved without being flashed again.
+CREATE TABLE IF NOT EXISTS wifi (
+    ssid TEXT PRIMARY KEY,
+    password TEXT NOT NULL DEFAULT '',
+    place TEXT NOT NULL DEFAULT ''
+);
 -- For quotas only: never shown to the child, never used as a score.
 CREATE TABLE IF NOT EXISTS print_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,6 +146,18 @@ class Store:
 
     def remove_recording(self, recording_id: str) -> None:
         self._db.execute("DELETE FROM recording WHERE id = ?", (recording_id,))
+        self._db.commit()
+
+    def wifi_networks(self) -> list[tuple[str, str, str]]:
+        """(ssid, password, place), in the order the parent added them."""
+        return list(self._db.execute("SELECT ssid, password, place FROM wifi ORDER BY rowid"))
+
+    def add_wifi(self, ssid: str, password: str, place: str = "") -> None:
+        self._db.execute("INSERT OR REPLACE INTO wifi (ssid, password, place) VALUES (?, ?, ?)", (ssid, password, place))
+        self._db.commit()
+
+    def remove_wifi(self, ssid: str) -> None:
+        self._db.execute("DELETE FROM wifi WHERE ssid = ?", (ssid,))
         self._db.commit()
 
     def erase_all(self) -> None:

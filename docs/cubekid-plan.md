@@ -377,6 +377,12 @@ Notées pendant les essais, à ne pas coder dans la V1.
   C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
   prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
   d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
+- **Déplacer la boîte sans la recharger** (20 décembre, demande du parent) : la boîte retient plusieurs Wi-Fi et rejoint
+  le plus fort ; sans Wi-Fi connu, elle ouvre son propre Wi-Fi « CubeKid » (mot de passe propre à la boîte) et montre un
+  QR code pour choisir le Wi-Fi du lieu depuis un téléphone ; l'app parent garde la liste des Wi-Fi préférés, que la
+  boîte reçoit à la maison (`GET /box/wifi`, réseau de la maison seulement) ; le PC ou le Raspberry Pi est retrouvé
+  tout seul (dernière adresse, puis recherche sur le réseau local avec `GET /health`). Le Pi branché par câble au
+  routeur n'a rien à régler. Le firmware CubeKid final a déjà son propre mode de réglage du Wi-Fi (amont XiaoZhi).
 - **Messages avec la famille** (essai du 20 décembre, hors V1, à revoir après le test d'un mois) : par le même bot
   Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), vu par papa seul
   (discussion privée avec le bot, comme les cartes d'appel, à la demande du parent), et les réponses de papa et du

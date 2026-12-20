@@ -7,7 +7,8 @@ POST /family/send          {device_id, preset}  ->  {sent, reason, say}  (see fa
 GET  /family/next          the oldest answer of the family group, or {"id": 0}
 GET  /family/{id}/audio    that answer read aloud (WAV), when a voice is set up
 POST /family/{id}/done     the answer was shown: it is deleted
-GET  /health
+GET  /health        {"status":"ok","service":"cubekid"}: the box finds the PC by asking it on the network
+GET  /box/wifi      the parent's Wi-Fi networks for the box (see parent.py)
 GET  /parent   parent app (see parent.py)
 """
 
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 from . import missions, music
@@ -224,6 +225,12 @@ def create_app(
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok", "cards": len(catalog)}
+        return {"status": "ok", "service": "cubekid", "cards": len(catalog)}  # the box looks for "cubekid"
+
+    @app.get("/box/wifi", response_class=PlainTextResponse)
+    def box_wifi() -> str:
+        """The parent's Wi-Fi networks, one "ssid<TAB>password" per line, for the box to remember.
+        Served on the home network only, like the rest of this service."""
+        return "".join(f"{ssid}\t{password}\n" for ssid, password, _ in store.wifi_networks())
 
     return app
