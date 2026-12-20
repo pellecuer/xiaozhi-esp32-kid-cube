@@ -282,7 +282,7 @@ l'avance et mises en attente de validation dans l'app parent.
 
 Chaque étape se termine par un critère observable. Ne pas passer à la suivante avant de l'avoir atteint.
 
-**Règle graphique des étapes 11 à 29** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
+**Règle graphique des étapes 11 à 30** (demande du parent, 19 décembre) : formes lissées (anticrénelage, `fillSmoothCircle`, `fillSmoothRoundRect` de M5GFX), police proportionnelle plutôt que la police pixel, et dessin dans un sprite envoyé d'un bloc pour éviter le scintillement.
 
 | # | Étape | Où | Critère de fin |
 |---|---|---|---|
@@ -316,7 +316,8 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 27 | **Le kaléidoscope musical** : le trait du doigt se reflète 12 fois autour du centre (6 rotations × 2 miroirs) en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche sur une gamme pentatonique (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs (spirales), secouer efface sur un accord doux ; laissé seul, il dessine sans bruit. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/kaleidoscope/`) | Board | Fluide, sons doux sans saturation ; rien n'est compté |
 | 28 | **Le piano lumineux** : 8 touches à l'écran de do à do, un nom et une couleur fixe par note ; chaque note allume sa zone de la bande LED ; deux doigts et glissando possibles. Mode « chanson lumineuse » : la note suivante brille à l'écran et sur les LEDs, l'enfant la joue à son rythme, une fausse note joue simplement sa note, arc-en-ciel à la fin. Chansons du domaine public seulement (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells en air seul, Berceuse de Brahms). Version validée par le parent le 19 décembre (`cubekid/hardware-tests/piano_lumineux/`) | Board | Mélodies justes, sons doux ; aucun score, aucun chrono |
 | 29 | **Le dessin magique** (sans IA, tout dans la boîte) : l'enfant dessine avec le doigt ; après une courte pause, la boîte lit. Une question (« 2 + 2 = ») passe sur une petite ligne en haut, « 2 + 2 = ? », et l'enfant écrit la réponse en dessous. Juste : la ligne devient verte, vague verte sur les LEDs, petite mélodie. Pas juste : lueur orange douce (jamais rouge, avis du conseil), la boîte dit ce qu'elle a lu et montre des points pour recompter ; l'enfant réécrit, sans limite ni note. Elle ne donne jamais le résultat (avis de la maîtresse). Formes animées : cœur, étoile, soleil, lune, maison, poisson, sourire. « Mon écriture » : l'enfant écrit une fois chaque chiffre et signe, gardés comme modèles dans la boîte seulement. « Nouveau » à l'écran pour recommencer ; secouer en bonus seulement (avis du conseil : secouer la boîte avec sa coque n'est pas intuitif). Reconnaissance « $P » ; essai sur PC avec écriture simulée. Retours du parent le 20 décembre intégrés (`cubekid/hardware-tests/dessin_magique/`, aussi dans la boîte à jeux) | Board | Lecture fiable de l'écriture de l'enfant après « Mon écriture » ; jamais de résultat donné, rien de compté |
-| 30 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
+| 30 | **Les cartes « Appeler papa » et « J'ai besoin de toi »** : c'est l'enfant qui décide, en posant la carte ; la boîte demande au service de la maison (`POST /call`) d'envoyer un SMS au parent par l'option gratuite Free Mobile « Notifications par SMS » (rien à installer sur le téléphone, clé seulement sur le PC dans `cubekid/.env`). Aucun prénom dans le SMS ; la boîte dit « J'ai prévenu papa » ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes d'écart ; cartes désactivables. Pas de détection des pleurs (avis du conseil). Essai validé par le parent le 20 décembre, SMS reçu (`cubekid/hardware-tests/appel_papa/`). Reste : accord de la maman, réglages dans l'app parent | Board + service | SMS reçu en quelques secondes ; règles d'heures et d'écart respectées ; rien de l'enfant dans le SMS |
+| 31 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
 
@@ -359,7 +360,7 @@ Notées pendant les essais, à ne pas coder dans la V1.
   sur l'IA encadre la reconnaissance des émotions) ; une fausse alerte fait peur, une alerte manquée donne une fausse sécurité.
   C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
   prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
-  d'écart ; cartes désactivables. À valider par la maman. Essai : `cubekid/hardware-tests/appel_papa/`.
+  d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.
