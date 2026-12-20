@@ -27,6 +27,7 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `test_coupon.stl` | PETG | **À imprimer d'abord** (25 min) : trou de bouton 30 mm dans 3 mm, 1,8 mm devant le RFID2, tunnel USB-C |
 | `socle.stl` | PETG | Bac du bas, fond sur le plateau. Dessous : 4 logements de 13 mm pour des patins adhésifs (3 mm d'épaisseur ou plus pour dépasser du pare-chocs). Le dos est fermé : le Raspberry Pi vit à part (chaleur, bruit du ventilateur) |
 | `capot.stl` | PETG | Dos sur le plateau (156 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher). Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
+| `facade.stl` | PETG, 2 couleurs | Façade de la pente dans la couleur du thème, posée sur 5 ergots du capot. Elle porte le creux de la carte et un cadre sombre autour de l'écran : changer de filament à 2 mm. Elle est obligatoire, car le creux de la carte n'est plus dans le capot. Il y a 3,8 mm de plastique entre la carte et le lecteur RFID2 : à vérifier sur la vraie boîte |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux entre socle et capot |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, laisse passer les 4 vis |
 | `sleeve.stl` | TPU 85A ou 95A | Coque souple du socle (comme une coque de téléphone), remplace le pare-chocs |

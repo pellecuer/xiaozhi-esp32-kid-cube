@@ -3,7 +3,7 @@
 // Usage :
 //   openscad -o capot.stl -D 'part="capot"' cubekid_coque.scad
 //   parties : assembly, socle, capot, diffuser, bumper, sleeve, clamp, plunger, pwr_clip,
-//             test_coupon, theme_plate
+//             test_coupon, theme_plate, facade
 //
 // Forme : devant, une tablette basse porte les 4 boutons en carré 2 x 2 (près des mains) ;
 // derrière, un plan incliné à 50° porte l'écran (à gauche) et le lutrin à carte avec le
@@ -82,7 +82,7 @@ CARD      = [87, 56];                // zone carte (carte 85,6 x 54)
 CARD_X0   = 79;
 CARD_S0   = 8;                       // bas de la zone, le long de la pente
 CARD_DEPTH= 1.2;                     // creux : il reste 1,8 mm de plastique devant l'antenne
-LEDGE     = [4, 5];                  // rebord du lutrin : épaisseur, hauteur
+LEDGE     = [4, 6.5];                // rebord du lutrin : épaisseur, hauteur
 RFID_C    = [CARD_X0 + CARD[0] / 2, CARD_S0 + CARD[1] / 2];
 
 /* ---------- Unités dans le socle ---------- */
@@ -246,6 +246,7 @@ module capot() {
             }
             mod_tf() { module_mount(); speaker_duct(); clamp_bosses(); plunger_guide(); usb_tube(); }
             card_ledge();
+            facade_pegs();
             rfid_guides();
             spk_ring();
             shelf_ribs();
@@ -264,13 +265,51 @@ module capot() {
         translate([(GRIP[0] + GRIP[1]) / 2, D - 0.6, GRIP[2] - 6]) rotate([-90, 0, 0]) linear_extrude(1) slot2d(40, 2);
     }
 }
-module card_zone() {
-    slope_frame() {
-        translate([CARD_X0, CARD_S0, -CARD_DEPTH]) linear_extrude(CARD_DEPTH + 1) rrect(CARD[0], CARD[1], 3);
-        // encoche en haut pour reprendre la carte
-        translate([RFID_C[0], CARD_S0 + CARD[1], -CARD_DEPTH - 0.6]) scale([1.6, 1, 1]) cylinder(r = 7, h = 3);
+module card_zone() {   // encoche du capot sous celle de la façade, pour reprendre la carte
+    slope_frame() translate([RFID_C[0], CARD_S0 + CARD[1], -0.6]) scale([1.6, 1, 1]) cylinder(r = 7, h = 3);
+}
+
+/* ================= Façade de pente (une par thème, clipsée) ================= */
+// Plaque de 2 mm posée sur la pente, dans la couleur du thème. Elle porte le creux de la
+// carte et un cadre sombre en relief autour de l'écran (changement de filament à 2 mm).
+// Imprimée à plat, dos sur le plateau ; 4 ergots du capot entrent à force dans son dos.
+FAC_T     = 2.0;
+FAC_FRAME = [5, 0.8];                    // cadre de l'écran : largeur, relief
+FAC_X     = [8, W - 8];
+FAC_S     = [1.5, 70.5];                 // le haut s'arrête avant l'arrondi du sommet
+FAC_STEP  = CARD_X0 - 2;                 // à droite de ce X, la façade s'arrête au-dessus du rebord
+SCR_OPEN  = M5_GLASS + 2.4 + 3;          // ouverture : on voit le chanfrein du capot
+PEGS      = [[12, 4], [FAC_STEP - 3, 4], [12, 67.5], [90, 67.5], [W - 18, 67.5]];   // (x, s)
+PEG       = [3.0, 1.4];                  // ergot : diamètre, hauteur ; trou de la façade 3,1
+module facade2d() {
+    offset(3) offset(-3) union() {
+        translate([FAC_X[0], FAC_S[0]]) square([FAC_STEP - FAC_X[0], FAC_S[1] - FAC_S[0]]);
+        translate([FAC_X[0], CARD_S0]) square([FAC_X[1] - FAC_X[0], FAC_S[1] - CARD_S0]);
     }
 }
+module facade_cuts() {
+    slope_frame() {
+        translate([MXc, S_C, -1]) linear_extrude(FAC_T + 3) rrect_c(SCR_OPEN, SCR_OPEN, 3.5);
+        translate([CARD_X0, CARD_S0 - 1, FAC_T - CARD_DEPTH]) linear_extrude(3) rrect(CARD[0], CARD[1] + 1, 3);
+        translate([RFID_C[0], CARD_S0 + CARD[1], -1]) scale([1.6, 1, 1]) cylinder(r = 7, h = FAC_T + 3);
+        for (p = PEGS) translate([p[0], p[1], -1]) cylinder(d = PEG[0] + 0.1, h = 1 + PEG[1] + 0.2, $fn = 24);
+    }
+    mod_tf() for (x = [mX(-14), mX(-6), mX(2), mX(10)])   // micros
+        translate([x, -20, MZ0 + M5_W + 1.1]) rotate([-90, 0, 0]) linear_extrude(40) slot2d(5, 1.2);
+    mod_tf() for (x = [74, 77]) translate([x, -20, 27]) rotate([-90, 0, 0]) linear_extrude(40) rotate(90) slot2d(24, 1.6);
+}
+module facade_body() { difference() { slope_frame() linear_extrude(FAC_T) facade2d(); facade_cuts(); } }
+module facade_frame() {   // cadre sombre (2e couleur)
+    difference() {
+        slope_frame() translate([0, 0, FAC_T - 0.01]) linear_extrude(FAC_FRAME[1] + 0.01) intersection() {
+            translate([MXc, S_C]) rrect_c(SCR_OPEN + 2 * FAC_FRAME[0], SCR_OPEN + 2 * FAC_FRAME[0], 5);
+            offset(-1.5) facade2d();
+        }
+        facade_cuts();
+    }
+}
+module facade() { facade_body(); facade_frame(); }
+module facade_pegs() { slope_frame() for (p = PEGS) translate([p[0], p[1], -0.5]) cylinder(d = PEG[0], h = PEG[1] + 0.5, $fn = 24); }
 module card_ledge() {   // rebord du lutrin : la carte s'y pose, le bas de la carte ne glisse pas
     slope_frame() translate([CARD_X0 - 1, CARD_S0 - LEDGE[0], -0.5])
         hull() { cube([CARD[0] + 2, LEDGE[0], 0.5 + LEDGE[1] - 1]); translate([0, 1, 0]) cube([CARD[0] + 2, LEDGE[0] - 1, 0.5 + LEDGE[1]]); }
@@ -576,7 +615,7 @@ module btn_viz(i) {
     translate([b[0], b[1], ZS]) { cylinder(d = BTN_BEZEL, h = 2.5, $fn = 64); translate([0, 0, 2.5]) cylinder(d1 = 27, d2 = 25, h = 4, $fn = 64); }
 }
 module card_viz() {
-    slope_frame() translate([CARD_X0 + (CARD[0] - 85.6) / 2, CARD_S0 + 0.5, -CARD_DEPTH + 0.05]) {
+    slope_frame() translate([CARD_X0 + (CARD[0] - 85.6) / 2, CARD_S0 + 0.5, FAC_T - CARD_DEPTH + 0.05]) {
         cube([85.6, 54, 0.85]);
         translate([42.8, 30, 0.8]) linear_extrude(0.2) scale(0.35) motif("etoiles");
     }
@@ -586,6 +625,7 @@ module card_viz() {
 if (part == "assembly") assembly();
 else if (part == "socle") socle();
 else if (part == "capot") translate([0, 0, D]) rotate([-90, 0, 0]) capot();   // dos sur le plateau
+else if (part == "facade") rotate([-TILT, 0, 0]) translate([0, -SH, -ZS]) facade();   // dos sur le plateau
 else if (part == "diffuser") translate([0, 0, -TRAY_H]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
@@ -605,6 +645,9 @@ else if (part == "clamp_asm") mod_tf() clamp();
 else if (part == "plunger_asm") mod_tf() plunger();
 else if (part == "pwr_clip_asm") mod_tf() pwr_clip();
 else if (part == "theme_plate_asm") theme_plate();
+else if (part == "facade_asm") facade();
+else if (part == "facade_body") facade_body();
+else if (part == "facade_frame") facade_frame();
 else if (part == "screen_viz") screen_viz();
 else if (part == "face_viz") face_viz();
 else if (part == "btn_viz") btn_viz(BTN);
