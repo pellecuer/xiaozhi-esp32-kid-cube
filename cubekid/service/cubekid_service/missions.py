@@ -4,7 +4,9 @@ Rules only: button x card x level picks the activity. The LLM never decides the 
 Product rules enforced here and checked by the tests:
 - the box says at most 3 short sentences, then stays quiet;
 - no score, grade, timer, record or comparison, on the sheet or in the sentence;
-- the sheet asks for real objects to handle, not screen time.
+- the sheet asks for real objects to handle, not screen time;
+- every sheet carries its own control of error (Montessori): the child can tell alone whether it is
+  right, with no answer to read or to fold away.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ EMOTIONS = ("neutral", "happy", "thinking", "surprised", "relaxed", "confused")
 LED_PATTERNS = ("off", "calme", "mission", "impression", "erreur", "veilleuse")
 
 OBJECTS_HINT = "Prends des petits objets pour t'aider : Lego, pâtes, billes ou bouchons."
-SHEET_FOOTER = "Quand tu as fini, montre ta fiche à un grand."
+SHEET_FOOTER = "Si tu veux, montre-la à quelqu'un."
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,9 @@ class Sheet:
     items: tuple[str, ...]
     footer: str = SHEET_FOOTER
     blocks: tuple[Block, ...] = ()
+    # Per item, both optional (empty, or one entry per item):
+    checks: tuple[str, ...] = ()  # how to check it alone, e.g. "Vérifie : ton résultat + 4 doit redonner 9."
+    rounds: tuple[str, ...] = ()  # CP: groups of rounds to colour or cross out, e.g. "3|4"
 
 
 @dataclass(frozen=True)
@@ -106,6 +111,38 @@ def _draw(op: str, level: str, rng: random.Random) -> tuple[int, int]:
     return rng.randint(2, 10), rng.randint(2, 9)
 
 
+SIGNS = {"+": "+", "-": "−", "x": "×"}
+
+
+def rounds_for(a: int, op: str, b: int) -> str:
+    """Rounds drawn next to a CP calculation: two groups to add, one group to cross out from,
+    or `a` heaps of `b`."""
+    if op == "+":
+        return f"{a}|{b}"
+    if op == "-":
+        return str(a)
+    return "|".join([str(b)] * a)
+
+
+def check_for(a: int, op: str, b: int) -> str:
+    """The inverse operation, so the child can tell alone whether the result is right."""
+    if op == "+":
+        return f"Vérifie : ton résultat − {b} doit redonner {a}."
+    if op == "-":
+        return f"Vérifie : ton résultat + {b} doit redonner {a}."
+    if a == b:
+        return f"Vérifie : {a} × {b - 1} + {a} doit donner le même nombre."
+    return f"Vérifie : {b} × {a} doit donner le même nombre."
+
+
+ROUNDS_HINT = {
+    "+": "Pour vérifier, colorie les ronds et compte-les tous.",
+    "-": "Pour vérifier, barre les ronds que tu enlèves et compte ceux qui restent.",
+    "x": "Pour vérifier, colorie chaque tas de ronds et compte-les tous.",
+}
+CHECK_HINT = "Sous chaque calcul, une ligne te dit comment savoir sans aide si c'est juste."
+
+
 def make_problems(op: str, level: str, rng: random.Random) -> list[Problem]:
     if op not in ("+", "-", "x"):
         raise ValueError(f"unknown operation {op!r}")
@@ -122,7 +159,7 @@ def make_problems(op: str, level: str, rng: random.Random) -> list[Problem]:
         if op == "x" and level == "CP":
             text = f"{a} tas de {b} objets : ____ objets en tout"
         else:
-            sign = {"+": "+", "-": "−", "x": "×"}[op]
+            sign = SIGNS[op]
             text = f"{a} {sign} {b} = ____"
         problems.append(Problem(a, op, b, text))
     return problems
@@ -133,11 +170,14 @@ def operation_mission(op: str, child: Child, rng: random.Random) -> Reply:
     name = {"+": "additions", "-": "soustractions", "x": "multiplications"}[op]
     if op == "x" and child.level == "CP":
         name = "tas d'objets"
+    cp = child.level == "CP"
     sheet = Sheet(
         kind="calcul",
         title=f"Mission {name}",
-        intro=OBJECTS_HINT,
+        intro=f"{OBJECTS_HINT} {ROUNDS_HINT[op] if cp else CHECK_HINT}",
         items=tuple(p.text for p in problems),
+        checks=() if cp else tuple(check_for(p.a, op, p.b) for p in problems),
+        rounds=tuple(rounds_for(p.a, op, p.b) for p in problems) if cp else (),
     )
     say = _with_name(child, f"Ta mission {name} s'imprime. Prends des objets pour t'aider.")
     return Reply(say=say, emotion="happy", leds="impression", sheet=sheet)
@@ -158,7 +198,8 @@ def counting_mission(n: int, child: Child) -> Reply:
         sheet = Sheet(
             kind="compter",
             title=f"Les {n} objets en deux tas",
-            intro=f"Va chercher {n} objets, puis range-les en deux tas.",
+            intro=f"Va chercher {n} objets, puis range-les en deux tas. "
+                  f"Pour vérifier, remets tout ensemble et recompte : tu dois retrouver {n}.",
             items=(
                 "Premier tas : ____ objets",
                 "Deuxième tas : ____ objets",
@@ -170,7 +211,8 @@ def counting_mission(n: int, child: Child) -> Reply:
         sheet = Sheet(
             kind="compter",
             title=f"Les {n} objets en groupes",
-            intro=f"Va chercher {n} objets, puis fais des groupes.",
+            intro=f"Va chercher {n} objets, puis fais des groupes. "
+                  f"Pour vérifier, remets tout ensemble et recompte : tu dois retrouver {n}.",
             items=(
                 "Groupes de 2 : ____ groupes, il reste ____ objet(s)",
                 "Groupes de 3 : ____ groupes, il reste ____ objet(s)",
@@ -198,7 +240,7 @@ def on_card(card: Card | None) -> Reply:
 
 def on_button(button: str, card: Card | None, child: Child, rng: random.Random, hour: int = 12,
               validated: set[str] | None = None, animals: list[Card] | None = None,
-              month: int = 1) -> Reply:
+              month: int = 1, shops_printed: int = 0) -> Reply:
     """A button was pressed, maybe after a card was placed."""
     if button == "histoire":
         from .stories import histoire
@@ -211,10 +253,16 @@ def on_button(button: str, card: Card | None, child: Child, rng: random.Random, 
     if button != "jeu":
         raise ValueError(f"unknown button {button!r}")
     if card is not None and card.type == "operation":
-        from . import games  # games builds on this module
+        from . import creations, games  # both build on this module
 
-        build = rng.choice((operation_mission, games.secret_code, games.shop))
-        return build(str(card.value), child, rng)
+        op = str(card.value)
+        # Every choice checks itself: the picture appears, the word means something, the change adds up.
+        # A plain "+" or "×" list would only check by the inverse operation, so it gives way to the colouring.
+        first = operation_mission if op == "-" else (
+            lambda o, c, r: creations.magic_colouring(creations.season_for(None, month), c, r, op=o))
+        build = rng.choice((first, games.secret_code,
+                            lambda o, c, r: games.shop(o, c, r, round_prices=shops_printed % 2 == 0)))
+        return build(op, child, rng)
     if card is not None and card.type == "nombre":
         return counting_mission(int(card.value), child)
     return counting_mission(rng.randint(3, 10), child)

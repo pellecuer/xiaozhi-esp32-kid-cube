@@ -56,3 +56,26 @@ def test_creer_button_prints_a_colouring_page_and_says_little():
     assert reply.say.count(".") <= 3
     html = sheet_html(reply.sheet, "Emma")
     assert html.count("<td>") == 81 and html.count('class="palette"') == 1
+
+
+@pytest.mark.parametrize("level", ["CP", "CE1", "CE2"])
+@pytest.mark.parametrize("op", ["+", "x"])
+def test_operation_card_colouring_uses_only_that_operation(level, op):
+    sign = "+" if op == "+" or level == "CP" else "×"  # no times tables at CP
+    for season in creations.PICTURES:
+        for seed in range(5):
+            reply = creations.magic_colouring(season, Child("Emma", level), random.Random(seed), op=op)
+            palette, mosaic = reply.sheet.blocks
+            colour_of = {int(e.split("\t")[0]): e.split("\t")[1] for e in palette.entries}
+            _, rows = creations.PICTURES[season]
+            for row, line in zip(rows, mosaic.entries):
+                for ch, cell in zip(row, line.split("\t")):
+                    assert sign in cell and len(cell) <= 5, cell
+                    value = _value(cell)
+                    if ch == ".":
+                        assert value not in colour_of
+                    else:
+                        assert colour_of[value] == creations.COLOURS[ch][0]
+                    if sign == "×":
+                        a, b = map(int, cell.split("×"))
+                        assert b <= (5 if level == "CE1" else 9)

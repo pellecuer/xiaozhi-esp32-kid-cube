@@ -247,13 +247,28 @@ Moteur de missions :
   directement (IPP Everywhere / AirPrint). Coloriages au trait, sans aplats.
 - Si l'impression échoue (imprimante éteinte, papier) ou si le quota est atteint : phrase courte d'excuse,
   motif LED `erreur`, pas de nouvelle tentative en rafale.
+- **Autocorrection intégrée** (principe validé par le parent le 20 décembre, issu de l'analyse Montessori) :
+  chaque fiche porte son propre contrôle de l'erreur. L'enfant sait sans aide si c'est juste, sans réponse à lire
+  ni à plier, et sans avoir à montrer sa fiche à un adulte (pied de fiche : « Si tu veux, montre-la à quelqu'un. »).
+  - Carte « + » ou « × » : coloriage magique avec cette seule opération (une case fausse ne va pas avec le dessin),
+    code secret ou boutique ; plus de liste de calculs sans contrôle.
+  - Carte « − » : liste de calculs, chacun avec sa vérification par l'addition
+    (« Vérifie : ton résultat + 4 doit redonner 9. ») ; pour « + » et « × », l'opération inverse ou l'autre ordre.
+  - Code secret : la fiche liste les mots possibles du niveau ; un résultat absent de la clé ou un mot absent
+    de la liste dit de refaire le calcul. Plus de défi imprimé à l'envers.
+  - Boutique : « prix + ce qui te reste = 100 € ». Prix ronds sur une fiche, prix avec retenue sur la suivante
+    (alternance selon le nombre de boutiques déjà imprimées).
+  - CP : à côté de chaque calcul, des ronds à colorier ou à barrer, puis à compter.
+  - Comptage : « remets tout ensemble et recompte, tu dois retrouver 7 ».
+  - Parle : la consigne système interdit de donner un résultat ; la boîte propose un geste (compter avec des
+    objets, refaire le calcul dans l'autre sens, regarder si le dessin ou le mot a du sens).
 
 Activités V1 à livrer en premier (marquées V1 dans le cahier des charges) :
 
 | Activité | Déclencheur | Fiche imprimée |
 |---|---|---|
 | Compter jusqu'à 10 (« pose la carte 7, va chercher 7 objets ») | Bouton Jeu + carte nombre | Fiche à cocher |
-| Opérations en jouant (+ − × selon le niveau) | Bouton Jeu + carte opération | Mission de calcul illustrée |
+| Opérations en jouant (+ − × selon le niveau) | Bouton Jeu + carte opération | Coloriage magique, code secret, boutique ou calculs avec vérification (autocorrection) |
 | Devine l'animal | Bouton Jeu, puis carte animal | — (indices dits, l'enfant pose la carte) |
 | Enquête à lire (CE1–CE2) | Bouton Jeu | Énigme + indices à cacher |
 | Mission maison / chasse au trésor | Bouton Jeu | Indices imprimés |
@@ -269,6 +284,7 @@ La consigne système du LLM (fichier versionné `cubekid/content/prompt.fr.md`) 
 - l'âge et le niveau de l'enfant, un vocabulaire adapté ;
 - 3 phrases maximum par réponse, puis s'arrêter ;
 - encourager l'effort, jamais de note, de score, de comparaison ni de chrono ;
+- ne jamais donner le résultat d'un calcul ni la réponse d'une fiche : proposer un geste pour trouver sans aide ;
 - sujets interdits (violence, peur gratuite, contenus adultes, conseils médicaux, achats) et renvoi vers
   un adulte en cas de question sensible ;
 - ne jamais demander d'informations personnelles et ne rien mémoriser de ce que dit l'enfant ;

@@ -143,7 +143,7 @@ def create_app(
             moment = now()
             reply = missions.on_button(event.button, card, child, rng, hour=moment.hour,
                                        validated=store.validated_stories(), animals=animals,
-                                       month=moment.month)
+                                       month=moment.month, shops_printed=store.prints_of("boutique"))
             if event.button == "histoire" and moment.hour >= EVENING_FROM:
                 # The evening ritual: the story, then a lullaby, then silence.
                 reply = replace(reply, music=music.pick([r for r, _ in store.recordings()], rng))

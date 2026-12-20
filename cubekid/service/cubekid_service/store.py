@@ -122,6 +122,10 @@ class Store:
     def prints_on(self, day: str) -> int:
         return self._db.execute("SELECT COUNT(*) FROM print_log WHERE day = ?", (day,)).fetchone()[0]
 
+    def prints_of(self, kind: str) -> int:
+        """How many sheets of this kind were ever printed (the shop alternates round prices and carries)."""
+        return self._db.execute("SELECT COUNT(*) FROM print_log WHERE kind = ?", (kind,)).fetchone()[0]
+
     def log_print(self, day: str, kind: str) -> None:
         self._db.execute("INSERT INTO print_log (day, kind) VALUES (?, ?)", (day, kind))
         self._db.commit()
