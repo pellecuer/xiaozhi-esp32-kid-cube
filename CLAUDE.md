@@ -56,8 +56,14 @@ Si une demande les contredit, signale-le avant d'écrire le code.
   la peinture lumineuse, le perroquet rigolo, la boussole au trésor, le souffle magique, la batterie, l'aquarium, la toupie,
   les couleurs en écho, le feu d'artifice, la marchande (à retravailler), le nombre mystère,
   un indicateur de batterie discret (étape 26), le kaléidoscope musical (étape 27),
-  le piano lumineux (étape 28), le dessin magique et le jeu Calculer (étape 29)
-  et les cartes « Appeler papa » et « J'ai besoin de toi » par SMS (étape 30).
+  le piano lumineux (étape 28), le dessin magique et le jeu Calculer, deux jeux séparés (étape 29),
+  et les cartes Contact « Appeler papa », « Appeler maman » et « J'ai besoin de toi » : un seul message par carte,
+  Telegram d'abord et SMS Free Mobile en secours (étape 30).
+- Tous les jeux à l'écran sont rangés dans **la boîte à jeux** : une carte par jeu, doigt gardé pour jouer,
+  double toucher pour le jeu suivant, maison « Jeu suivant / Reprendre » dans chaque jeu (plan, 4.6).
+- La boîte retient plusieurs Wi-Fi, se règle par QR code et retrouve seule le PC de la maison (plan, 4.7).
+- En essai, hors V1 : les **messages avec la famille** par le bot Telegram (messages tout faits en image, signés
+  « Emma (via la boîte) », réponses écrites lues à voix haute et messages vocaux), voir le plan, section 10.
 - Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
 Si une tâche sort de ce périmètre, dis-le et propose de la noter pour « plus tard » plutôt que de la coder.

@@ -194,6 +194,36 @@ Outils réservés au greffon, cachés au LLM (`AddUserOnlyTool`), avec les valeu
 L'émotion affichée passe par le message `llm` existant (`"emotion": "happy"`). Les 6 émotions de la V1 sont
 à choisir parmi celles que l'écran gère déjà, puis remplacées plus tard par les dessins de l'enfant (assets).
 
+### 4.6 La boîte à jeux (menu des jeux à l'écran)
+
+Essai Arduino validé par le parent le 20 décembre (`cubekid/hardware-tests/boite_a_jeux/`), à reprendre dans la board :
+les 22 jeux qui marchent sur la CoreS3 seule (étapes 11 à 29, plus la harpe magique, les cartes magiques et le niveau
+de batterie) derrière un seul menu en cartes.
+
+- **Une grande carte par jeu**, sur tout l'écran, à la couleur du jeu, avec une vignette dessinée pour les enfants
+  qui ne lisent pas encore. Pas de flèches.
+- **Garder le doigt** sur la carte pour jouer : un anneau se remplit, puis un écran à la couleur du jeu s'affiche
+  et le jeu démarre sans redémarrer la boîte.
+- **Toucher deux fois vite** pour passer au jeu suivant : la page tourne en 3D (un glissement marche aussi).
+- **La maison** en haut à gauche, dans chaque jeu : un toucher ouvre une question plein écran, « Jeu suivant »
+  (double flèche : retour au menu, sur la carte du jeu d'après) ou « Reprendre » (simple flèche). Sans réponse en 6 s, le jeu reprend. Un appui court sur le bouton d'allumage ramène aussi au menu.
+- Le **dessin magique** et **Calculer** sont deux jeux séparés (étape 29).
+- Ni score, ni chrono, ni compte : la boîte à jeux ne garde rien d'une partie à l'autre.
+
+### 4.7 Réseau : déplacer la boîte sans la reprogrammer
+
+Fait le 20 décembre dans les croquis qui parlent au PC (`cubekid/hardware-tests/reseau/cubekid_reseau.h`, copié
+dans `appel_papa/` et `messages_famille/` par `copier.py`) ; à reprendre dans la board.
+
+- La boîte **retient jusqu'à 8 Wi-Fi** (maison, mamie, vacances) en flash et rejoint le plus fort qu'elle entend.
+- **Sans Wi-Fi connu**, elle ouvre son propre Wi-Fi « CubeKid » (mot de passe propre à la boîte, affiché à l'écran)
+  et montre un **QR code** : depuis un téléphone, on choisit le Wi-Fi du lieu dans une liste et on tape son mot de passe.
+- À la maison, elle reçoit la **liste des Wi-Fi saisie dans l'app parent** (`GET /box/wifi`, réseau de la maison seulement).
+- Elle **retrouve le PC ou le Raspberry Pi toute seule** : dernière adresse qui a marché, puis celle de `config_local.h`
+  s'il existe, puis toutes les adresses du réseau local, en demandant `GET /health` (`{"service":"cubekid"}`).
+  La recherche tourne dans sa propre tâche et ne bloque pas l'écran ; sans PC, la boîte le dit et cherche de nouveau toutes les minutes.
+- `config_local.h` devient facultatif. Le firmware CubeKid final garde en plus le mode de réglage du Wi-Fi d'XiaoZhi.
+
 ## 5. Serveur xiaozhi-server (auto-hébergé)
 
 - Déploiement « serveur seul » (sans manager-api ni base MySQL) avec Docker, à partir de la doc du dépôt
@@ -225,7 +255,12 @@ API locale (réseau de la maison uniquement) :
 |---|---|
 | `POST /events` | Reçoit `{device_id, event, button?, uid?}`, renvoie `{say, emotion, leds, print_job_id?}` |
 | `GET/POST /parent/...` | Pages de l'app parent (HTML simple, protégées par un code parent) |
-| `GET /health` | Santé du service, de l'imprimante et du quota du jour |
+| `GET /music/<id>` | Berceuse à jouer (enregistrement du parent ou air du domaine public synthétisé) |
+| `POST /call` | Cartes Contact : `{kind, who}` (`appel` ou `besoin`, `papa` ou `maman`), renvoie `{sent, reason, say}` |
+| `GET /family/presets`, `POST /family/send` | Messages avec la famille (essai) : les six messages tout faits, envoi de l'un d'eux |
+| `GET /family/next`, `GET /family/<id>/audio`, `POST /family/<id>/done` | Réponse suivante de la famille (texte, voix lue ou message vocal en WAV), puis effacement |
+| `GET /box/wifi` | Wi-Fi saisis dans l'app parent, une ligne `ssid<TAB>mot de passe` par réseau |
+| `GET /health` | Santé du service ; `{"service":"cubekid"}` sert aussi à la boîte pour retrouver le PC |
 
 Données (SQLite, fichier local, effaçable depuis l'app parent) :
 
@@ -332,7 +367,7 @@ Chaque étape se termine par un critère observable. Ne pas passer à la suivant
 | 27 | **Le kaléidoscope musical** : le trait du doigt se reflète 12 fois autour du centre (6 rotations × 2 miroirs) en lignes lumineuses qui s'estompent ; chaque trait joue des notes de cloche sur une gamme pentatonique (aiguës au centre, graves au bord) ; pencher fait tourner les miroirs (spirales), secouer efface sur un accord doux ; laissé seul, il dessine sans bruit. Version validée par le parent le 19 décembre (`cubekid/hardware-tests/kaleidoscope/`) | Board | Fluide, sons doux sans saturation ; rien n'est compté |
 | 28 | **Le piano lumineux** : 8 touches à l'écran de do à do, un nom et une couleur fixe par note ; chaque note allume sa zone de la bande LED ; deux doigts et glissando possibles. Mode « chanson lumineuse » : la note suivante brille à l'écran et sur les LEDs, l'enfant la joue à son rythme, une fausse note joue simplement sa note, arc-en-ciel à la fin. Chansons du domaine public seulement (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells en air seul, Berceuse de Brahms). Version validée par le parent le 19 décembre (`cubekid/hardware-tests/piano_lumineux/`) | Board | Mélodies justes, sons doux ; aucun score, aucun chrono |
 | 29 | **Le dessin magique** et **Calculer** (sans IA, tout dans la boîte), deux jeux séparés à la demande du parent le 20 décembre (lire l'écriture et deviner les formes n'était pas assez fiable, et on ne comprenait pas ce qui était demandé). **Dessin magique** (« Mon dessin prend vie ») : l'enfant dessine ce qu'elle veut sur tout l'écran, puis touche une des quatre images et son propre dessin s'anime (il bat comme un cœur, nage comme un poisson, tourne ou scintille en arc-en-ciel), LEDs assorties ; rien n'est deviné, ça marche avec tous les dessins ; « Effacer » et les images n'apparaissent que quand elle lève le doigt un instant (`cubekid/hardware-tests/dessin_magique/`). **Calculer** : la boîte affiche « 3 + 4 = ? » selon le niveau (CP : + − jusqu'à 10 ; CE1 : jusqu'à 20 et tables de 2 à 5 ; CE2 : jusqu'à 100 et tables de 2 à 9), l'enfant tape sa réponse sur 10 grosses touches puis OK. Juste : la ligne devient verte, vague verte sur les LEDs, petite mélodie. Pas encore : lueur orange douce (jamais rouge, avis du conseil), la réponse s'efface et des ronds apparaissent pour recompter ; sans limite ni note ni chrono ; elle ne donne jamais le résultat (avis de la maîtresse) (`cubekid/hardware-tests/calculer/`). Les deux sont aussi dans la boîte à jeux | Board | Tout dessin s'anime ; la réponse tapée est toujours lue juste ; jamais de résultat donné, rien de compté |
-| 30 | **Les cartes « Appeler papa » et « J'ai besoin de toi »** : c'est l'enfant qui décide, en posant la carte ; la boîte demande au service de la maison (`POST /call`) d'envoyer un SMS au parent par l'option gratuite Free Mobile « Notifications par SMS » (rien à installer sur le téléphone, clé seulement sur le PC dans `cubekid/.env`). Aucun prénom dans le SMS ; la boîte dit « J'ai prévenu papa » ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes d'écart ; cartes désactivables. Pas de détection des pleurs (avis du conseil). Essai validé par le parent le 20 décembre, SMS reçu (`cubekid/hardware-tests/appel_papa/`). Depuis le 20 décembre, deux cartes de plus pour maman (« Appeler maman », « J'ai besoin de toi » maman), envoyées dans sa discussion privée avec le bot, à la demande du parent ; pas d'icône SOS (avis du conseil : « danger » fait peur et attire les essais, la boîte n'est pas un appareil de secours). Un seul message par carte : Telegram d'abord, le SMS Free seulement si Telegram ne répond pas (ou l'inverse, au choix dans l'app parent). Validé aussi le 20 décembre, à côté du SMS (les deux messages reçus) : un bot Telegram (gratuit) qui écrit dans un groupe familial, pour que les deux parents soient prévenus (`CUBEKID_TELEGRAM_TOKEN` et `CUBEKID_TELEGRAM_CHAT` dans `cubekid/.env`) ; le message passe par les serveurs de Telegram, sans prénom. Reste : accord de la maman, réglages dans l'app parent | Board + service | SMS reçu en quelques secondes ; règles d'heures et d'écart respectées ; rien de l'enfant dans le SMS |
+| 30 | **Les cartes Contact : « Appeler papa », « Appeler maman » et « J'ai besoin de toi »** (une pour chaque parent) : c'est l'enfant qui décide, en posant la carte ; la boîte demande au service de la maison (`POST /call` avec `kind` = `appel` ou `besoin` et `who` = `papa` ou `maman`) de prévenir le parent. **Un seul message par carte** : par le bot Telegram d'abord, dans la discussion privée du parent avec le bot (`CUBEKID_TELEGRAM_TO` pour papa, `CUBEKID_TELEGRAM_TO_MAMAN` pour maman), et par SMS (option gratuite Free Mobile « Notifications par SMS », papa seulement) seulement si Telegram ne répond pas ; l'ordre inverse se choisit dans l'app parent (« Canal des alertes »). Clés seulement sur le PC, dans `cubekid/.env`. Aucun prénom dans l'alerte ; la boîte dit « J'ai prévenu papa » ou « J'ai prévenu maman, elle arrive ! » ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes d'écart ; les règles comptent chaque parent à part ; cartes désactivables. Pas de détection des pleurs ni d'icône SOS (avis du conseil : « danger » fait peur et attire les essais, la boîte n'est pas un appareil de secours). Essai validé par le parent le 20 décembre, SMS et Telegram reçus (`cubekid/hardware-tests/appel_papa/`). Reste : accord de la maman | Board + service | Message reçu en quelques secondes ; un seul message par carte ; règles d'heures et d'écart respectées ; rien de l'enfant dans l'alerte |
 | 31 | Test d'un mois à la maison | — | Observations notées (voir feuille de route du cahier des charges) avant tout ajout |
 
 ## 9. Questions ouvertes
@@ -377,22 +412,25 @@ Notées pendant les essais, à ne pas coder dans la V1.
   C'est l'enfant qui décide, avec la carte. Règles : seuls les contacts du parent ; la boîte dit « J'ai prévenu papa » ; aucun
   prénom dans le SMS ; « appel » entre 8 h et 20 h 30, 5 minutes d'écart, 3 par heure ; « besoin » à toute heure, 2 minutes
   d'écart ; cartes désactivables. À valider par la maman. Devenu l'étape 30 (essai validé le 20 décembre).
-- **Déplacer la boîte sans la recharger** (20 décembre, demande du parent) : la boîte retient plusieurs Wi-Fi et rejoint
-  le plus fort ; sans Wi-Fi connu, elle ouvre son propre Wi-Fi « CubeKid » (mot de passe propre à la boîte) et montre un
-  QR code pour choisir le Wi-Fi du lieu depuis un téléphone ; l'app parent garde la liste des Wi-Fi préférés, que la
-  boîte reçoit à la maison (`GET /box/wifi`, réseau de la maison seulement) ; le PC ou le Raspberry Pi est retrouvé
-  tout seul (dernière adresse, puis recherche sur le réseau local avec `GET /health`). Le Pi branché par câble au
-  routeur n'a rien à régler. Le firmware CubeKid final a déjà son propre mode de réglage du Wi-Fi (amont XiaoZhi).
+- **Déplacer la boîte sans la recharger** (20 décembre, demande du parent) : fait dans les croquis le jour même,
+  voir 4.7. Reste à le reprendre dans le firmware CubeKid.
 - **Messages avec la famille** (essai du 20 décembre, hors V1, à revoir après le test d'un mois) : par le même bot
-  Telegram, l'enfant envoie un message tout fait en image (six messages, confirmation « Envoyer »), vu par papa seul
-  (discussion privée avec le bot, comme les cartes d'appel, à la demande du parent), et les réponses de papa et du
-  groupe familial, et de lui seul, s'affichent avec le prénom et sont lues une fois à voix haute (voix Mistral) ; les messages
-  vocaux de la famille sont joués avec leur vraie voix (ffmpeg sur le PC). Les messages envoyés portent le prénom de l'app
-  parent, à la demande du parent. Avis du
-  conseil : pas de clavier (trop petit à 6–9 ans), pas de dictée (le micro est réservé au bouton « Parle » et la voix
-  sortirait de la maison), pas de « lu », de compteur ni de relance, pas de carillon aux heures calmes ; les réponses
-  restent en mémoire, effacées une fois lues ou au bout d'un jour. Croquis `cubekid/hardware-tests/messages_famille/`,
-  service `family.py`.
+  Telegram, sans clavier ni dictée. Croquis `cubekid/hardware-tests/messages_famille/`, service `family.py`.
+  - **L'enfant envoie** un des six messages tout faits en image (« Je t'aime ❤️ », « J'ai fini ! », « Tu rentres quand ? »,
+    « Je veux un câlin. », « J'ai faim. », « Bonne nuit ! »), après une confirmation « Envoyer ? » qui disparaît seule
+    en 8 s. Le message part dans la discussion privée du parent avec le bot (`CUBEKID_TELEGRAM_TO`), ou dans le groupe
+    familial s'il n'y en a pas, signé du prénom saisi dans l'app parent : « Emma (via la boîte) : J'ai fini ! »
+    (« CubeKid : » sans prénom). 20 s d'écart et 12 messages par heure au plus.
+  - **La famille répond** dans cette discussion ou dans le groupe familial (`CUBEKID_TELEGRAM_CHAT`) ; maman peut aussi
+    répondre depuis sa propre discussion. Une réponse écrite (200 caractères au plus) s'affiche avec le prénom de
+    l'expéditeur et est lue une fois à voix haute (voix Mistral, avec la clé du xiaozhi-server) ; un message vocal
+    d'une minute au plus est joué avec la vraie voix (converti en WAV par ffmpeg sur le PC). « Réécouter » si elle veut.
+  - **Garde-fous** (avis du conseil) : toute autre discussion est ignorée ; pas de « lu », de compteur ni de relance ;
+    pas de carillon aux heures calmes ; 5 réponses en attente au plus, gardées en mémoire seulement, effacées une fois
+    lues ou au bout d'un jour. Pas de clavier (trop petit à 6–9 ans), pas de dictée (le micro est réservé à « Parle »
+    et la voix sortirait de la maison).
+  - **Guide pour la famille** : diapos « Écrire à la boîte à jeux avec Telegram »
+    (<https://claude.ai/artifact/21yZXBDwuoRvZjbGXgZZJQ>).
 - **Haut-parleur plus puissant** : le haut-parleur de la CoreS3 est faible et peu agréable pour les
   histoires, même avec le volume réglé dans l'app parent. Piste : un petit haut-parleur externe
   avec ampli (module Grove ou I2S) logé dans la coque.

@@ -1,7 +1,8 @@
 # cubekid-service
 
 Service de la maison : profil de l'enfant, catalogue des cartes, moteur de missions de maths (étape 6 du plan),
-fiches A4 et impression avec quotas (étape 7), app parent (étape 8).
+fiches A4 et impression avec quotas (étape 7), app parent (étape 8),
+cartes Contact « Appeler papa / maman » (étape 30), messages avec la famille (essai) et liste des Wi-Fi de la boîte.
 
 ## Lancer les tests
 
@@ -30,6 +31,7 @@ python3 -m cubekid_service.essai --niveau CP --carte nombre-7 --pdf fiche.pdf   
 `http://<IP_DU_PC>:8090/parent`, depuis le PC ou un téléphone de la maison. À la première visite, choisir un code
 parent (4 à 8 chiffres, gardé haché). On y règle : prénom et niveau, fiches par jour et horaires, volume maximal,
 cartes (la dernière carte inconnue lue par la boîte est proposée à l'enregistrement), berceuses enregistrées,
+canal des alertes (Telegram d'abord ou SMS d'abord), Wi-Fi que la boîte doit retenir (nom, mot de passe, lieu),
 et « tout effacer » (profil, cartes, réglages, berceuses, journal des impressions et code). Session de 2 heures ; 5 codes faux bloquent une minute.
 Les pages passent en HTTP sur le réseau de la maison : ne pas ouvrir ce port vers Internet.
 
@@ -91,3 +93,37 @@ la base (`CUBEKID_MUSIC` pour changer de dossier) ; dès qu'il y en a, seuls ceu
 Une carte posée sert au prochain appui sur un bouton, dans les 2 minutes ; elle n'est gardée qu'en mémoire.
 Les tests vérifient les règles produit sur toutes les réponses : 3 phrases au plus, pas de question,
 aucun mot de score, de note, de chrono ou de record, ni sur la phrase ni sur la fiche.
+
+## Cartes Contact (`POST /call`)
+
+`{"device_id": "box", "kind": "appel" | "besoin", "who": "papa" | "maman"}` renvoie `{"sent": …, "reason": …, "say": "J'ai prévenu papa !"}`.
+Un seul message par carte : celui du canal choisi dans l'app parent (Telegram par défaut), et l'autre seulement si le
+premier n'a pas pu partir. Papa : Telegram dans sa discussion privée avec le bot, ou SMS Free Mobile ; maman : Telegram
+seulement, dans sa propre discussion. Aucun prénom dans le message. « appel » de 8 h à 20 h 30, 5 minutes d'écart et
+3 par heure ; « besoin » à toute heure, 2 minutes d'écart ; chaque parent compté à part ; rien n'est gardé sur disque.
+
+## Messages avec la famille (essai, hors V1)
+
+`GET /family/presets` donne les six messages tout faits ; `POST /family/send` `{"device_id": "box", "preset": "fini"}` en envoie un, signé
+du prénom de l'app parent (« Emma (via la boîte) : J'ai fini ! »), dans la discussion privée du parent (ou le groupe).
+Le service lit les réponses du bot : seuls les parents et le groupe familial sont écoutés. `GET /family/next` donne la
+réponse suivante (texte, voix Mistral ou message vocal converti en WAV par ffmpeg, à lire avec `GET /family/<id>/audio`),
+`POST /family/<id>/done` l'efface. Réponses en mémoire seulement, effacées une fois lues ou au bout d'un jour.
+
+## Wi-Fi de la boîte (`GET /box/wifi`)
+
+Les Wi-Fi saisis dans l'app parent, une ligne `ssid<TAB>mot de passe` par réseau, pour que la boîte les retienne.
+Réseau de la maison seulement. `GET /health` renvoie `{"service": "cubekid"}` : la boîte s'en sert pour retrouver le PC.
+
+## Variables de `cubekid/.env` (jamais dans git)
+
+| Variable | Rôle |
+|---|---|
+| `CUBEKID_TELEGRAM_TOKEN` | Jeton du bot Telegram |
+| `CUBEKID_TELEGRAM_TO` | Discussion privée de papa avec le bot (alertes et messages de l'enfant) |
+| `CUBEKID_TELEGRAM_TO_MAMAN` | Discussion privée de maman avec le bot (ses cartes Contact) |
+| `CUBEKID_TELEGRAM_CHAT` | Groupe familial (réponses aux messages ; sert aussi d'envoi sans `CUBEKID_TELEGRAM_TO`) |
+| `CUBEKID_SMS_USER`, `CUBEKID_SMS_KEY` | Option Free Mobile « Notifications par SMS », en secours pour papa |
+| `CUBEKID_CONTACT_NAME`, `CUBEKID_CONTACT_NAME_MAMAN` | Comment la boîte nomme chaque parent (« papa », « maman ») |
+| `CUBEKID_CALL_FROM`, `CUBEKID_CALL_UNTIL`, `CUBEKID_CALL_GAP_MIN`, `CUBEKID_CALL_PER_HOUR`, `CUBEKID_NEED_GAP_MIN` | Règles des cartes Contact, si les valeurs par défaut ne conviennent pas |
+| `CUBEKID_MISTRAL_KEY`, `CUBEKID_MISTRAL_VOICE` | Voix des réponses lues ; par défaut, celles du xiaozhi-server |
