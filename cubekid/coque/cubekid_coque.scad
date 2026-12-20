@@ -24,14 +24,14 @@ show_ref = true;      // afficher les modèles officiels dans "assembly" (voir t
 
 /* ---------- Dimensions générales ---------- */
 W        = 173;   // largeur : la coque souple (W + 7) tient sur un plateau de 180 mm
-D        = 156;   // profondeur : 2 x 2 boutons devant, module écran derrière la pente
+D        = 168;   // profondeur : 2 x 2 boutons devant, module écran derrière la pente
 WALL     = 3;     // parois
 FLOOR    = 3;     // fond
-R_OUT    = 12;    // rayon des arêtes verticales
-R_FRONT  = 8;     // arrondi du bord avant de la tablette (appui des poignets)
-R_TOP    = 15;    // arrondi du haut de la pente
-R_BACK   = 5;     // arrondi du haut du dos
-R_SIDE   = 6;     // arrondi des arêtes entre les flancs et le dessus (tablette, pente, dos)
+R_OUT    = 24;    // rayon des arêtes verticales
+R_FRONT  = 12;    // arrondi du bord avant de la tablette (appui des poignets)
+R_TOP    = 22;    // arrondi du haut de la pente
+R_BACK   = 12;    // arrondi du haut du dos
+R_SIDE   = 10;    // arrondi des arêtes entre les flancs et le dessus (tablette, pente, dos)
 FIT      = 0.2;   // jeu d'assemblage entre pièces imprimées
 
 TRAY_H   = 40;    // hauteur du socle
@@ -39,7 +39,7 @@ DIFF_H   = 12;    // hauteur visible du liseré lumineux
 DIFF_T   = 2;
 Z_CAP    = TRAY_H + DIFF_H;   // 52 : bas du capot
 ZS       = 62;    // dessus de la tablette des boutons
-SH       = 86;    // profondeur de la tablette (début de la pente)
+SH       = 90;    // profondeur de la tablette (début de la pente)
 TILT     = 50;    // pente de l'écran, depuis l'horizontale
 ZT       = 122;   // haut de la pente et dessus arrière
 RUN      = (ZT - ZS) / tan(TILT);
@@ -74,7 +74,7 @@ BTN_BEZEL= 36;
 BTN_NUT  = 36;
 BTN_DEPTH= 42;
 // 2 x 2 : Histoire, Jeu (rang du fond), Créer, Parle (rang de devant) ; 6 mm entre colonnes, 4 mm entre rangs
-BTNS     = [[W / 2 - 21, 66], [W / 2 + 21, 66], [W / 2 - 21, 26], [W / 2 + 21, 26]];
+BTNS     = [[W / 2 - 21, 70], [W / 2 + 21, 70], [W / 2 - 21, 30], [W / 2 + 21, 30]];
 SHELF_T  = WALL;                    // épaisseur de la tablette (les boutons se clipsent dans 1 à 4 mm)
 
 /* ---------- Lutrin à carte et RFID2 ---------- */
@@ -100,10 +100,10 @@ SHELF_H  = 7;
 
 /* ---------- Haut-parleur futur (ampli I2S), flanc droit ---------- */
 SPK_D    = 40;
-SPK_POS  = [128, 74];  // (Y, Z)
+SPK_POS  = [133, 72.5];  // (Y, Z)
 
 /* ---------- Poignée creusée à l'arrière ---------- */
-GRIP     = [76, 150, 96, 116, 18];   // x0, x1, z0, z1, profondeur
+GRIP     = [76, 150, 92, 108, 18];   // x0, x1, z0, z1, profondeur
 
 /* ---------- Thèmes : frise sous le liseré ---------- */
 THEME    = "licorne";            // "sobre", "licorne", "etoiles", "feuilles", "vierge"
@@ -116,7 +116,7 @@ RELIEF   = 0.8;
 INSERT_D = 4.0;   // insert fileté M3 à chaud
 INSERT_L = 6;
 M3_CLR   = 3.4;
-POSTS    = [[17, 42], [W - 17, 42], [12, D - 17], [W - 30, D - 17]];   // vis M3 x 50 par-dessous
+POSTS    = [[17, 42], [W - 17, 42], [11, D - 24], [W - 30, D - 17]];   // vis M3 x 50 par-dessous
 $fn      = 48;
 
 /* ================= Outils ================= */
@@ -144,7 +144,7 @@ module profile2d() {
     }
 }
 // arêtes latérales arrondies : le profil est rentré, tranche par tranche, près des flancs
-SIDE_N = 10;
+SIDE_N = 16;
 function side_inset(x, r) = x >= r ? 0 : r - sqrt(r * r - (r - x) * (r - x));
 
 module in_x(w = W) { rotate([90, 0, 90]) linear_extrude(w) children(); }   // profil (y, z) extrudé en X
@@ -275,11 +275,11 @@ module card_zone() {   // encoche du capot sous celle de la façade, pour repren
 // Imprimée à plat, dos sur le plateau ; 4 ergots du capot entrent à force dans son dos.
 FAC_T     = 2.0;
 FAC_FRAME = [5, 0.8];                    // cadre de l'écran : largeur, relief
-FAC_X     = [8, W - 8];
-FAC_S     = [1.5, 70.5];                 // le haut s'arrête avant l'arrondi du sommet
+FAC_X     = [10, W - 10];
+FAC_S     = [1.5, 67];                 // le haut s'arrête avant l'arrondi du sommet
 FAC_STEP  = CARD_X0 - 2;                 // à droite de ce X, la façade s'arrête au-dessus du rebord
 SCR_OPEN  = M5_GLASS + 2.4 + 3;          // ouverture : on voit le chanfrein du capot
-PEGS      = [[12, 4], [FAC_STEP - 3, 4], [12, 67.5], [90, 67.5], [W - 18, 67.5]];   // (x, s)
+PEGS      = [[14, 4], [FAC_STEP - 3, 4], [14, 65], [90, 65], [W - 20, 65]];   // (x, s)
 PEG       = [3.0, 1.4];                  // ergot : diamètre, hauteur ; trou de la façade 3,1
 module facade2d() {
     offset(3) offset(-3) union() {

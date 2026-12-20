@@ -21,7 +21,7 @@ PARTS = ["socle", "capot_asm", "diffuser_asm", "theme_plate_asm", "bumper_asm", 
 
 # doivent suivre cubekid_coque.scad
 WALL, YF, MXC, MZC = 3.0, 11.2, 44.0, 33.0
-SH, ZS, TILT, S_C = 86.0, 62.0, 50.0, 32.0
+SH, ZS, TILT, S_C = 90.0, 62.0, 50.0, 32.0
 
 
 def rx(deg):

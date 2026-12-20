@@ -1,6 +1,7 @@
 # Coque imprimée de CubeKid : le « pupitre »
 
-Boîtier de 173 × 156 × 122 mm (sans les boutons). Toutes les pièces tiennent sur un plateau
+Boîtier de 173 × 168 × 122 mm (sans les boutons), en « forme galet » : coins de 24 mm,
+bord avant de 12 mm, haut de la pente de 22 mm, arêtes du dessus de 10 mm. Toutes les pièces tiennent sur un plateau
 de 180 mm (Bambu A1 mini). Devant, une tablette porte les 4 boutons arcade en carré 2 × 2.
 Derrière, un plan incliné à 50° porte l'écran de la CoreS3 et le lutrin à carte, avec le
 lecteur RFID2 caché derrière. Une poignée est creusée en haut du dos.
@@ -15,6 +16,7 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `m5stack_cotes.scad` | Cotes de la CoreS3 + DinBase relevées sur les modèles 3D officiels M5Stack |
 | `stl/` | Pièces prêtes à trancher, déjà orientées pour l'impression |
 | `img/pupitre.png` | Rendus de l'assemblage |
+| `img/galet_avant_apres.png` | Avant/après de la forme galet |
 | `tools/fetch_ref.sh` | Télécharge les STL officiels M5Stack dans `ref/` (non versionnés) |
 | `tools/relever_ouvertures.py` | Relève les ouvertures des faces du module par lancer de rayons |
 | `tools/verifier_collisions.py` | Vérifie qu'aucune pièce ne touche le module (basculé sur la pente), les unités ou les boutons, et que le module entre par le bas du capot |
@@ -27,7 +29,7 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `test_coupon.stl` | PETG | **À imprimer d'abord** (30 min) : trou de bouton 30 mm dans 3 mm, tunnel USB-C, et une plaquette de 3,8 mm (capot + fond de la façade) pour vérifier que le RFID2 lit une carte à travers |
 | `capot_essai.stl` | PETG | **À imprimer ensuite** (3 à 4 h, environ 80 g) : la pente du capot seule, avec les nervures du module, la bride, le conduit du haut-parleur et les équerres du RFID2. Face extérieure sur le plateau, sans ergots ni rebord du lutrin. On y monte la vraie CoreS3 et on y pose la façade avant d'imprimer le vrai capot |
 | `socle.stl` | PETG | Bac du bas, fond sur le plateau. Dessous : 4 logements de 13 mm pour des patins adhésifs (3 mm d'épaisseur ou plus pour dépasser du pare-chocs). Le dos est fermé : le Raspberry Pi vit à part (chaleur, bruit du ventilateur) |
-| `capot.stl` | PETG | Dos sur le plateau (156 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher). Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
+| `capot.stl` | PETG | Dos sur le plateau (168 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher). Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
 | `facade.stl` | PETG, 2 couleurs | Façade de la pente dans la couleur du thème, posée sur 5 ergots du capot. Elle porte le creux de la carte et un cadre sombre autour de l'écran : changer de filament à 2 mm. Elle est obligatoire, car le creux de la carte n'est plus dans le capot. Il y a 3,8 mm de plastique entre la carte et le lecteur RFID2 : à vérifier sur la vraie boîte |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux entre socle et capot |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, laisse passer les 4 vis |
