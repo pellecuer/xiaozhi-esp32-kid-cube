@@ -303,7 +303,7 @@ struct Rect {
     bool Hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
 
-const Rect kLevelPill = {4, 6, 96, 34};
+const Rect kLevelPill = {40, 6, 70, 34};  // leaves the top-left corner to the game box's house button
 const Rect kTargetBox = {114, 2, 92, 42};
 const Rect kNewButton = {220, 6, 96, 34};
 constexpr int kColX = 250, kColW = 66, kColH = 28;

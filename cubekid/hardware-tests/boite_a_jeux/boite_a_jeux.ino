@@ -3,8 +3,8 @@
 //
 // The menu shows one big card per game; arrows or a swipe turn the page (a short 3D page turn).
 // Touch the card: the box restarts straight into the game (each game starts clean).
-// Back to the menu: a short press on the power button (left side), or keep a finger 3 seconds in the
-// top-left corner of the screen. Any restart also comes back to the menu.
+// Back to the menu: hold the small house in the top-left corner for one second (a ring fills up), or a
+// short press on the power button (left side). Any restart also comes back to the menu.
 //
 // The games are copied from their own folders by generer.py (jeu_*.cpp, jeux.h): edit them there.
 // Needs the "Adafruit NeoPixel" and "M5Unified" libraries, and the 3 MB app partition
@@ -32,13 +32,22 @@ int ReadChoice() {
     return (choice >= 0 && choice < kGameCount) ? choice : -1;
 }
 
+// Before the restart, the screen fills with the game's colour and its name, so the second the box
+// takes to restart is not a black screen.
 void StartGame(int i) {
     Preferences prefs;
     prefs.begin("boite_jeux", false);
     prefs.putInt("jeu", i);
     prefs.end();
-    M5.Display.fillScreen(TFT_BLACK);
-    delay(50);
+    const Game& g = kGames[i];
+    M5.Display.fillScreen(M5.Display.color565(g.r, g.g, g.b));
+    M5.Display.setFont(&fonts::efontJA_16_b);
+    M5.Display.setTextSize(1.5f);
+    M5.Display.setTextDatum(middle_center);
+    M5.Display.setTextColor(TFT_WHITE);
+    M5.Display.drawString(g.name, kW / 2, kH / 2);
+    M5.Display.setTextSize(1);
+    delay(150);
     ESP.restart();
 }
 
@@ -218,18 +227,35 @@ void MenuLoop() {
     delay(10);
 }
 
-// Inside a game: power button, or a finger held 3 s in the top-left corner, goes back to the menu.
+// Inside a game: a small house in the top-left corner leads back to the menu. The council chose a
+// visible button (the parent could not find the way out) that must be held for one second, with a
+// ring that fills up, so a stray touch in the middle of a game does not end it (child, designer).
+// A short press on the power button does the same.
+constexpr int kHomeX = 18, kHomeY = 18, kHomeR = 15;
+constexpr uint32_t kHoldMs = 1000;
+
+void DrawHome(float held) {
+    auto& d = M5.Display;
+    uint16_t ink = d.color565(235, 236, 250);
+    d.fillSmoothCircle(kHomeX, kHomeY, kHomeR, d.color565(40, 44, 70));
+    d.fillTriangle(kHomeX - 8, kHomeY - 1, kHomeX + 8, kHomeY - 1, kHomeX, kHomeY - 9, ink);  // roof
+    d.fillRect(kHomeX - 6, kHomeY - 1, 12, 9, ink);                                            // walls
+    d.fillRect(kHomeX - 2, kHomeY + 3, 4, 5, d.color565(40, 44, 70));                        // door
+    if (held > 0) d.fillArc(kHomeX, kHomeY, kHomeR + 3, kHomeR, -90, -90 + 360 * min(1.0f, held), d.color565(120, 220, 150));
+}
+
 void CheckBackToMenu() {
-    bool corner = false;
+    bool on_home = false;
     if (M5.Touch.getCount() > 0) {
         auto t = M5.Touch.getDetail(0);
-        corner = t.isPressed() && t.x < 40 && t.y < 40;
+        on_home = t.isPressed() && t.x < 44 && t.y < 44;
     }
     uint32_t now = millis();
-    if (!corner) corner_since = 0;
+    if (!on_home) corner_since = 0;
     else if (corner_since == 0) corner_since = now ? now : 1;
-    bool held = corner_since && now - corner_since > 3000;
-    if (M5.BtnPWR.wasClicked() || held) ESP.restart();  // the menu comes back after the restart
+    float held = corner_since ? (now - corner_since) / float(kHoldMs) : 0;
+    DrawHome(held);  // drawn after each frame of the game, so it stays on top
+    if (M5.BtnPWR.wasClicked() || held >= 1) ESP.restart();  // the menu comes back after the restart
 }
 
 }  // namespace
