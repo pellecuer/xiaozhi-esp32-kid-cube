@@ -84,6 +84,7 @@ CARD_S0   = 8;                       // bas de la zone, le long de la pente
 CARD_DEPTH= 1.2;                     // creux : il reste 1,8 mm de plastique devant l'antenne
 LEDGE     = [4, 6.5];                // rebord du lutrin : épaisseur, hauteur
 RFID_C    = [CARD_X0 + CARD[0] / 2, CARD_S0 + CARD[1] / 2];
+TOKEN_D   = 41;                      // creux du jeton (jeton de 40 mm : trop gros pour être avalé)
 
 /* ---------- Unités dans le socle ---------- */
 HUB_POS   = [WALL, 60, FLOOR];      // répartiteur Grove, debout contre la paroi gauche
@@ -296,6 +297,10 @@ module facade_cuts() {
         translate([MXc, S_C, -1]) linear_extrude(FAC_T + 3) rrect_c(SCR_OPEN, SCR_OPEN, 3.5);
         translate([CARD_X0, CARD_S0 - 1, FAC_T - CARD_DEPTH]) linear_extrude(3) rrect(CARD[0], CARD[1] + 1, 3);
         translate([RFID_C[0], CARD_S0 + CARD[1], -1]) scale([1.6, 1, 1]) cylinder(r = 7, h = FAC_T + 3);
+        // jeton rond : la façade est percée au centre de l'antenne, le jeton se pose sur le capot
+        // (0,8 mm plus bas que la carte) et s'arrête sur le bas du trou ; encoche en haut pour le prendre
+        translate([RFID_C[0], RFID_C[1], -1]) cylinder(d = TOKEN_D, h = FAC_T + 3, $fn = 96);
+        translate([RFID_C[0], RFID_C[1], -1]) translate([-6, 0]) cube([12, TOKEN_D / 2 + 5, FAC_T + 3]);
         for (p = PEGS) translate([p[0], p[1], -1]) cylinder(d = PEG[0] + 0.1, h = 1 + PEG[1] + 0.2, $fn = 24);
     }
     mod_tf() for (x = [mX(-14), mX(-6), mX(2), mX(10)])   // micros
