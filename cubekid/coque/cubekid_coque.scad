@@ -588,6 +588,7 @@ DR_N     = 3;
 DR_CELL  = (DR_X[1] - DR_X[0] - 2 * DR_T - (DR_N - 1) * DR_T) / DR_N;   // ≈ 54,6 mm
 DR_Y1    = DR_FRONT + CARD_SZ[1] + 1.4 + DR_T;                         // fond du tiroir
 DR_MID   = (DR_Z[0] + DR_Z[1]) / 2;
+ELA_W    = 7;  ELA_Z = 6;                // fente d'élastique : largeur, hauteur de son fond au-dessus du fond des cases
 PAD_BOSS = 3;                          // profondeur des logements de patins sur le dessus
 CLIP     = [70, 24, 10, 8];            // y, largeur, longueur sous le dessus, longueur au-dessus
 GROOVE_Z = [4, 6];                     // rainure des pinces dans les flancs du socle
@@ -662,6 +663,13 @@ module drawer() {
         for (i = [0 : DR_N - 1]) let(x0 = DR_X[0] + DR_T + i * (DR_CELL + DR_T)) {
             translate([x0, DR_FRONT, DR_Z[0] + DR_T]) cube([DR_CELL, CARD_SZ[1] + 1.4, 20]);
             translate([x0 + DR_CELL / 2, DR_FRONT + (CARD_SZ[1] + 1.4) / 2, DR_Z[0] - 1]) cylinder(d = 22, h = DR_T + 2);   // pousser la pile par-dessous
+        }
+        // élastique plat (6 mm) par compartiment, de l'avant vers l'arrière :
+        // nœud derrière le fond du tiroir, et devant un nœud qui se loge dans une poche de la façade
+        for (i = [0 : DR_N - 1]) let(xc = DR_X[0] + DR_T + i * (DR_CELL + DR_T) + DR_CELL / 2) {
+            translate([xc - ELA_W / 2, DR_Y1 - DR_T - 1, DR_Z[0] + DR_T + ELA_Z]) cube([ELA_W, DR_T + 2, 20]);
+            translate([xc - ELA_W / 2, DR_FRONT - DR_T - 0.01, DR_Z[0] + DR_T + ELA_Z]) cube([ELA_W, DR_T + 0.02, 20]);
+            translate([xc - 6, DR_FRONT - DR_T - 6, DR_Z[0] + DR_T + ELA_Z - 2]) cube([12, 6, 20]);
         }
         // prise : creux sous la façade
         translate([W / 2, -2, DR_Z[0] - 1]) scale([1, 0.6, 1]) cylinder(r = 26, h = 7);
