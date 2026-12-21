@@ -196,6 +196,7 @@ module socle() {
         for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // logements des patins
         rail_notch();
         plate_pocket(0);
+        groove_cuts();
     }
 }
 module led_shelf_and_rail() {
@@ -571,6 +572,110 @@ module sleeve() {
 }
 
 
+/* ================= Socle-tiroir à cartes (option) ================= */
+// Se clipse sous la boîte (deux pinces latérales dans une rainure du socle) et se retire pour les trajets.
+// Tiroir de 3 compartiments : les cartes NTAG215 sont couchées à plat, une douzaine par pile.
+// Le pare-chocs se met alors sous le socle-tiroir ; la coque souple ne s'utilise pas avec lui.
+// Deux passants de sangle à scratch (25 mm) à l'arrière des flancs : pour serrer la boîte sur une tablette de voiture.
+CARD_SZ  = [54, 85.6];                 // carte ISO, petit côté en travers
+PL_H     = 18;                         // hauteur du socle-tiroir
+PL_WALL  = 2;  PL_FLOOR = 1.6;  PL_TOP = 2;
+DR_Z     = [PL_FLOOR + 0.4, PL_H - PL_TOP - 0.4];   // bas et haut du tiroir
+DR_T     = 1.2;                        // parois du tiroir
+DR_FRONT = 20;                         // façade : suit l'arrondi de la boîte jusqu'ici
+DR_X     = [PL_WALL + 0.4, W - PL_WALL - 0.4];
+DR_N     = 3;
+DR_CELL  = (DR_X[1] - DR_X[0] - 2 * DR_T - (DR_N - 1) * DR_T) / DR_N;   // ≈ 54,6 mm
+DR_Y1    = DR_FRONT + CARD_SZ[1] + 1.4 + DR_T;                         // fond du tiroir
+DR_MID   = (DR_Z[0] + DR_Z[1]) / 2;
+PAD_BOSS = 3;                          // profondeur des logements de patins sur le dessus
+CLIP     = [70, 24, 10, 8];            // y, largeur, longueur sous le dessus, longueur au-dessus
+GROOVE_Z = [4, 6];                     // rainure des pinces dans les flancs du socle
+STRAP    = [114, 144, 26];             // y0, y1 du bloc, largeur de sangle (passant 26 x 4)
+
+module groove_cuts() {   // dans le socle : rainures où s'accrochent les pinces
+    for (x = [-1, W - 1]) translate([x, CLIP[0] - CLIP[1] / 2 - 1, GROOVE_Z[0]]) cube([2, CLIP[1] + 2, GROOVE_Z[1] - GROOVE_Z[0]]);
+}
+module plinth_outline() { outline(); }
+module plinth() {
+    difference() {
+        union() {
+            difference() {
+                linear_extrude(PL_H) plinth_outline();
+                translate([0, 0, PL_FLOOR]) linear_extrude(PL_H - PL_FLOOR - PL_TOP) outline(PL_WALL);
+                // ouverture du tiroir, devant
+                translate([0, -1, PL_FLOOR]) cube([W, DR_FRONT + 1.5, PL_H - PL_FLOOR - PL_TOP]);
+            }
+            // logements des patins de la boîte, portés par des bossages sous le dessus
+            // (devant, au-dessus du tiroir, le logement traverse simplement le dessus)
+            for (p = [PADS[2], PADS[3]]) translate([p[0], p[1], PL_H - PL_TOP - PAD_BOSS + 1]) cylinder(d = PAD[0] + 5, h = PAD_BOSS + PL_TOP - 1);
+            // blocs des passants de sangle
+            for (sx = [0, 1]) mirror_x(sx) translate([0, STRAP[0], 0]) intersection() {
+                cube([14, STRAP[1] - STRAP[0], PL_H]);
+                translate([0, -STRAP[0], 0]) linear_extrude(PL_H) plinth_outline();
+            }
+            for (sx = [0, 1]) mirror_x(sx) clip_tab();
+        }
+        for (p = PADS) translate([p[0], p[1], PL_H - PAD_BOSS]) cylinder(d = PAD[0] + 0.6, h = PAD_BOSS + 1);
+        // passants : la sangle entre par le flanc et ressort par-dessous
+        for (sx = [0, 1]) mirror_x(sx) {
+            yc = (STRAP[0] + STRAP[1]) / 2;
+            translate([-1, yc - STRAP[2] / 2, 8]) cube([13, STRAP[2], 4]);
+            translate([8, yc - STRAP[2] / 2, -1]) cube([4, STRAP[2], 13]);
+        }
+        // allègements du dessus et du fond (air des aérations du socle)
+        translate([24, DR_FRONT + 10, PL_H - PL_TOP - 1]) linear_extrude(PL_TOP + 2) rrect(W - 48, 62, 6);
+        translate([48, DR_Y1 + 6, PL_H - PL_TOP - 1]) linear_extrude(PL_TOP + 2) rrect(W - 96, 26, 6);
+        translate([30, DR_Y1 + 6, -1]) linear_extrude(PL_FLOOR + 2) rrect(W - 60, 26, 6);
+        for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // mêmes patins que sous le socle
+        // creux des crans du tiroir (tiroir fermé)
+        for (x = [PL_WALL - 0.8, W - PL_WALL]) translate([x, DR_Y1 - 12.5, DR_MID - 2]) cube([0.8, 4, 4]);
+    }
+}
+module mirror_x(m) { if (m == 1) translate([W, 0, 0]) mirror([1, 0, 0]) children(); else children(); }
+module clip_tab() {   // pince souple à l'extérieur du flanc gauche, crochet vers l'intérieur
+    y0 = CLIP[0] - CLIP[1] / 2;
+    translate([0, y0, 0]) {
+        translate([-2, 0, PL_H - CLIP[2] - 4]) cube([2.01, CLIP[1], 4]);                  // racine
+        translate([-2, 0, PL_H - CLIP[2]]) cube([1.6, CLIP[1], CLIP[2] + CLIP[3]]);       // lame, 0,4 mm du flanc
+        // crochet : entre dans la rainure, pente au-dessus pour s'enclencher en posant la boîte
+        translate([0, 0, PL_H + GROOVE_Z[0] + 0.2]) rotate([90, 0, 0]) translate([0, 0, -CLIP[1]])
+            linear_extrude(CLIP[1]) polygon([[-0.5, 0], [0.8, 0], [0.8, 0.3], [0, GROOVE_Z[1] - GROOVE_Z[0] - 0.4], [-0.5, GROOVE_Z[1] - GROOVE_Z[0] - 0.4]]);
+    }
+}
+module drawer() {
+    difference() {
+        union() {
+            // façade : la forme de la boîte entre l'avant et DR_FRONT
+            translate([0, 0, DR_Z[0]]) linear_extrude(DR_Z[1] - DR_Z[0]) intersection() {
+                offset(-0.3) outline();
+                translate([-1, -1]) square([W + 2, DR_FRONT + 1]);
+            }
+            translate([DR_X[0], DR_FRONT - 0.01, DR_Z[0]]) cube([DR_X[1] - DR_X[0], DR_Y1 - DR_FRONT, DR_Z[1] - DR_Z[0]]);
+        }
+        // creux de la façade (allègement), fermé
+        translate([0, 0, DR_Z[0] + DR_T]) linear_extrude(DR_Z[1] - DR_Z[0] - 2 * DR_T) intersection() {
+            offset(-0.3 - DR_T) outline();
+            translate([-1, -1]) square([W + 2, DR_FRONT - DR_T + 1]);
+        }
+        // compartiments
+        for (i = [0 : DR_N - 1]) let(x0 = DR_X[0] + DR_T + i * (DR_CELL + DR_T)) {
+            translate([x0, DR_FRONT, DR_Z[0] + DR_T]) cube([DR_CELL, CARD_SZ[1] + 1.4, 20]);
+            translate([x0 + DR_CELL / 2, DR_FRONT + (CARD_SZ[1] + 1.4) / 2, DR_Z[0] - 1]) cylinder(d = 22, h = DR_T + 2);   // pousser la pile par-dessous
+        }
+        // prise : creux sous la façade
+        translate([W / 2, -2, DR_Z[0] - 1]) scale([1, 0.6, 1]) cylinder(r = 26, h = 7);
+        // languettes souples des crans, dans les flancs du tiroir
+        for (x = [DR_X[0] - 1, DR_X[1] - DR_T - 1]) translate([x, DR_Y1 - 32, 0]) {
+            translate([0, 0, DR_MID + 3]) cube([DR_T + 2, 24, 0.6]);
+            translate([0, 0, DR_MID - 3.6]) cube([DR_T + 2, 24, 0.6]);
+            translate([0, 23.4, DR_MID - 3.6]) cube([DR_T + 2, 0.6, 7.2]);
+        }
+    }
+    // crans : deux petites bosses qui retiennent le tiroir fermé
+    for (x = [DR_X[0] - 0.6, DR_X[1]]) translate([x, DR_Y1 - 12, DR_MID - 1.5]) cube([0.6, 3, 3]);
+}
+
 /* ================= Pièce d'essai (25 min) ================= */
 // trou de bouton 30 mm dans 3 mm, tunnel USB-C, et une plaquette de 3,8 mm (capot 3 + fond de
 // la façade 0,8) : poser une carte dessus, le RFID2 dessous, et vérifier que la carte est lue.
@@ -661,6 +766,8 @@ else if (part == "facade") rotate([-TILT, 0, 0]) translate([0, -SH, -ZS]) facade
 else if (part == "diffuser") translate([0, 0, -TRAY_H]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
+else if (part == "socle_tiroir") plinth();
+else if (part == "tiroir") translate([0, 0, -DR_Z[0]]) drawer();
 else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
 else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[1]]) plunger();
 else if (part == "pwr_clip") rotate([0, 90, 0]) translate([-PWR_GROOVE[0] - 0.1 - PWR_CLIP_T, 0, 0]) pwr_clip();
@@ -673,6 +780,9 @@ else if (part == "capot_asm") capot();
 else if (part == "diffuser_asm") diffuser();
 else if (part == "bumper_asm") bumper();
 else if (part == "sleeve_asm") sleeve();
+else if (part == "plinth_asm") translate([0, 0, -PL_H]) plinth();
+else if (part == "drawer_asm") translate([0, 0, -PL_H]) drawer();
+else if (part == "cards_viz") translate([0, 0, -PL_H]) for (i = [0 : DR_N - 1]) translate([DR_X[0] + DR_T + i * (DR_CELL + DR_T) + 0.3, DR_FRONT + 0.7, DR_Z[0] + DR_T + 0.05]) cube([CARD_SZ[0], CARD_SZ[1], 10 * 0.84]);
 else if (part == "clamp_asm") mod_tf() clamp();
 else if (part == "plunger_asm") mod_tf() plunger();
 else if (part == "pwr_clip_asm") mod_tf() pwr_clip();

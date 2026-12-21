@@ -34,6 +34,8 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux entre socle et capot |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, laisse passer les 4 vis |
 | `sleeve.stl` | TPU 85A ou 95A | Coque souple du socle (comme une coque de téléphone), remplace le pare-chocs |
+| `socle_tiroir.stl` | PETG | Option : se clipse sous la boîte (2 pinces dans les rainures du socle). Passants de sangle à scratch 25 mm à l'arrière des flancs, pour la tablette de voiture. Le pare-chocs se met dessous ; pas de coque souple avec lui |
+| `tiroir.stl` | PETG (couleur du thème) | 3 compartiments d'une douzaine de cartes à plat, trou sous chaque pile, cran souple de fermeture |
 | `clamp.stl` | PETG | Bride vissée derrière la DinBase ; son talon retient le bas du module |
 | `plunger.stl` + `pwr_clip.stl` | PETG | Gros bouton marche (Ø 12) sur le flanc gauche ; la fourchette le rend imperdable |
 | `plaque_*.stl` | PETG, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
