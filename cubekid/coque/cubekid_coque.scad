@@ -171,6 +171,18 @@ module side_body(extra) {   // corps central + tranches arrondies près des flan
             in_x(x1 - x0 + (k == 0 ? 1 : 0) + 0.01) offset(delta = -extra - ins) profile2d();
     }
 }
+// « nid » sur le dessus : creux arrondi sur presque toute la largeur, derrière l'écran et la carte,
+// pour poser des petits personnages ou les cartes du moment (une carte y tient debout).
+// Derrière lui, le capot est plein jusqu'au dos : pas de plafond à imprimer dans le vide (capot dos au plateau).
+NEST = [24, W - 24, 146, 22, 11, 6];   // x0, x1, y centre, largeur, profondeur, rayon
+module nest(g = 0) {
+    r = NEST[5];
+    hull() for (x = [NEST[0] + r, NEST[1] - r], y = [NEST[2] - NEST[3] / 2 + r, NEST[2] + NEST[3] / 2 - r])
+        translate([x, y, ZT - NEST[4] + r]) { sphere(r = r + g, $fn = 32); cylinder(r = r + g, h = 40, $fn = 32); }
+}
+module nest_liner() {   // doublure souple (TPU, couleur du thème) posée dans le nid : rien ne glisse ni ne claque
+    difference() { intersection() { outer_solid(); nest(-0.2); } nest(-1.4); }
+}
 module grip_box(g = 0) {
     box_at([GRIP[0] - g, D - GRIP[4] - g, GRIP[2] - g], [GRIP[1] + g, D + 1, GRIP[3] + g]);
 }
@@ -234,8 +246,8 @@ module capot() {
         union() {
             intersection() {
                 difference() {
-                    difference() { outer_solid(); grip_box(0); }
-                    difference() { inner_solid(); grip_box(2.5); }
+                    difference() { outer_solid(); grip_box(0); nest(0); }
+                    difference() { inner_solid(); grip_box(2.5); hull() { nest(2.5); translate([0, 20, 0]) nest(2.5); } }
                 }
                 translate([-1, -1, Z_CAP]) cube([W + 2, D + 2, ZT]);
             }
@@ -780,6 +792,8 @@ else if (part == "diffuser") translate([0, 0, -TRAY_H]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "socle_tiroir") plinth();
+else if (part == "nid_doublure") translate([0, 0, -(ZT - NEST[4] + 0.2)]) nest_liner();
+else if (part == "nest_liner_asm") nest_liner();
 else if (part == "tiroir") translate([0, 0, -DR_Z[0]]) drawer();
 else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
 else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[1]]) plunger();
