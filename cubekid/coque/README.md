@@ -41,10 +41,25 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 | `plaque_*.stl` | PETG, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
 
 Visserie : 4 vis M3 × 50 par-dessous (socle → capot), 4 inserts M3 dans le capot,
-2 inserts + 2 vis M3 × 8 pour la bride. Le Raspberry Pi vit à part, il n'y a plus de tiroir.
+2 inserts + 2 vis M3 × 8 pour la bride. Le Raspberry Pi vit à part.
 
-Les 30 cartes ne sont pas rangées sur la boîte : elles vont dans des mini trousses à part, une par famille
-(animaux, nombres, opérations, saisons). La boîte reste légère, étroite et sans pièce mobile.
+Les 30 cartes se rangent dans le tiroir du socle-tiroir (option), ou à part dans des mini trousses,
+une par famille (animaux, nombres, opérations, saisons).
+
+Zone de pose sur la pente : la carte se pose dans un creux de 1,2 mm, sur un rebord, avec une encoche en haut
+pour la reprendre. Au centre, un creux rond de 41 mm reçoit un jeton de 40 mm, 0,8 mm plus près de l'antenne.
+Les jetons ne font pas partie de la V1 : le creux est prêt pour plus tard. Pas de jeton de moins de 40 mm,
+qu'un petit frère ou une petite sœur pourrait avaler (petite pièce au sens de la norme EN 71).
+
+## À acheter en plus
+
+| Article | Usage |
+|---|---|
+| Patins adhésifs ronds de 13 mm, 3 mm d'épaisseur | Sous le socle (et sous le socle-tiroir) |
+| 3 élastiques plats de 6 mm (élastique de couture) | Un par compartiment du tiroir, noué derrière le fond, nœud avant dans la poche de la façade |
+| Sangle à scratch de 25 mm | Dans les passants du socle-tiroir, pour serrer la boîte sur une tablette de voiture |
+| [Jetons en plastique de 40 mm](https://www.amazon.fr/dp/B0759LCVT9) | Jetons pour le creux rond (après la V1). Diamètre et épaisseur à vérifier à réception |
+| Autocollants NFC NTAG215 ronds de 25 à 30 mm | Un collé sous chaque jeton, pour que le lecteur RFID2 le reconnaisse |
 
 ## Régénérer
 
