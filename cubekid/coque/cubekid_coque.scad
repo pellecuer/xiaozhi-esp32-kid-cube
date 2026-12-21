@@ -183,6 +183,18 @@ module nest(g = 0) {
 module nest_liner() {   // doublure souple (TPU, couleur du thème) posée dans le nid : rien ne glisse ni ne claque
     difference() { intersection() { outer_solid(); nest(-0.2); } nest(-1.4); }
 }
+// prises latérales : un creux de chaque côté du socle, sous le liseré, pour porter la boîte à deux mains
+SIDE_GRIP = [103, 138, 7.5, 20, 32, 10, 3];   // y0, y1, z bas, z haut à l'entrée, z haut au fond, profondeur, rayon
+// le plafond monte vers l'intérieur à plus de 45° : il s'imprime sans support, socle à plat
+module side_grips(g = 0, down = 0) { for (m = [0, 1]) mirror_x(m) hull() { side_grip(g); translate([0, 0, -down]) side_grip(g); } }
+module side_grip(g) {
+    r = SIDE_GRIP[6]; d = SIDE_GRIP[5];
+    for (y = [SIDE_GRIP[0] + r, SIDE_GRIP[1] - r]) {
+        for (x = [-10, d - r]) translate([x, y, SIDE_GRIP[2] + r]) sphere(r = r + g, $fn = 24);
+        for (x = [-10, 0]) translate([x, y, SIDE_GRIP[3] - r + x]) sphere(r = r + g, $fn = 24);   // hors de la paroi : plus bas, pour garder la pente
+        translate([d - 1, y, SIDE_GRIP[4] - 1]) sphere(r = 1 + g, $fn = 16);   // fond pointu : pas de plafond plat
+    }
+}
 module grip_box(g = 0) {
     box_at([GRIP[0] - g, D - GRIP[4] - g, GRIP[2] - g], [GRIP[1] + g, D + 1, GRIP[3] + g]);
 }
@@ -200,6 +212,7 @@ module socle() {
             for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = Z_CAP);
             hub_cradle(HUB_POS, HUB_DIM, false);
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
+            intersection() { side_grips(2.5, 10); translate([0, 0, FLOOR - 0.01]) linear_extrude(TRAY_H) outline(0.5); }
         }
         for (p = POSTS) translate([p[0], p[1], -1]) {
             cylinder(d = M3_CLR, h = Z_CAP + 2);
@@ -210,6 +223,7 @@ module socle() {
         rail_notch();
         plate_pocket(0);
         groove_cuts();
+        side_grips(0);
     }
 }
 module led_shelf_and_rail() {
@@ -583,6 +597,7 @@ module sleeve() {
         }
         linear_extrude(TRAY_H + 1) offset(0.2) outline();
         translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
+        side_grips(0);
         // frise de thème, tiroir du Pi
         translate([PLATE[0] - 2, -10, PLATE[2] - 2]) cube([PLATE[1] - PLATE[0] + 4, 14, TRAY_H]);
     }
@@ -641,6 +656,8 @@ module plinth() {
             translate([-1, yc - STRAP[2] / 2, 8]) cube([13, STRAP[2], 4]);
             translate([8, yc - STRAP[2] / 2, -1]) cube([4, STRAP[2], 13]);
         }
+        // échancrure au-dessus de la prise du tiroir
+        translate([W / 2 - PULL[0] / 2, -1, PL_H - PL_TOP - 1]) cube([PULL[0], 9.3, PL_TOP + 2]);
         // allègements du dessus et du fond (air des aérations du socle)
         translate([24, DR_FRONT + 10, PL_H - PL_TOP - 1]) linear_extrude(PL_TOP + 2) rrect(W - 48, 62, 6);
         translate([48, DR_Y1 + 6, PL_H - PL_TOP - 1]) linear_extrude(PL_TOP + 2) rrect(W - 96, 26, 6);
@@ -661,6 +678,12 @@ module clip_tab() {   // pince souple à l'extérieur du flanc gauche, crochet v
             linear_extrude(CLIP[1]) polygon([[-0.5, 0], [0.8, 0], [0.8, 0.3], [0, GROOVE_Z[1] - GROOVE_Z[0] - 0.4], [-0.5, GROOVE_Z[1] - GROOVE_Z[0] - 0.4]]);
     }
 }
+// prise du tiroir : une encoche au milieu de la façade, au-dessus du pare-chocs et ouverte vers le haut
+// (le dessus du socle-tiroir est échancré au même endroit) : 10 mm de haut pour les doigts, aucun plafond à imprimer.
+PULL = [60, 7.5, 7];   // largeur, z du bas (repère du socle-tiroir), profondeur depuis la façade
+module dr_pull(g = 0) {
+    translate([W / 2 - PULL[0] / 2 - g, -5, PULL[1] - g]) cube([PULL[0] + 2 * g, 5.3 + PULL[2] + g, 20]);
+}
 module drawer() {
     difference() {
         union() {
@@ -671,11 +694,15 @@ module drawer() {
             }
             translate([DR_X[0], DR_FRONT - 0.01, DR_Z[0]]) cube([DR_X[1] - DR_X[0], DR_Y1 - DR_FRONT, DR_Z[1] - DR_Z[0]]);
         }
-        // creux de la façade (allègement), fermé
-        translate([0, 0, DR_Z[0] + DR_T]) linear_extrude(DR_Z[1] - DR_Z[0] - 2 * DR_T) intersection() {
-            offset(-0.3 - DR_T) outline();
-            translate([-1, -1]) square([W + 2, DR_FRONT - DR_T + 1]);
+        // creux de la façade (allègement), fermé, sauf autour de la prise
+        difference() {
+            translate([0, 0, DR_Z[0] + DR_T]) linear_extrude(DR_Z[1] - DR_Z[0] - 2 * DR_T) intersection() {
+                offset(-0.3 - DR_T) outline();
+                translate([-1, -1]) square([W + 2, DR_FRONT - DR_T + 1]);
+            }
+            dr_pull(DR_T);
         }
+        dr_pull(0);
         // compartiments
         for (i = [0 : DR_N - 1]) let(x0 = DR_X[0] + DR_T + i * (DR_CELL + DR_T)) {
             translate([x0, DR_FRONT, DR_Z[0] + DR_T]) cube([DR_CELL, CARD_SZ[1] + 1.4, 20]);
@@ -688,8 +715,6 @@ module drawer() {
             translate([xc - ELA_W / 2, DR_FRONT - DR_T - 0.01, DR_Z[0] + DR_T + ELA_Z]) cube([ELA_W, DR_T + 0.02, 20]);
             translate([xc - 6, DR_FRONT - DR_T - 6, DR_Z[0] + DR_T + ELA_Z - 2]) cube([12, 6, 20]);
         }
-        // prise : creux sous la façade
-        translate([W / 2, -2, DR_Z[0] - 1]) scale([1, 0.6, 1]) cylinder(r = 26, h = 7);
         // languettes souples des crans, dans les flancs du tiroir
         for (x = [DR_X[0] - 1, DR_X[1] - DR_T - 1]) translate([x, DR_Y1 - 32, 0]) {
             translate([0, 0, DR_MID + 3]) cube([DR_T + 2, 24, 0.6]);

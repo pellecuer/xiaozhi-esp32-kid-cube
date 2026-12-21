@@ -24,22 +24,25 @@ les sources. L'ancienne version « boîte » est gardée dans `archives/`.
 
 ## Pièces
 
+PETG **mat** pour toutes les pièces visibles : les couches se voient moins et le rendu est plus fini, à l'écran comme à la main.
+Le liseré reste en PETG naturel (translucide), les pièces souples en TPU.
+
 | STL | Matière | Remarque |
 |---|---|---|
 | `test_coupon.stl` | PETG | **À imprimer d'abord** (30 min) : trou de bouton 30 mm dans 3 mm, tunnel USB-C, et une plaquette de 3,8 mm (capot + fond de la façade) pour vérifier que le RFID2 lit une carte à travers |
 | `capot_essai.stl` | PETG | **À imprimer ensuite** (3 à 4 h, environ 80 g) : la pente du capot seule, avec les nervures du module, la bride, le conduit du haut-parleur et les équerres du RFID2. Face extérieure sur le plateau, sans ergots ni rebord du lutrin. On y monte la vraie CoreS3 et on y pose la façade avant d'imprimer le vrai capot |
-| `socle.stl` | PETG | Bac du bas, fond sur le plateau. Dessous : 4 logements de 13 mm pour des patins adhésifs (3 mm d'épaisseur ou plus pour dépasser du pare-chocs). Le dos est fermé : le Raspberry Pi vit à part (chaleur, bruit du ventilateur) |
-| `capot.stl` | PETG | Dos sur le plateau (168 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher) : la fonction (livre, dé, crayon, micro) et, dessous, la forme des réponses de QCM (rond, triangle, carré, étoile). Sur le dessus, le « nid » : son bord avant fait un petit surplomb de 2 à 3 mm, sans support ; derrière lui le capot est plein. Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
-| `facade.stl` | PETG, 2 couleurs | Façade de la pente dans la couleur du thème, posée sur 5 ergots du capot. Elle porte le creux de la carte et un cadre sombre autour de l'écran : changer de filament à 2 mm. Elle est obligatoire, car le creux de la carte n'est plus dans le capot. Il y a 3,8 mm de plastique entre la carte et le lecteur RFID2 : à vérifier sur la vraie boîte |
+| `socle.stl` | PETG mat | Bac du bas, fond sur le plateau. Une prise creusée de chaque côté, sous le liseré, pour porter la boîte à deux mains (plafond à plus de 45°, sans support). Dessous : 4 logements de 13 mm pour des patins adhésifs (3 mm d'épaisseur ou plus pour dépasser du pare-chocs). Le dos est fermé : le Raspberry Pi vit à part (chaleur, bruit du ventilateur) |
+| `capot.stl` | PETG mat | Dos sur le plateau (168 mm de haut). Nervures en croix sous la tablette, symboles des boutons en relief (au toucher) : la fonction (livre, dé, crayon, micro) et, dessous, la forme des réponses de QCM (rond, triangle, carré, étoile). Sur le dessus, le « nid » : son bord avant fait un petit surplomb de 2 à 3 mm, sans support ; derrière lui le capot est plein. Le dessous de la pente est un surplomb de 50° : à vérifier, sinon supports en arbre sous la pente |
+| `facade.stl` | PETG mat, 2 couleurs | Façade de la pente dans la couleur du thème, posée sur 5 ergots du capot. Elle porte le creux de la carte et un cadre sombre autour de l'écran : changer de filament à 2 mm. Elle est obligatoire, car le creux de la carte n'est plus dans le capot. Il y a 3,8 mm de plastique entre la carte et le lecteur RFID2 : à vérifier sur la vraie boîte |
 | `diffuser.stl` | PETG naturel (translucide) | Liseré lumineux entre socle et capot |
 | `bumper.stl` | TPU 95A | Pare-chocs et pieds, laisse passer les 4 vis |
 | `sleeve.stl` | TPU 85A ou 95A | Coque souple du socle (comme une coque de téléphone), remplace le pare-chocs |
 | `nid_doublure.stl` | TPU (couleur du thème), option | Doublure souple du « nid », le creux du dessus (125 × 22 × 11 mm) où l'on pose des petits personnages ou les cartes du moment. Imprimée à plat, elle s'enfonce à force |
-| `socle_tiroir.stl` | PETG | Option : se clipse sous la boîte (2 pinces dans les rainures du socle). Passants de sangle à scratch 25 mm à l'arrière des flancs, pour la tablette de voiture. Le pare-chocs se met dessous ; pas de coque souple avec lui |
-| `tiroir.stl` | PETG (couleur du thème) | 3 compartiments d'une douzaine de cartes à plat, trou sous chaque pile, cran souple de fermeture |
+| `socle_tiroir.stl` | PETG mat | Option : se clipse sous la boîte (2 pinces dans les rainures du socle). Passants de sangle à scratch 25 mm à l'arrière des flancs, pour la tablette de voiture. Le pare-chocs se met dessous ; pas de coque souple avec lui |
+| `tiroir.stl` | PETG mat (couleur du thème) | Encoche de prise au milieu de la façade, au-dessus du pare-chocs. 3 compartiments d'une douzaine de cartes à plat, trou sous chaque pile, cran souple de fermeture |
 | `clamp.stl` | PETG | Bride vissée derrière la DinBase ; son talon retient le bas du module |
 | `plunger.stl` + `pwr_clip.stl` | PETG | Gros bouton marche (Ø 12) sur le flanc gauche ; la fourchette le rend imperdable |
-| `plaque_*.stl` | PETG, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
+| `plaque_*.stl` | PETG mat, 2 couleurs | Frise de thème sous le liseré : `sobre`, `licorne`, `etoiles`, `feuilles`, `vierge`. Changer de couleur à 1,4 mm |
 
 Visserie : 4 vis M3 × 50 par-dessous (socle → capot), 4 inserts M3 dans le capot,
 2 inserts + 2 vis M3 × 8 pour la bride. Le Raspberry Pi vit à part.
