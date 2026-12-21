@@ -1,0 +1,8 @@
+{
+  "_comment": "Adult guides: one A4 page per game for parents and grandparents. The PDFs and thumbnails are built from source/ (see source/README.md). 'kinds' are the sheet kinds (Sheet.kind) a guide goes with.",
+  "guides": [
+    {"id": "marchande", "title": "La marchande", "summary": "Payer et rendre la monnaie, avec vous comme client.", "kinds": ["boutique"]},
+    {"id": "cuisine", "title": "La cuisine", "summary": "Peser, compter et suivre une recette pour de vrai.", "kinds": []},
+    {"id": "code-secret", "title": "Le code secret", "summary": "Des calculs qui révèlent un défi, et une fiche qui se corrige seule.", "kinds": ["code"]}
+  ]
+}
