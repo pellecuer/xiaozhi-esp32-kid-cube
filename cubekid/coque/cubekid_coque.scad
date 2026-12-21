@@ -276,6 +276,7 @@ module capot() {
             card_ledge();
             facade_pegs();
             rfid_guides();
+            rfid_clips();
             spk_ring();
             shelf_ribs();
             // symboles en relief (10 mm, 0,8 mm) : on les reconnaît au toucher sans savoir lire
@@ -353,6 +354,20 @@ module rfid_guides() {   // 4 équerres qui calent le RFID2, face antenne contre
     slope_frame() translate([RFID_C[0], RFID_C[1], -WALL]) for (sx = [-1, 1], sy = [-1, 1])
         translate([sx * (RFID2_DIM[0] / 2 + 0.3), sy * (RFID2_DIM[1] / 2 + 0.3), -4]) mirror([sx < 0 ? 1 : 0, 0, 0]) mirror([0, sy < 0 ? 1 : 0, 0])
             difference() { translate([-6, -6, 0]) cube([7.5, 7.5, 4.01]); translate([-7, -7, -1]) cube([7, 7, 6]); }
+}
+// 2 languettes souples au milieu des grands côtés : le RFID2 se clipse, antenne contre la pente,
+// sans adhésif (le connecteur Grove est sur un petit côté, laissé libre)
+CLIP_RF = [12, 1.4, 0.9, 0.3];   // largeur, épaisseur, saillie du crochet, jeu
+module rfid_clips() {
+    t = CLIP_RF[1]; e = CLIP_RF[2]; g = CLIP_RF[3];
+    hb = RFID2_DIM[2] + g;   // dos du lecteur, compté depuis la face intérieure
+    slope_frame() translate([RFID_C[0], RFID_C[1], -WALL]) for (sy = [-1, 1]) mirror([0, sy < 0 ? 1 : 0, 0])
+        translate([-CLIP_RF[0] / 2, RFID2_DIM[1] / 2 + g, 0]) {
+            translate([0, 0, -hb - 2.2]) cube([CLIP_RF[0], t, hb + 2.2 + 0.01]);
+            // crochet : rampe d'entrée et face d'arrêt inclinée (imprimable sans support)
+            translate([0, 0, -hb]) rotate([90, 0, 90]) linear_extrude(CLIP_RF[0])
+                polygon([[0.01, 0], [-e, -0.3], [-e, -0.9], [0.01, -2.2]]);
+        }
 }
 module spk_grille() {
     translate([W + 1, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0]) linear_extrude(WALL + 2)
