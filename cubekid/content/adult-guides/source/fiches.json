@@ -1,0 +1,150 @@
+[
+ {
+  "slug":"marchande",
+  "title": "La marchande",
+  "hero": "shop",
+  "color": "#6d3a8f",
+  "soft": "#f1e8f6",
+  "tag": "CP à CE2 · 20 min environ",
+  "tagline": "Payer, rendre la monnaie : le calcul prend tout son sens quand un client attend en face.",
+  "goal": "Compter l'argent, payer et rendre la monnaie.",
+  "prep_time": "5 min",
+  "prep": "La fiche, des ciseaux à bouts ronds, 6 jouets, une boîte pour la caisse.",
+  "role": "Être le client. Regarder, et laisser chercher.",
+  "levels": [
+   [
+    "CP",
+    "Payer 7 € avec 5 € et 2 €"
+   ],
+   [
+    "CE1",
+    "Rendre la monnaie sur 10 ou 20 €"
+   ],
+   [
+    "CE2",
+    "Euros, centimes et un budget à tenir"
+   ]
+  ],
+  "say": [
+   "Comment tu as trouvé ?",
+   "Tu veux vérifier avec la ligne du bas ?",
+   "Tu as cherché sans lâcher."
+  ],
+  "avoid": [
+   "« C'est faux. »",
+   "« Donne, je vais te montrer. »",
+   "« Tu es fort(e) en maths. »"
+  ],
+  "look": [
+   "Compte-t-il pièce par pièce, ou par paquets ?",
+   "Pour rendre, recule-t-il ou complète-t-il ? Les deux sont justes.",
+   "Vérifie-t-il seul avec la ligne du bas ?"
+  ],
+  "tip": "Une erreur ? Recomptez à voix haute ce que vous avez reçu, sans conclure : l'enfant verra l'écart.",
+  "duo": "L'enfant tient la boutique, vous êtes le client. Payez parfois avec un gros billet. Puis échangez les rôles : en marchand, trompez-vous une fois exprès… et laissez-vous corriger.",
+  "after": [
+   "Payer le pain à la boulangerie",
+   "Une tirelire et son carnet",
+   "Lire les prix au marché"
+  ]
+ },
+ {
+  "slug":"cuisine",
+  "title": "La cuisine",
+  "hero": "bowl",
+  "color": "#b4501d",
+  "soft": "#fbece2",
+  "tag": "CP à CE2 · 45 min environ",
+  "tagline": "Peser, compter, suivre l'ordre : les nombres deviennent des grammes, des œufs et un vrai gâteau.",
+  "goal": "Mesurer et suivre des étapes pour cuisiner pour de vrai.",
+  "prep_time": "10 min",
+  "prep": "La recette imprimée, une balance, un saladier, un tablier.",
+  "role": "Être le commis. Le four, les plaques et le couteau, c'est vous.",
+  "levels": [
+   [
+    "CP",
+    "Compter 4 œufs, suivre 4 images"
+   ],
+   [
+    "CE1",
+    "Peser de 50 g en 50 g jusqu'à 200 g"
+   ],
+   [
+    "CE2",
+    "Doubler la recette pour des invités"
+   ]
+  ],
+  "say": [
+   "Regarde l'image : quelle est la suite ?",
+   "Il en faut 200, tu en as 250 : comment faire ?",
+   "Tu as tout pesé toi-même."
+  ],
+  "avoid": [
+   "« Donne, ça ira plus vite. »",
+   "« Tu en as mis partout. »",
+   "« Dépêche-toi. »"
+  ],
+  "look": [
+   "Suit-il les images dans l'ordre, ou demande-t-il à chaque fois ?",
+   "Attend-il que la balance s'arrête pour lire ?",
+   "Trop versé ? Cherche-t-il seul comment en enlever ?"
+  ],
+  "tip": "Un peu de farine sur la table fait partie du jeu. On nettoie ensemble : c'est la dernière étape.",
+  "duo": "L'enfant est le chef : il lit ou montre l'étape. Vous êtes le commis : vous ne faites que ce que le chef demande. Au CE2, échangez : vous lisez, il pèse.",
+  "safety": "Four, plaques, couteau et eau chaude : adulte seulement. On regarde le gâteau dorer, sans compte à rebours.",
+  "after": [
+   "Peser les fruits au marché",
+   "Comparer deux paquets",
+   "Un carnet de recettes"
+  ]
+ },
+ {
+  "slug":"code-secret",
+  "title": "Le code secret",
+  "hero": "lock",
+  "color": "#1f4fa8",
+  "soft": "#e6eefb",
+  "tag": "CP à CE2 · 10 min environ",
+  "tagline": "Chaque résultat donne une lettre, les lettres donnent un défi. Et la fiche se corrige toute seule.",
+  "goal": "S'entraîner au calcul avec l'envie de découvrir le mot.",
+  "prep_time": "1 min",
+  "prep": "La fiche et un crayon. Un peu de place pour faire le défi.",
+  "role": "Se taire quand le mot ne veut rien dire : c'est le cœur du jeu.",
+  "levels": [
+   [
+    "CP",
+    "Additions et soustractions jusqu'à 20"
+   ],
+   [
+    "CE1",
+    "Jusqu'à 100, tables de 2, 5 et 10"
+   ],
+   [
+    "CE2",
+    "Toutes les tables, jusqu'à 1 000"
+   ]
+  ],
+  "say": [
+   "Le mot est dans la liste ?",
+   "Quel calcul te paraît bizarre ?",
+   "Tu as trouvé ce qui coinçait."
+  ],
+  "avoid": [
+   "« Le 3 est faux. »",
+   "Donner la lettre ou le résultat",
+   "« Tu as mis longtemps. »"
+  ],
+  "look": [
+   "Se sert-il de la clé pour se corriger ?",
+   "Retrouve-t-il seul le calcul qui coince ?",
+   "Quels calculs prennent du temps ? Un repère pour vous, pas une remarque."
+  ],
+  "tip": "Il bloque vraiment ? Proposez de refaire un seul calcul avec des jetons ou des pâtes.",
+  "duo": "Chacun sa fiche du même code, à son niveau. Le défi se fait quand les deux mots sont trouvés, et on le fait ensemble. Variante : l'enfant invente un code pour vous.",
+  "after": [
+   "Un mot doux codé sur la table",
+   "Les plaques en voiture",
+   "Une chasse au trésor codée"
+  ]
+ }
+]

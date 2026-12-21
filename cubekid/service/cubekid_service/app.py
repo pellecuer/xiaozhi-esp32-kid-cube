@@ -32,6 +32,7 @@ from . import missions, music
 from .alerts import Alerts, Contact, Rules, SmsSender, maman_from_env, sender_from_env, telegram_from_env
 from .family import PRESETS, Bot, FamilyMessages, Speak, speech_from_env
 from .catalog import DEFAULT_CATALOG, Card, load_catalog
+from .guides import Guide, guide_for_kind, load_guides
 from .parent import ParentState, make_router
 from .printing import CupsPrinter, FolderPrinter, Printer, PrintError
 from .render import sheet_pdf
@@ -90,7 +91,7 @@ def default_printer() -> Printer:
 
 
 def deliver(reply: missions.Reply, store: Store, printer: Printer, now: datetime,
-            render: Callable[..., bytes] = sheet_pdf) -> dict:
+            render: Callable[..., bytes] = sheet_pdf, guides: dict[str, Guide] | None = None) -> dict:
     """Prints the reply's sheet if the parent's quota and hours allow it."""
     if reply.sheet is None:
         return {**asdict(reply), "print_job_id": None}
@@ -106,6 +107,12 @@ def deliver(reply: missions.Reply, store: Store, printer: Printer, now: datetime
         log.warning("print failed: %s", error)
         return {**asdict(missions.PRINT_FAILED), "print_job_id": None}
     store.log_print(day, reply.sheet.kind)
+    guide = guide_for_kind(guides or {}, reply.sheet.kind)
+    if guide is not None and store.get_setting("guide_with_sheet") == "1":
+        try:  # the adult's page, right after the child's: not counted in the child's prints
+            printer.print_pdf(guide.pdf.read_bytes(), f"Fiche adulte - {guide.title}")
+        except PrintError as error:
+            log.warning("adult guide print failed: %s", error)
     return {**asdict(reply), "print_job_id": job_id}
 
 
@@ -140,7 +147,8 @@ def create_app(
     app = FastAPI(title="cubekid-service", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     app.state.parent = parent
-    app.include_router(make_router(store, catalog, parent, music_dir))
+    guides = load_guides()
+    app.include_router(make_router(store, catalog, parent, music_dir, printer, guides))
 
     @app.post("/events")
     def post_event(event: Event) -> dict:
@@ -165,7 +173,7 @@ def create_app(
             if event.button == "histoire" and moment.hour >= EVENING_FROM:
                 # The evening ritual: the story, then a lullaby, then silence.
                 reply = replace(reply, music=music.pick([r for r, _ in store.recordings()], rng))
-        response = deliver(reply, store, printer, now(), render)
+        response = deliver(reply, store, printer, now(), render, guides)
         response["name"] = child.name  # shown on the box's screen by the greffon
         response["volume"] = int(store.get_setting("max_volume"))  # set on the box by the greffon
         return response

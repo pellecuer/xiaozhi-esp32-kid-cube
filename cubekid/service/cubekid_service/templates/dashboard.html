@@ -37,6 +37,31 @@
   </form>
 </section>
 
+<section id="fiches-adultes">
+  <h2>Fiches adultes</h2>
+  <p class="hint">Une page par jeu pour toi, papi ou mamie : le but du jeu, quoi dire et quoi taire, un jeu à deux. Elle parle du jeu, jamais de ton enfant.</p>
+  <div class="guides">
+    {% for guide in guides %}
+    <div class="guide">
+      <a href="/parent/guides/{{ guide.id }}.pdf" target="_blank" rel="noopener"><img src="/parent/guides/{{ guide.id }}.png" alt="Aperçu de la fiche {{ guide.title }}" loading="lazy"></a>
+      <b>{{ guide.title }}</b>
+      <span class="hint">{{ guide.summary }}</span>
+      <div class="actions">
+        <a class="btn" href="/parent/guides/{{ guide.id }}.pdf" target="_blank" rel="noopener">Voir</a>
+        <form method="post" action="/parent/guides/print"><input type="hidden" name="guide_id" value="{{ guide.id }}"><button>Imprimer</button></form>
+      </div>
+    </div>
+    {% else %}
+    <p class="hint">Aucune fiche adulte pour l'instant.</p>
+    {% endfor %}
+  </div>
+  <form method="post" action="/parent/guides/with-sheet">
+    <label><input type="checkbox" name="enabled" value="1" {% if settings.guide_with_sheet == "1" %}checked{% endif %}> Imprimer aussi la fiche adulte quand la boîte imprime ce jeu</label>
+    <p class="hint">Imprimer une fiche adulte ne compte pas dans les fiches du jour de ton enfant.</p>
+    <button>Enregistrer</button>
+  </form>
+</section>
+
 <section>
   <h2>Volume</h2>
   <form method="post" action="/parent/volume">
