@@ -60,6 +60,7 @@ qu'un petit frère ou une petite sœur pourrait avaler (petite pièce au sens de
 | Sangle à scratch de 25 mm | Dans les passants du socle-tiroir, pour serrer la boîte sur une tablette de voiture |
 | [Jetons en plastique de 40 mm](https://www.amazon.fr/dp/B0759LCVT9) | Jetons pour le creux rond (après la V1). Diamètre et épaisseur à vérifier à réception |
 | Autocollants NFC NTAG215 ronds de 25 à 30 mm | Un collé sous chaque jeton, pour que le lecteur RFID2 le reconnaisse |
+| [Câble USB-C aimanté à embout plat (Kuulaa)](https://www.amazon.fr/dp/B08JLHVMRS) | Charge : l'embout reste dans le M5Stack au fond du tunnel (14 × 8 mm), la tête droite y entre et se détache si on tire. Probablement charge seule : garder un câble USB-C classique pour les mises à jour du firmware. Pas d'embout rond : sa collerette dépasse devant le module |
 
 ## Régénérer
 
