@@ -16,11 +16,13 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from . import music
 from .catalog import Card
+from .guides import Guide, load_guides
+from .printing import Printer, PrintError
 from .stories import load_library, tell
 from .store import LEVELS, Child, Store
 
@@ -84,8 +86,10 @@ class ParentState:
 
 
 def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
-                music_dir: Path | None = None) -> APIRouter:
+                music_dir: Path | None = None, printer: Printer | None = None,
+                guides: dict[str, Guide] | None = None) -> APIRouter:
     router = APIRouter(prefix="/parent")
+    guides = load_guides() if guides is None else guides
 
     def page(request: Request, name: str, status: int = 200, **context) -> HTMLResponse:
         return TEMPLATES.TemplateResponse(request, name, context, status_code=status)
@@ -116,9 +120,10 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             request, "dashboard.html", status, sensitive=sensitive,
             child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
-            recordings=store.recordings(), wifi=store.wifi_networks(), tunes=[t.title for t in music.TUNES.values()],
+            guides=list(guides.values()), recordings=store.recordings(), wifi=store.wifi_networks(), tunes=[t.title for t in music.TUNES.values()],
             settings={k: store.get_setting(k) for k in
-                      ("prints_per_day", "print_from", "print_until", "max_volume", "alert_channel")},
+                      ("prints_per_day", "print_from", "print_until", "max_volume", "alert_channel",
+                       "guide_with_sheet")},
         )
 
     @router.get("", response_class=HTMLResponse)
@@ -278,6 +283,42 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             (music_dir / recording_id).unlink(missing_ok=True)
         store.remove_recording(recording_id)
         return back("berceuse")
+
+    @router.get("/guides/{guide_id}.pdf")
+    def guide_pdf(request: Request, guide_id: str):
+        if not logged_in(request) or guide_id not in guides:
+            return back()
+        guide = guides[guide_id]
+        # inline: the phone or PC opens it, and prints it from there if the parent wants
+        return FileResponse(guide.pdf, media_type="application/pdf", filename=f"fiche-adulte-{guide.id}.pdf",
+                            content_disposition_type="inline")
+
+    @router.get("/guides/{guide_id}.png")
+    def guide_thumbnail(request: Request, guide_id: str):
+        if not logged_in(request) or guide_id not in guides or not guides[guide_id].thumbnail.is_file():
+            return back()
+        return FileResponse(guides[guide_id].thumbnail, media_type="image/png")
+
+    @router.post("/guides/print")
+    def print_guide(request: Request, guide_id: str = Form(...)):
+        if not logged_in(request):
+            return back()
+        if guide_id not in guides or printer is None:
+            return dashboard(request, "Fiche adulte inconnue.", 400)
+        guide = guides[guide_id]
+        try:
+            # asked by the parent: it does not count in the child's prints of the day
+            printer.print_pdf(guide.pdf.read_bytes(), f"Fiche adulte - {guide.title}")
+        except PrintError:
+            return dashboard(request, "L'imprimante ne répond pas. Ouvre la fiche et imprime-la depuis ton téléphone.", 502)
+        return back("fiche")
+
+    @router.post("/guides/with-sheet")
+    def guide_with_sheet(request: Request, enabled: str = Form("")):
+        if not logged_in(request):
+            return back()
+        store.set_setting("guide_with_sheet", "1" if enabled else "0")
+        return back("fiche")
 
     @router.post("/erase")
     def erase(request: Request, confirm: str = Form("")):

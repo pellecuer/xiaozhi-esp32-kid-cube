@@ -51,6 +51,7 @@ DEFAULT_SETTINGS = {
     "print_from": "08:00",
     "print_until": "20:00",
     "max_volume": "70",
+    "guide_with_sheet": "0",
     "alert_channel": "telegram",  # papa's cards: "telegram" or "sms" first, the other only if it fails
     "parent_pin": "",  # scrypt hash, see parent.py
     "validated_stories": "",  # comma-separated ids of sensitive stories the parent approved

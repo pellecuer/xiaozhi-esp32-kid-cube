@@ -200,7 +200,7 @@ void jeu_kaleidoscope_setup() {
     canvas.fillScreen(TFT_BLACK);
     for (auto& s : strips) {
         s.begin();
-        s.setBrightness(60);
+        s.setBrightness(BoxLedBrightness(60));
         s.clear();
         s.show();
     }

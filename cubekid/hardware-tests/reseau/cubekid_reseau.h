@@ -26,7 +26,10 @@
 #include "config_local.h"  // optional now: a first Wi-Fi and a first PC address
 #endif
 
+// Each file that includes this header gets its own copy (anonymous namespace): the game box builds
+// the call cards and the family messages together.
 namespace reseau {
+namespace {
 
 constexpr int kMaxNetworks = 8;
 constexpr uint16_t kPort = 8090;
@@ -432,4 +435,5 @@ void DrawSetup(Canvas& c) {
     c.drawString("Puis ouvre 192.168.4.1 si la page ne vient pas.", 8, 216);
 }
 
+}  // namespace
 }  // namespace reseau
