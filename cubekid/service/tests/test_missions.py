@@ -29,12 +29,37 @@ def all_replies():
         yield missions.on_card(card)
 
 
-def test_catalog_has_the_30_v1_cards():
-    assert len(CATALOG) == 30
-    types = [c.type for c in CATALOG.values()]
-    assert types.count("nombre") == 10
-    assert {c.value for c in CATALOG.values() if c.type == "operation"} == {"+", "-", "x"}
+def test_catalog_has_the_30_printed_v1_cards():
+    v1 = [c for c in CATALOG.values() if c.type in ("nombre", "operation", "saison", "animal")]
+    assert len(v1) == 30
+    assert sorted(c.no for c in v1) == list(range(1, 31))  # the numbers printed on the cards
+    types = [c.type for c in v1]
+    assert sorted(c.value for c in v1 if c.type == "nombre") == list(range(11))
+    assert {c.value for c in v1 if c.type == "operation"} == {"+", "-", "x"}
     assert types.count("saison") == 4
+    assert {"loup", "grenouille", "dauphin"} <= {c.value for c in v1 if c.type == "animal"}
+
+
+def test_catalog_has_the_call_cards_and_the_game_cards():
+    types = [c.type for c in CATALOG.values()]
+    assert types.count("contact") == 9  # 8 "Appeler" (31 to 38) and "J'ai besoin de toi" (39 and 40)
+    assert [c.no for c in CATALOG.values() if c.type == "contact"] == list(range(31, 40))
+    toys = {c.id: c.value for c in CATALOG.values() if c.type == "marchande" and c.group == "jouet"}
+    assert sorted(toys.values()) == list(range(1, 9))  # same prices as the marchande game
+    money = sorted(c.value for c in CATALOG.values() if c.type == "marchande" and c.group == "argent")
+    assert money == [1, 2, 5, 10, 20]
+    assert types.count("deguisement") == 22  # 4 characters and 18 cards to put on them
+    assert {"farine", "oeufs", "lait", "sucre", "beurre"} <= {c.value for c in CATALOG.values() if c.type == "cuisine"}
+
+
+def test_zero_card_gives_a_counting_mission_with_something_to_count():
+    reply = missions.on_button("jeu", CATALOG["nombre-0"], Child("Emma", "CE2"), random.Random(1))
+    assert reply.sheet is not None and " 0 objets" not in reply.say
+
+
+def test_game_cards_are_only_acknowledged():
+    reply = missions.on_card(CATALOG["marchande-ballon"])
+    assert reply.say == "Carte ballon (3\u00a0€)." and reply.sheet is None
 
 
 @pytest.mark.parametrize("reply", list(all_replies()))

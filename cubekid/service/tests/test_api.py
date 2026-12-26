@@ -1,3 +1,4 @@
+from cubekid_service.catalog import load_catalog
 import random
 from datetime import datetime
 
@@ -125,7 +126,7 @@ def test_erase_all_resets_the_profile(env):
 
 def test_health(env):
     client, _, _ = env
-    assert client.get("/health").json() == {"status": "ok", "service": "cubekid", "cards": 30}
+    assert client.get("/health").json() == {"status": "ok", "service": "cubekid", "cards": len(load_catalog())}
 
 
 def test_a_mission_is_printed_once(env):

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from . import music
-from .catalog import Card
+from .catalog import CONTENT_DIR, FAMILIES, Card
 from .guides import Guide, load_guides
 from .printing import Printer, PrintError
 from .stories import load_library, tell
@@ -37,6 +37,32 @@ _NAME = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ' -]{1,30}$")
 _HOUR = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _UID = re.compile(r"^[0-9A-Fa-f]{8,20}$")
 _TITLE = re.compile(r"^[\w' ,.!?-]{1,40}$")
+_ITEM = re.compile(r"^[\w'’ .-]{1,30}$")
+MAX_ITEMS = 12
+CARD_ART = CONTENT_DIR / "card-art"
+
+
+def split_items(text: str) -> list[str] | None:
+    """A comma-separated list typed by the parent, or None if an item is not plain words."""
+    items = [" ".join(part.split()) for part in text.replace("\n", ",").split(",")]
+    items = list(dict.fromkeys(i for i in items if i))
+    if len(items) > MAX_ITEMS or not all(_ITEM.match(i) for i in items):
+        return None
+    return items
+
+
+def what_the_box_knows(child: Child) -> dict:
+    """The "ce que la boîte saura" box: what the box uses today, and what is only kept for later."""
+    used = []
+    if child.name:
+        used.append(f"Le prénom, {child.name}, dans les phrases et les histoires.")
+    if child.doudou:
+        used.append(f"Le doudou, {child.doudou}, dans les histoires du soir.")
+    used.append(f"Le niveau, {child.level}, pour choisir les missions de maths.")
+    kept = [label for label, value in (("l'âge", child.age), ("les goûts", child.likes), ("les amis", child.friends),
+                                       ("la maîtresse ou le maître", child.teacher), ("la famille", child.family))
+            if value]
+    return {"used": used, "kept": kept, "fears": list(child.fears)}
 
 
 def hash_pin(pin: str) -> str:
@@ -116,9 +142,18 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
              "text": tell(s, store.get_child(), None)}
             for s in stories if s.sensitive
         ]
+        child = store.get_child()
+        bound = {}
+        for uid, card_id in bindings.items():
+            bound.setdefault(card_id, []).append(uid)
+        families = [(kind, label, [c for c in catalog.values() if c.type == kind]) for kind, label in FAMILIES.items()]
+        selected = request.query_params.get("carte", "")
         return page(
             request, "dashboard.html", status, sensitive=sensitive,
-            child=store.get_child(), levels=LEVELS, catalog=catalog, bindings=bindings,
+            child=child, knows=what_the_box_knows(child), families=[f for f in families if f[2]], bound=bound,
+            art={c.id for c in catalog.values() if (CARD_ART / f"{c.id}.svg").is_file()},
+            selected=selected if selected in catalog else "",
+            levels=LEVELS, catalog=catalog, bindings=bindings,
             last_uid=last_uid, error=error, ok=request.query_params.get("ok", ""),
             guides=list(guides.values()), recordings=store.recordings(), wifi=store.wifi_networks(), tunes=[t.title for t in music.TUNES.values()],
             settings={k: store.get_setting(k) for k in
@@ -174,6 +209,31 @@ def make_router(store: Store, catalog: dict[str, Card], state: ParentState,
             return dashboard(request, "Prénom et doudou : lettres seulement, 30 au maximum.", 400)
         store.set_child(name, level, doudou)
         return back("profil")
+
+    @router.post("/details")
+    def details(request: Request, age_text: str = Form("", alias="age"), likes: str = Form(""), friends: str = Form(""),
+                teacher: str = Form(""), family: str = Form(""), fears: str = Form("")):
+        if not logged_in(request):
+            return back()
+        age_text = age_text.strip()
+        age = int(age_text) if age_text.isdigit() else (-1 if age_text else 0)  # 0: not given
+        lists = [split_items(text) for text in (likes, friends, family, fears)]
+        teacher = " ".join(teacher.split())
+        if age and not 3 <= age <= 12:
+            return dashboard(request, "Âge : de 3 à 12 ans, ou vide.", 400)
+        if any(items is None for items in lists) or (teacher and not _ITEM.match(teacher)):
+            return dashboard(request, f"Profil : des mots séparés par des virgules, {MAX_ITEMS} au maximum, "
+                                      "30 caractères chacun.", 400)
+        likes_, friends_, family_, fears_ = lists
+        store.set_details(age, likes_, friends_, teacher, family_, fears_)
+        return back("profil")
+
+    @router.get("/cards/{card_id}.svg")
+    def card_picture(request: Request, card_id: str):
+        path = CARD_ART / f"{card_id}.svg"
+        if not logged_in(request) or card_id not in catalog or not path.is_file():
+            return back()
+        return FileResponse(path, media_type="image/svg+xml")
 
     @router.post("/prints")
     def prints(request: Request, per_day: int = Form(...), start: str = Form(...), end: str = Form(...)):

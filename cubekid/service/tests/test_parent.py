@@ -215,3 +215,71 @@ def test_wifi_needs_the_parent_pin(ctx):
 
 def test_health_says_it_is_the_cubekid_service(ctx):
     assert ctx[0].get("/health").json()["service"] == "cubekid"
+
+
+def test_parent_fills_in_the_rest_of_the_profile(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    client.post("/parent/details", data={"age": "8", "likes": "les dinosaures,  dessiner, dessiner",
+                                         "friends": "Lina, Sacha", "teacher": "Mme Martin",
+                                         "family": "papa, maman, Léo le petit frère", "fears": "le noir"})
+    child = store.get_child()
+    assert (child.age, child.likes, child.friends, child.teacher) == (8, ("les dinosaures", "dessiner"),
+                                                                       ("Lina", "Sacha"), "Mme Martin")
+    assert child.family == ("papa", "maman", "Léo le petit frère") and child.fears == ("le noir",)
+    page = client.get("/parent").text
+    assert "Ce que la boîte saura" in page and "Sujets à éviter : le noir." in page
+    assert "pas encore utilisé par la boîte : l&#39;âge, les goûts" in page
+
+
+@pytest.mark.parametrize("data", [
+    {"age": "2"}, {"age": "huit"}, {"likes": "<script>"}, {"friends": ", ".join(f"Ami{i}" for i in range(13))},
+    {"teacher": "x" * 31},
+])
+def test_bad_profile_details_are_refused(ctx, data):
+    client, store, _ = ctx
+    setup_pin(client)
+    assert client.post("/parent/details", data=data).status_code == 400
+    assert store.get_child().age == 0 and store.get_child().likes == ()
+
+
+def test_details_need_the_parent_code(ctx):
+    client, store, _ = ctx
+    client.post("/parent/details", data={"age": "8"})
+    assert store.get_child().age == 0
+
+
+def test_erase_also_clears_the_profile_details(ctx):
+    client, store, _ = ctx
+    setup_pin(client)
+    store.set_details(8, ["le foot"], [], "", [], ["les orages"])
+    client.post("/parent/erase", data={"confirm": "EFFACER"})
+    assert store.get_child().age == 0 and store.get_child().fears == ()
+
+
+def test_card_pictures_are_shown_to_the_parent_only(ctx):
+    client, _, _ = ctx
+    assert client.get("/parent/cards/animal-loup.svg", follow_redirects=False).status_code == 303
+    setup_pin(client)
+    picture = client.get("/parent/cards/animal-loup.svg")
+    assert picture.status_code == 200 and picture.headers["content-type"].startswith("image/svg+xml")
+    assert client.get("/parent/cards/../store.svg", follow_redirects=False).status_code in (303, 404)
+    page = client.get("/parent?carte=marchande-ballon").text
+    assert "Atelier déguisement" in page and "La marchande" in page
+    assert '<option value="marchande-ballon" selected>' in page
+
+
+def test_store_adds_the_new_profile_columns_to_an_old_database(tmp_path):
+    import sqlite3
+
+    from cubekid_service.store import Store
+
+    path = tmp_path / "old.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE child (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL DEFAULT '', "
+               "level TEXT NOT NULL DEFAULT 'CP')")
+    db.execute("INSERT INTO child (id, name, level) VALUES (1, 'Emma', 'CE2')")
+    db.commit()
+    db.close()
+    child = Store(path).get_child()
+    assert (child.name, child.level, child.age, child.likes) == ("Emma", "CE2", 0, ())

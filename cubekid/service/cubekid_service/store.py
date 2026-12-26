@@ -16,7 +16,13 @@ CREATE TABLE IF NOT EXISTS child (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL DEFAULT '',
     doudou TEXT NOT NULL DEFAULT '',
-    level TEXT NOT NULL DEFAULT 'CP' CHECK (level IN ('CP', 'CE1', 'CE2'))
+    level TEXT NOT NULL DEFAULT 'CP' CHECK (level IN ('CP', 'CE1', 'CE2')),
+    age INTEGER NOT NULL DEFAULT 0,
+    likes TEXT NOT NULL DEFAULT '',
+    friends TEXT NOT NULL DEFAULT '',
+    teacher TEXT NOT NULL DEFAULT '',
+    family TEXT NOT NULL DEFAULT '',
+    fears TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS card_uid (
     uid TEXT PRIMARY KEY,
@@ -58,11 +64,23 @@ DEFAULT_SETTINGS = {
 }
 
 
+# Lists the parent types in the profile, one item per line in the database.
+LIST_FIELDS = ("likes", "friends", "family", "fears")
+_NEW_COLUMNS = {"doudou": "TEXT NOT NULL DEFAULT ''", "age": "INTEGER NOT NULL DEFAULT 0",
+                **{c: "TEXT NOT NULL DEFAULT ''" for c in ("likes", "friends", "teacher", "family", "fears")}}
+
+
 @dataclass(frozen=True)
 class Child:
     name: str
     level: str
     doudou: str = ""
+    age: int = 0  # 0: not given
+    likes: tuple[str, ...] = ()  # what the child likes (dinosaurs, drawing...)
+    friends: tuple[str, ...] = ()
+    teacher: str = ""
+    family: tuple[str, ...] = ()  # people at home and around (papi, Léo the little brother...)
+    fears: tuple[str, ...] = ()  # subjects stories must leave out
 
 
 class Store:
@@ -70,8 +88,9 @@ class Store:
         self._db = sqlite3.connect(str(path), check_same_thread=False)
         self._db.executescript(_SCHEMA)
         columns = {row[1] for row in self._db.execute("PRAGMA table_info(child)")}
-        if "doudou" not in columns:  # databases created before the doudou field
-            self._db.execute("ALTER TABLE child ADD COLUMN doudou TEXT NOT NULL DEFAULT ''")
+        for column, kind in _NEW_COLUMNS.items():  # databases created before these fields
+            if column not in columns:
+                self._db.execute(f"ALTER TABLE child ADD COLUMN {column} {kind}")
         self._db.execute("INSERT OR IGNORE INTO child (id) VALUES (1)")
         self._db.commit()
 
@@ -79,8 +98,28 @@ class Store:
         self._db.close()
 
     def get_child(self) -> Child:
-        name, level, doudou = self._db.execute("SELECT name, level, doudou FROM child WHERE id = 1").fetchone()
-        return Child(name=name, level=level, doudou=doudou)
+        row = self._db.execute("SELECT name, level, doudou, age, likes, friends, teacher, family, fears "
+                               "FROM child WHERE id = 1").fetchone()
+        name, level, doudou, age, likes, friends, teacher, family, fears = row
+
+        def items(text: str) -> tuple[str, ...]:
+            return tuple(line for line in text.split("\n") if line)
+
+        return Child(name=name, level=level, doudou=doudou, age=age, likes=items(likes), friends=items(friends),
+                     teacher=teacher, family=items(family), fears=items(fears))
+
+    def set_details(self, age: int, likes: list[str], friends: list[str], teacher: str, family: list[str],
+                    fears: list[str]) -> None:
+        """The rest of the profile, as the parent typed it. Nothing here comes from the child's words."""
+        if not 0 <= age <= 12:
+            raise ValueError("age must be between 0 (not given) and 12")
+
+        def text(values: list[str]) -> str:
+            return "\n".join(v.strip() for v in values if v.strip())
+
+        self._db.execute("UPDATE child SET age = ?, likes = ?, friends = ?, teacher = ?, family = ?, fears = ? "
+                         "WHERE id = 1", (age, text(likes), text(friends), teacher.strip(), text(family), text(fears)))
+        self._db.commit()
 
     def set_child(self, name: str, level: str, doudou: str | None = None) -> None:
         if level not in LEVELS:

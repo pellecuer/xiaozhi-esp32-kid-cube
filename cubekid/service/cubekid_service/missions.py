@@ -235,7 +235,9 @@ def on_card(card: Card | None) -> Reply:
         return Reply(say=f"Carte {card.label}. Appuie sur Jeu pour ta mission.")
     if card.type == "operation":
         return Reply(say=f"Carte {card.label}. Appuie sur Jeu pour ta mission de calcul.")
-    return Reply(say=f"Carte {card.label}. Elle servira bientôt pour les histoires et les coloriages.")
+    if card.type in ("animal", "saison"):
+        return Reply(say=f"Carte {card.label}. Elle servira bientôt pour les histoires et les coloriages.")
+    return Reply(say=f"Carte {card.label}.")  # call cards and game cards: their game answers, not the missions
 
 
 def on_button(button: str, card: Card | None, child: Child, rng: random.Random, hour: int = 12,
@@ -263,6 +265,6 @@ def on_button(button: str, card: Card | None, child: Child, rng: random.Random, 
         build = rng.choice((first, games.secret_code,
                             lambda o, c, r: games.shop(o, c, r, round_prices=shops_printed % 2 == 0)))
         return build(op, child, rng)
-    if card is not None and card.type == "nombre":
+    if card is not None and card.type == "nombre" and int(card.value) > 0:
         return counting_mission(int(card.value), child)
     return counting_mission(rng.randint(3, 10), child)

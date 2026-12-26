@@ -1,45 +1,178 @@
 {% extends "base.html" %}
+{% set v1_types = ("nombre", "operation", "saison", "animal") %}
+{% set v1 = catalog.values() | selectattr("type", "in", v1_types) | list %}
+{% set v1_bound = v1 | selectattr("id", "in", bound) | list | length %}
+{% set notes = {
+  "contact": "« Appeler » prévient la personne de la carte, « J'ai besoin de toi » prévient tout de suite. Pendant l'essai, la boîte apprend elle-même ces cartes au démarrage : les associer ici prépare la suite.",
+  "marchande": "Les huit jouets avec leur prix, et l'argent. Plusieurs autocollants peuvent aller avec la même pièce ou le même billet.",
+  "deguisement": "Pour après le mois d'essai : la boîte ne s'en sert pas encore. Tu peux déjà associer les cartes.",
+  "cuisine": "Pour plus tard : la boîte ne s'en sert pas encore. Tu peux déjà associer les cartes.",
+} %}
+{% set groups = {"ingredient": "ingrédient", "argent": "argent", "jouet": "jouet"} %}
+{% macro card_options(chosen) %}
+  {% for kind, label, cards in families %}
+  <optgroup label="{{ label }}">
+    {% for card in cards %}<option value="{{ card.id }}"{% if card.id == chosen %} selected{% endif %}>{% if card.no %}{{ "%02d" | format(card.no) }} · {% endif %}{{ card.label }}{% if card.id in bound %} (déjà associée){% endif %}</option>{% endfor %}
+  </optgroup>
+  {% endfor %}
+{% endmacro %}
 {% block body %}
-<header class="top">
-  <h1>CubeKid · Espace parent</h1>
-  <form method="post" action="/parent/logout"><button class="link">Se déconnecter</button></form>
-</header>
-<p class="sub">Tout ce que la boîte sait de ton enfant est ici, et seulement ici.</p>
-{% if error %}<p class="msg error">{{ error }}</p>{% elif ok %}<p class="msg ok">Enregistré.</p>{% endif %}
-
-<section>
-  <h2>Profil</h2>
-  <form method="post" action="/parent/profile">
-    <div class="row">
-      <div><label for="name">Prénom</label><input id="name" name="name" value="{{ child.name }}" maxlength="30"></div>
-      <div><label for="doudou">Doudou</label><input id="doudou" name="doudou" value="{{ child.doudou }}" maxlength="30"></div>
-      <div><label for="level">Niveau</label>
-        <select id="level" name="level">
-          {% for level in levels %}<option{% if level == child.level %} selected{% endif %}>{{ level }}</option>{% endfor %}
-        </select></div>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <p class="kicker">CubeKid · Espace parent</p>
+      <h1>{{ child.name or "Ton enfant" }}</h1>
+      <p class="lede">Tout ce que la boîte sait de ton enfant est ici, et seulement ici. C'est toi qui le saisis : la boîte ne déduit rien de ce que dit ton enfant.</p>
+      <div class="facts">
+        <div><b>{{ child.level }}</b><span>niveau</span></div>
+        <div><b>{{ v1_bound }} / {{ v1 | length }}</b><span>cartes associées</span></div>
+        <div><b>{{ settings.prints_per_day }}</b><span>fiches par jour</span></div>
+        <div><b>{{ settings.max_volume }}</b><span>volume maximal</span></div>
+      </div>
     </div>
-    <p class="hint">Le prénom et le doudou apparaissent dans les histoires du soir. Le niveau ne monte jamais tout seul : c'est toi qui le changes.</p>
-    <button>Enregistrer le profil</button>
-  </form>
+    <form method="post" action="/parent/logout"><button class="out">Se déconnecter</button></form>
+  </div>
+  <nav aria-label="Sections"><div class="wrap">
+    <a href="#enfant">Profil</a><a href="#cartes">Cartes</a><a href="#impressions">Impressions</a>
+    <a href="#fiches-adultes">Fiches adultes</a><a href="#volume">Volume</a><a href="#appels">Appels</a>
+    <a href="#wifi">Wi-Fi</a><a href="#histoires">Histoires</a><a href="#berceuses">Berceuses</a><a href="#donnees">Données</a>
+  </div></nav>
+</header>
+
+<main class="wrap">
+{% if error %}<p class="msg error" role="alert">{{ error }}</p>{% elif ok %}<p class="msg ok" role="status">Enregistré.</p>{% endif %}
+
+<section id="enfant">
+  <div class="sh"><h2>Profil</h2>
+    <p>Le niveau ne monte jamais tout seul : c'est toi qui le changes. Rien n'est noté ni comparé.</p></div>
+  <div class="grid2">
+    <div>
+      <form method="post" action="/parent/profile" class="panel">
+        <h3>L'essentiel</h3>
+        <div class="row">
+          <div class="field"><label for="name">Prénom</label><input id="name" name="name" value="{{ child.name }}" maxlength="30"></div>
+          <div class="field"><label for="level">Niveau</label>
+            <select id="level" name="level">
+              {% for level in levels %}<option{% if level == child.level %} selected{% endif %}>{{ level }}</option>{% endfor %}
+            </select></div>
+        </div>
+        <div class="field" style="margin-top:14px"><label for="doudou">Doudou</label><input id="doudou" name="doudou" value="{{ child.doudou }}" maxlength="30"></div>
+        <p class="help">Le prénom et le doudou apparaissent dans les histoires du soir.</p>
+        <button>Enregistrer le profil</button>
+      </form>
+      <form method="post" action="/parent/details" class="panel">
+        <h3>Pour mieux la connaître</h3>
+        <div class="field"><label for="age">Âge</label>
+          <input id="age" name="age" type="number" min="3" max="12" value="{{ child.age or '' }}" inputmode="numeric"></div>
+        <div class="field"><label for="likes">Ce qu'elle ou il aime</label>
+          <input id="likes" name="likes" value="{{ child.likes | join(', ') }}" placeholder="les dinosaures, dessiner, le foot">
+          <span class="help">Des mots séparés par des virgules, 12 au maximum.</span></div>
+        <div class="field"><label for="friends">Ses amis</label>
+          <input id="friends" name="friends" value="{{ child.friends | join(', ') }}" placeholder="Lina, Sacha"></div>
+        <div class="field"><label for="teacher">Sa maîtresse ou son maître</label>
+          <input id="teacher" name="teacher" value="{{ child.teacher }}" maxlength="30" placeholder="Mme Martin"></div>
+        <div class="field"><label for="family">La famille</label>
+          <input id="family" name="family" value="{{ child.family | join(', ') }}" placeholder="papa, maman, Léo le petit frère, papi Jean"></div>
+        <div class="field"><label for="fears">Ses peurs</label>
+          <input id="fears" name="fears" value="{{ child.fears | join(', ') }}" placeholder="le noir, les orages">
+          <span class="help">Les histoires laisseront ces sujets de côté.</span></div>
+        <button>Enregistrer</button>
+      </form>
+    </div>
+    <aside class="know" aria-labelledby="know-title">
+      <h3 id="know-title">Ce que la boîte saura</h3>
+      <p>La boîte s'en sert aujourd'hui :</p>
+      <ul>{% for line in knows.used %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% if knows.kept %}
+      <p style="margin-top:14px">Gardé ici pour les histoires sur mesure, pas encore utilisé par la boîte : {{ knows.kept | join(", ") }}.</p>
+      {% endif %}
+      {% if knows.fears %}
+      <p style="margin-top:14px">Sujets à éviter : {{ knows.fears | join(", ") }}.</p>
+      {% endif %}
+      <p class="help">Tout reste sur ce PC. La boîte n'enregistre pas la voix de ton enfant, et rien de ce qu'elle dit n'est ajouté ici.</p>
+    </aside>
+  </div>
 </section>
 
-<section>
-  <h2>Impressions</h2>
-  <form method="post" action="/parent/prints">
-    <div class="row">
-      <div><label for="per_day">Fiches par jour</label>
-        <input id="per_day" name="per_day" type="number" min="0" max="10" value="{{ settings.prints_per_day }}"></div>
-      <div><label for="start">De</label><input id="start" name="start" type="time" value="{{ settings.print_from }}"></div>
-      <div><label for="end">À</label><input id="end" name="end" type="time" value="{{ settings.print_until }}"></div>
+<section id="cartes">
+  <div class="sh"><h2>Cartes</h2>
+    <p>Associe chaque carte imprimée à son autocollant NFC. Touche une carte pour la choisir, puis pose-la sur la boîte ou tape son numéro.</p></div>
+  <div class="bar" role="img" aria-label="{{ v1_bound }} cartes associées sur {{ v1 | length }}"><i style="width: {{ (100 * v1_bound / (v1 | length or 1)) | round | int }}%"></i></div>
+  <p class="help">{{ v1_bound }} des {{ v1 | length }} cartes de jeu associées, {{ bindings | length }} autocollant(s) en tout.</p>
+
+  <div class="grid2" id="associer" style="margin-top:18px">
+    {% if last_uid %}
+    <form method="post" action="/parent/cards" class="panel">
+      <h3>La boîte vient de lire une carte inconnue</h3>
+      <p>Numéro : <span class="uid">{{ last_uid }}</span></p>
+      <input type="hidden" name="uid" value="{{ last_uid }}">
+      <div class="field" style="margin-top:12px"><label for="card_last">C'est la carte…</label>
+        <select id="card_last" name="card_id">{{ card_options(selected) }}</select></div>
+      <button>Enregistrer cette carte</button>
+    </form>
+    {% else %}
+    <div class="panel">
+      <h3>Avec la boîte</h3>
+      <p class="help">Pose sur la boîte une carte qu'elle ne connaît pas encore, puis recharge cette page : son numéro apparaît ici et tu choisis de quelle carte il s'agit.</p>
     </div>
-    <p class="hint">En dehors, la boîte le dit en une phrase et n'imprime rien.</p>
+    {% endif %}
+    <form method="post" action="/parent/cards" class="panel">
+      <h3>À la main</h3>
+      <div class="field"><label for="card_id">Carte</label>
+        <select id="card_id" name="card_id">{{ card_options(selected) }}</select></div>
+      <div class="field"><label for="uid">Numéro (UID)</label><input id="uid" name="uid" placeholder="04A1B2C3D4E5F6" autocomplete="off"></div>
+      <button>Ajouter</button>
+    </form>
+  </div>
+
+  {% for kind, label, cards in families %}
+  {% set done = cards | selectattr("id", "in", bound) | list | length %}
+  <div class="family">
+    <h3>{{ label }} <span>{{ done }} / {{ cards | length }} associée(s)</span></h3>
+    {% if notes[kind] %}<p class="help">{{ notes[kind] }}</p>{% endif %}
+    <div class="cards">
+      {% for card in cards %}
+      <a class="card{% if card.id not in bound %} off{% endif %}{% if card.id == selected %} sel{% endif %}" href="?carte={{ card.id }}#associer">
+        {% if card.id in art %}<img src="/parent/cards/{{ card.id }}.svg" alt="Carte {{ card.label }}" loading="lazy">
+        {% else %}<span class="pic">{{ card.label }}{% if card.group %}<small>{{ groups.get(card.group, card.group) }}</small>{% endif %}</span>{% endif %}
+        <span class="st">{% if card.id in bound %}<b>✓</b> {{ bound[card.id] | length }} autocollant{% if bound[card.id] | length > 1 %}s{% endif %}{% else %}À associer{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  {% if bindings %}
+  <details style="margin-top:26px">
+    <summary><b>Autocollants enregistrés ({{ bindings | length }})</b></summary>
+    <table>
+      <tr><th>Carte</th><th>Numéro</th><th></th></tr>
+      {% for uid, card_id in bindings.items() %}
+      <tr><td>{{ catalog[card_id].label if card_id in catalog else card_id }}</td>
+          <td><span class="uid">{{ uid }}</span></td>
+          <td><form method="post" action="/parent/cards/remove"><input type="hidden" name="uid" value="{{ uid }}"><button class="link">Retirer</button></form></td></tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endif %}
+</section>
+
+<section id="impressions">
+  <div class="sh"><h2>Impressions</h2><p>En dehors de ces limites, la boîte le dit en une phrase et n'imprime rien.</p></div>
+  <form method="post" action="/parent/prints" class="panel">
+    <div class="times">
+      <div class="field"><label for="per_day">Fiches par jour</label>
+        <input id="per_day" name="per_day" type="number" min="0" max="10" value="{{ settings.prints_per_day }}"></div>
+      <div class="field"><label for="start">À partir de</label><input id="start" name="start" type="time" value="{{ settings.print_from }}"></div>
+      <div class="field"><label for="end">Jusqu'à</label><input id="end" name="end" type="time" value="{{ settings.print_until }}"></div>
+    </div>
     <button>Enregistrer les impressions</button>
   </form>
 </section>
 
 <section id="fiches-adultes">
-  <h2>Fiches adultes</h2>
-  <p class="hint">Une page par jeu pour toi, papi ou mamie : le but du jeu, quoi dire et quoi taire, un jeu à deux. Elle parle du jeu, jamais de ton enfant.</p>
+  <div class="sh"><h2>Fiches adultes</h2>
+    <p>Une page par jeu pour toi, papi ou mamie : le but du jeu, quoi dire et quoi taire, un jeu à deux. Elle parle du jeu, jamais de ton enfant.</p></div>
   <div class="guides">
     {% for guide in guides %}
     <div class="guide">
@@ -55,143 +188,115 @@
     <p class="hint">Aucune fiche adulte pour l'instant.</p>
     {% endfor %}
   </div>
-  <form method="post" action="/parent/guides/with-sheet">
-    <label><input type="checkbox" name="enabled" value="1" {% if settings.guide_with_sheet == "1" %}checked{% endif %}> Imprimer aussi la fiche adulte quand la boîte imprime ce jeu</label>
-    <p class="hint">Imprimer une fiche adulte ne compte pas dans les fiches du jour de ton enfant.</p>
+  <form method="post" action="/parent/guides/with-sheet" class="panel">
+    <label class="check"><input type="checkbox" name="enabled" value="1" {% if settings.guide_with_sheet == "1" %}checked{% endif %}> Imprimer aussi la fiche adulte quand la boîte imprime ce jeu</label>
+    <p class="hint" style="margin-top:6px">Imprimer une fiche adulte ne compte pas dans les fiches du jour de ton enfant.</p>
     <button>Enregistrer</button>
   </form>
 </section>
 
-<section>
-  <h2>Volume</h2>
-  <form method="post" action="/parent/volume">
-    <label for="max_volume">Volume de la boîte (10 à 100)</label>
-    <input id="max_volume" name="max_volume" type="number" min="10" max="100" value="{{ settings.max_volume }}">
-    <p class="hint">La boîte passe à ce volume au prochain appui sur un bouton, et ne va jamais au-dessus.</p>
+<section id="volume">
+  <div class="sh"><h2>Volume</h2><p>La boîte passe à ce volume au prochain appui sur un bouton, et ne va jamais au-dessus.</p></div>
+  <form method="post" action="/parent/volume" class="panel">
+    <div class="field"><label for="max_volume">Volume maximal (10 à 100)</label>
+      <input id="max_volume" name="max_volume" type="number" min="10" max="100" value="{{ settings.max_volume }}"></div>
     <button>Enregistrer le volume</button>
   </form>
 </section>
 
-<section>
-  <h2>Cartes « Appeler papa »</h2>
-  <form method="post" action="/parent/alert-channel">
-    <label for="channel">Le message part par</label>
-    <select id="channel" name="channel">
-      <option value="telegram" {% if settings.alert_channel == "telegram" %}selected{% endif %}>Telegram (SMS seulement si Telegram ne répond pas)</option>
-      <option value="sms" {% if settings.alert_channel == "sms" %}selected{% endif %}>SMS Free (Telegram seulement si le SMS ne part pas)</option>
-    </select>
-    <p class="hint">Un seul message par carte. Les cartes de maman passent toujours par sa discussion Telegram.</p>
-    <div><button>Enregistrer</button></div>
+<section id="appels">
+  <div class="sh"><h2>Cartes « Appeler papa »</h2><p>Un seul message par carte. Les cartes de maman passent toujours par sa discussion Telegram.</p></div>
+  <form method="post" action="/parent/alert-channel" class="panel">
+    <div class="field"><label for="channel">Le message part par</label>
+      <select id="channel" name="channel">
+        <option value="telegram" {% if settings.alert_channel == "telegram" %}selected{% endif %}>Telegram (SMS seulement si Telegram ne répond pas)</option>
+        <option value="sms" {% if settings.alert_channel == "sms" %}selected{% endif %}>SMS Free (Telegram seulement si le SMS ne part pas)</option>
+      </select></div>
+    <p class="help">En cas d'urgence, la carte ne remplace pas le 112.</p>
+    <button>Enregistrer</button>
   </form>
 </section>
 
-<section>
-  <h2>Wi-Fi de la boîte</h2>
-  {% if wifi %}
-  <table>
-    {% for ssid, password, place in wifi %}
-    <tr><td>{{ place }}</td><td>{{ ssid }}{% if not password %} (ouvert){% endif %}</td>
-      <td><form method="post" action="/parent/wifi/remove"><input type="hidden" name="ssid" value="{{ ssid }}"><button class="link">Retirer</button></form></td></tr>
-    {% endfor %}
-  </table>
-  {% endif %}
-  <form method="post" action="/parent/wifi">
-    <label for="place">Lieu (facultatif)</label>
-    <input id="place" name="place" maxlength="40" placeholder="Chez mamie">
-    <label for="ssid">Nom du Wi-Fi</label>
-    <input id="ssid" name="ssid" maxlength="32" required>
-    <label for="wifi_password">Mot de passe du Wi-Fi</label>
-    <input id="wifi_password" name="password" type="password" maxlength="63" autocomplete="off">
-    <p class="hint">La boîte retient ces Wi-Fi la prochaine fois qu'elle est à la maison, et se connecte ensuite toute seule à celui qu'elle trouve. Ailleurs, si elle n'en connaît aucun, elle ouvre son propre Wi-Fi « CubeKid » et montre un QR code : scanne-le avec ton téléphone pour choisir le Wi-Fi du lieu.</p>
-    <div><button>Ajouter ce Wi-Fi</button></div>
-  </form>
-</section>
-
-<section>
-  <h2>Cartes</h2>
-  {% if last_uid %}
-  <form method="post" action="/parent/cards">
-    <p>La boîte vient de lire une carte inconnue : <code>{{ last_uid }}</code></p>
-    <input type="hidden" name="uid" value="{{ last_uid }}">
-    <label for="card_last">C'est la carte…</label>
-    <select id="card_last" name="card_id">
-      {% for id, card in catalog.items() %}<option value="{{ id }}">{{ card.type }} · {{ card.label }}</option>{% endfor %}
-    </select>
-    <button>Enregistrer cette carte</button>
-  </form>
-  {% else %}
-  <p class="hint">Quand la boîte saura lire les cartes (étapes 4 et 5), pose une carte puis recharge cette page pour l'enregistrer. D'ici là, tape son numéro.</p>
-  {% endif %}
-  <form method="post" action="/parent/cards">
-    <div class="row">
-      <div><label for="uid">Numéro (UID)</label><input id="uid" name="uid" placeholder="04A1B2C3D4E5F6"></div>
-      <div><label for="card_id">Carte</label>
-        <select id="card_id" name="card_id">
-          {% for id, card in catalog.items() %}<option value="{{ id }}">{{ card.type }} · {{ card.label }}</option>{% endfor %}
-        </select></div>
+<section id="wifi">
+  <div class="sh"><h2>Wi-Fi de la boîte</h2>
+    <p>La boîte retient ces Wi-Fi la prochaine fois qu'elle est à la maison, et se connecte ensuite toute seule à celui qu'elle trouve. Ailleurs, si elle n'en connaît aucun, elle ouvre son propre Wi-Fi « CubeKid » et montre un QR code : scanne-le avec ton téléphone pour choisir le Wi-Fi du lieu.</p></div>
+  <div class="grid2">
+    <form method="post" action="/parent/wifi" class="panel">
+      <h3>Ajouter un Wi-Fi</h3>
+      <div class="field"><label for="place">Lieu (facultatif)</label><input id="place" name="place" maxlength="40" placeholder="Chez mamie"></div>
+      <div class="field"><label for="ssid">Nom du Wi-Fi</label><input id="ssid" name="ssid" maxlength="32" required></div>
+      <div class="field"><label for="wifi_password">Mot de passe du Wi-Fi</label>
+        <input id="wifi_password" name="password" type="password" maxlength="63" autocomplete="off"></div>
+      <button>Ajouter ce Wi-Fi</button>
+    </form>
+    <div class="panel">
+      <h3>Wi-Fi connus</h3>
+      {% if wifi %}
+      <table>
+        {% for ssid, password, place in wifi %}
+        <tr><td>{{ place }}</td><td>{{ ssid }}{% if not password %} (ouvert){% endif %}</td>
+          <td><form method="post" action="/parent/wifi/remove"><input type="hidden" name="ssid" value="{{ ssid }}"><button class="link">Retirer</button></form></td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="help">Aucun pour l'instant.</p>{% endif %}
     </div>
-    <button>Ajouter</button>
-  </form>
-  {% if bindings %}
-  <table>
-    <tr><th>Carte</th><th>Numéro</th><th></th></tr>
-    {% for uid, card_id in bindings.items() %}
-    <tr><td>{{ catalog[card_id].type if card_id in catalog else "?" }} · {{ catalog[card_id].label if card_id in catalog else card_id }}</td>
-        <td><code>{{ uid }}</code></td>
-        <td><form method="post" action="/parent/cards/remove"><input type="hidden" name="uid" value="{{ uid }}"><button class="link">Retirer</button></form></td></tr>
-    {% endfor %}
-  </table>
-  <p class="hint">{{ bindings | length }} carte(s) enregistrée(s) sur {{ catalog | length }}.</p>
-  {% endif %}
+  </div>
 </section>
 
-<section>
-  <h2>Histoires sensibles</h2>
-  <p class="hint">Ces histoires parlent d'un sujet délicat. La boîte ne les raconte qu'après ton accord.</p>
+<section id="histoires">
+  <div class="sh"><h2>Histoires sensibles</h2><p>Ces histoires parlent d'un sujet délicat. La boîte ne les raconte qu'après ton accord.</p></div>
   {% for story in sensitive %}
-  <details>
-    <summary><b>{{ story.title }}</b> · {{ story.theme }} · {% if story.validated %}validée{% else %}en attente{% endif %}</summary>
-    <p>{{ story.text }}</p>
-  </details>
-  <form method="post" action="/parent/stories">
-    <input type="hidden" name="story_id" value="{{ story.id }}">
-    {% if story.validated %}<button name="action" value="retirer" class="link">Retirer l'accord</button>
-    {% else %}<button name="action" value="valider">Valider cette histoire</button>{% endif %}
-  </form>
+  <div class="story">
+    <details>
+      <summary><b>{{ story.title }}</b> · {{ story.theme }} · {% if story.validated %}<span class="tag ok">validée</span>{% else %}<span class="tag">en attente</span>{% endif %}</summary>
+      <p>{{ story.text }}</p>
+    </details>
+    <form method="post" action="/parent/stories">
+      <input type="hidden" name="story_id" value="{{ story.id }}">
+      {% if story.validated %}<button name="action" value="retirer" class="link" style="margin-top:8px">Retirer l'accord</button>
+      {% else %}<button name="action" value="valider">Valider cette histoire</button>{% endif %}
+    </form>
+  </div>
   {% endfor %}
 </section>
 
-<section>
-  <h2>Berceuses</h2>
-  <p class="hint">Le soir, après l'histoire, la boîte joue une berceuse puis se tait.
-    Sans enregistrement de ta part, elle joue en boîte à musique : {{ tunes | join(", ") }}.
-    Si tu ajoutes tes propres enregistrements, elle joue seulement les tiens.</p>
-  <p class="hint">Uniquement ta voix ou celle d'un proche, sur une chanson que vous avez écrite ou du domaine public
-    (comptines traditionnelles). Pas de musique du commerce.</p>
-  {% if recordings %}
-  <table>
-    {% for id, title in recordings %}
-    <tr><td>{{ title }}</td><td><audio controls preload="none" src="/music/{{ id }}"></audio></td>
-      <td><form method="post" action="/parent/music/remove"><input type="hidden" name="recording_id" value="{{ id }}"><button class="link">Retirer</button></form></td></tr>
-    {% endfor %}
-  </table>
-  {% endif %}
-  <form method="post" action="/parent/music" enctype="multipart/form-data">
-    <label for="title">Titre</label>
-    <input id="title" name="title" maxlength="40" required>
-    <label for="audio">Fichier (.mp3, .wav, .m4a ou .ogg, moins de 15 Mo)</label>
-    <input id="audio" name="audio" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" required>
-    <div><button>Ajouter la berceuse</button></div>
-  </form>
+<section id="berceuses">
+  <div class="sh"><h2>Berceuses</h2>
+    <p>Le soir, après l'histoire, la boîte joue une berceuse puis se tait.
+      Sans enregistrement de ta part, elle joue en boîte à musique : {{ tunes | join(", ") }}.
+      Si tu ajoutes tes propres enregistrements, elle joue seulement les tiens.</p></div>
+  <div class="grid2">
+    <form method="post" action="/parent/music" enctype="multipart/form-data" class="panel">
+      <h3>Ajouter une berceuse</h3>
+      <div class="field"><label for="title">Titre</label><input id="title" name="title" maxlength="40" required></div>
+      <div class="field"><label for="audio">Fichier (.mp3, .wav, .m4a ou .ogg, moins de 15 Mo)</label>
+        <input id="audio" name="audio" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" required></div>
+      <p class="help">Uniquement ta voix ou celle d'un proche, sur une chanson que vous avez écrite ou du domaine public
+        (comptines traditionnelles). Pas de musique du commerce.</p>
+      <button>Ajouter la berceuse</button>
+    </form>
+    <div class="panel">
+      <h3>Tes enregistrements</h3>
+      {% if recordings %}
+      <table>
+        {% for id, title in recordings %}
+        <tr><td>{{ title }}</td><td><audio controls preload="none" src="/music/{{ id }}"></audio></td>
+          <td><form method="post" action="/parent/music/remove"><input type="hidden" name="recording_id" value="{{ id }}"><button class="link">Retirer</button></form></td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="help">Aucun pour l'instant.</p>{% endif %}
+    </div>
+  </div>
 </section>
 
-<section>
-  <h2>Tout effacer</h2>
-  <form method="post" action="/parent/erase">
-    <p class="hint">Efface le profil, les cartes, les réglages, les berceuses enregistrées, le journal des impressions et le code parent.</p>
-    <label for="confirm">Tape EFFACER pour confirmer</label>
-    <input id="confirm" name="confirm" autocomplete="off">
-    <div><button class="danger">Tout effacer</button></div>
+<section id="donnees">
+  <div class="sh"><h2>Tout effacer</h2>
+    <p>Efface le profil, les cartes, les réglages, les berceuses enregistrées, le journal des impressions et le code parent.</p></div>
+  <form method="post" action="/parent/erase" class="panel">
+    <div class="field"><label for="confirm">Tape EFFACER pour confirmer</label>
+      <input id="confirm" name="confirm" autocomplete="off"></div>
+    <button class="danger">Tout effacer</button>
   </form>
 </section>
+</main>
 {% endblock %}

@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>CubeKid · Espace parent</h1>
-<p class="sub">Entre le code parent.</p>
-{% if error %}<p class="msg error">{{ error }}</p>{% endif %}
-<section>
-  <form method="post" action="/parent/login">
-    <label for="pin">Code parent</label>
-    <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus>
-    <div><button>Entrer</button></div>
+<main class="wrap narrow">
+  <p class="hint">CubeKid</p>
+  <h1>Espace parent</h1>
+  <p class="hint" style="margin:6px 0 18px">Entre le code parent.</p>
+  {% if error %}<p class="msg error" style="margin:0 0 16px">{{ error }}</p>{% endif %}
+  <form method="post" action="/parent/login" class="panel">
+    <div class="field">
+      <label for="pin">Code parent</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus>
+    </div>
+    <button>Entrer</button>
   </form>
-</section>
+</main>
 {% endblock %}

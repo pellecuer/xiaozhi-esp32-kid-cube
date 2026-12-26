@@ -1,185 +1,595 @@
 {
-  "_comment": "Les 30 cartes de la V1. Les UID NFC sont associés aux cartes dans l'app parent (table card_uid), pas ici.",
+  "_comment": "Catalogue des cartes. Les 30 cartes de la V1 (nombre, operation, saison, animal) et les cartes contact suivent les cartes imprimées (no = numéro imprimé). marchande, deguisement et cuisine sont les cartes des jeux. Les UID NFC sont associés aux cartes dans l'app parent (table card_uid), pas ici. Plusieurs autocollants peuvent aller avec la même carte (les pièces, les deux « J'ai besoin de toi »).",
   "cards": [
+    {
+      "id": "nombre-0",
+      "type": "nombre",
+      "value": 0,
+      "label": "0",
+      "no": 13
+    },
     {
       "id": "nombre-1",
       "type": "nombre",
       "value": 1,
-      "label": "1"
+      "label": "1",
+      "no": 14
     },
     {
       "id": "nombre-2",
       "type": "nombre",
       "value": 2,
-      "label": "2"
+      "label": "2",
+      "no": 15
     },
     {
       "id": "nombre-3",
       "type": "nombre",
       "value": 3,
-      "label": "3"
+      "label": "3",
+      "no": 16
     },
     {
       "id": "nombre-4",
       "type": "nombre",
       "value": 4,
-      "label": "4"
+      "label": "4",
+      "no": 17
     },
     {
       "id": "nombre-5",
       "type": "nombre",
       "value": 5,
-      "label": "5"
+      "label": "5",
+      "no": 18
     },
     {
       "id": "nombre-6",
       "type": "nombre",
       "value": 6,
-      "label": "6"
+      "label": "6",
+      "no": 19
     },
     {
       "id": "nombre-7",
       "type": "nombre",
       "value": 7,
-      "label": "7"
+      "label": "7",
+      "no": 20
     },
     {
       "id": "nombre-8",
       "type": "nombre",
       "value": 8,
-      "label": "8"
+      "label": "8",
+      "no": 21
     },
     {
       "id": "nombre-9",
       "type": "nombre",
       "value": 9,
-      "label": "9"
+      "label": "9",
+      "no": 22
     },
     {
       "id": "nombre-10",
       "type": "nombre",
       "value": 10,
-      "label": "10"
+      "label": "10",
+      "no": 23
     },
     {
       "id": "operation-plus",
       "type": "operation",
       "value": "+",
-      "label": "plus"
+      "label": "plus",
+      "no": 24
     },
     {
       "id": "operation-moins",
       "type": "operation",
       "value": "-",
-      "label": "moins"
+      "label": "moins",
+      "no": 25
     },
     {
       "id": "operation-fois",
       "type": "operation",
       "value": "x",
-      "label": "fois"
-    },
-    {
-      "id": "saison-printemps",
-      "type": "saison",
-      "value": "printemps",
-      "label": "printemps"
-    },
-    {
-      "id": "saison-ete",
-      "type": "saison",
-      "value": "ete",
-      "label": "été"
-    },
-    {
-      "id": "saison-automne",
-      "type": "saison",
-      "value": "automne",
-      "label": "automne"
+      "label": "fois",
+      "no": 26
     },
     {
       "id": "saison-hiver",
       "type": "saison",
       "value": "hiver",
-      "label": "hiver"
+      "label": "hiver",
+      "no": 27
+    },
+    {
+      "id": "saison-printemps",
+      "type": "saison",
+      "value": "printemps",
+      "label": "printemps",
+      "no": 28
+    },
+    {
+      "id": "saison-ete",
+      "type": "saison",
+      "value": "ete",
+      "label": "été",
+      "no": 29
+    },
+    {
+      "id": "saison-automne",
+      "type": "saison",
+      "value": "automne",
+      "label": "automne",
+      "no": 30
     },
     {
       "id": "animal-lion",
       "type": "animal",
       "value": "lion",
-      "label": "lion"
+      "label": "lion",
+      "no": 1
     },
     {
       "id": "animal-elephant",
       "type": "animal",
       "value": "elephant",
-      "label": "éléphant"
+      "label": "éléphant",
+      "no": 2
     },
     {
       "id": "animal-girafe",
       "type": "animal",
       "value": "girafe",
-      "label": "girafe"
+      "label": "girafe",
+      "no": 3
     },
     {
-      "id": "animal-chat",
+      "id": "animal-loup",
       "type": "animal",
-      "value": "chat",
-      "label": "chat"
-    },
-    {
-      "id": "animal-chien",
-      "type": "animal",
-      "value": "chien",
-      "label": "chien"
-    },
-    {
-      "id": "animal-lapin",
-      "type": "animal",
-      "value": "lapin",
-      "label": "lapin"
-    },
-    {
-      "id": "animal-renard",
-      "type": "animal",
-      "value": "renard",
-      "label": "renard"
-    },
-    {
-      "id": "animal-hibou",
-      "type": "animal",
-      "value": "hibou",
-      "label": "hibou"
-    },
-    {
-      "id": "animal-tortue",
-      "type": "animal",
-      "value": "tortue",
-      "label": "tortue"
-    },
-    {
-      "id": "animal-poisson",
-      "type": "animal",
-      "value": "poisson",
-      "label": "poisson"
-    },
-    {
-      "id": "animal-cheval",
-      "type": "animal",
-      "value": "cheval",
-      "label": "cheval"
+      "value": "loup",
+      "label": "loup",
+      "no": 4
     },
     {
       "id": "animal-ours",
       "type": "animal",
       "value": "ours",
-      "label": "ours"
+      "label": "ours",
+      "no": 5
+    },
+    {
+      "id": "animal-renard",
+      "type": "animal",
+      "value": "renard",
+      "label": "renard",
+      "no": 6
+    },
+    {
+      "id": "animal-hibou",
+      "type": "animal",
+      "value": "hibou",
+      "label": "hibou",
+      "no": 7
+    },
+    {
+      "id": "animal-chat",
+      "type": "animal",
+      "value": "chat",
+      "label": "chat",
+      "no": 8
+    },
+    {
+      "id": "animal-cheval",
+      "type": "animal",
+      "value": "cheval",
+      "label": "cheval",
+      "no": 9
+    },
+    {
+      "id": "animal-grenouille",
+      "type": "animal",
+      "value": "grenouille",
+      "label": "grenouille",
+      "no": 10
+    },
+    {
+      "id": "animal-dauphin",
+      "type": "animal",
+      "value": "dauphin",
+      "label": "dauphin",
+      "no": 11
     },
     {
       "id": "animal-abeille",
       "type": "animal",
       "value": "abeille",
-      "label": "abeille"
+      "label": "abeille",
+      "no": 12
+    },
+    {
+      "id": "contact-appeler-papa",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler papa",
+      "no": 31,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-maman",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler maman",
+      "no": 32,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-papi",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler papi",
+      "no": 33,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-mamie",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler mamie",
+      "no": 34,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-libre-1",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler (carte libre 1)",
+      "no": 35,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-libre-2",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler (carte libre 2)",
+      "no": 36,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-libre-3",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler (carte libre 3)",
+      "no": 37,
+      "group": "appel"
+    },
+    {
+      "id": "contact-appeler-libre-4",
+      "type": "contact",
+      "value": "appel",
+      "label": "Appeler (carte libre 4)",
+      "no": 38,
+      "group": "appel"
+    },
+    {
+      "id": "contact-besoin",
+      "type": "contact",
+      "value": "besoin",
+      "label": "J'ai besoin de toi",
+      "no": 39,
+      "group": "besoin"
+    },
+    {
+      "id": "marchande-billes",
+      "type": "marchande",
+      "value": 1,
+      "label": "billes (1 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-crayons",
+      "type": "marchande",
+      "value": 2,
+      "label": "crayons (2 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-ballon",
+      "type": "marchande",
+      "value": 3,
+      "label": "ballon (3 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-livre",
+      "type": "marchande",
+      "value": 4,
+      "label": "livre (4 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-puzzle",
+      "type": "marchande",
+      "value": 5,
+      "label": "puzzle (5 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-peluche",
+      "type": "marchande",
+      "value": 6,
+      "label": "peluche (6 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-poupee",
+      "type": "marchande",
+      "value": 7,
+      "label": "poupée (7 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-voiture",
+      "type": "marchande",
+      "value": 8,
+      "label": "voiture (8 €)",
+      "group": "jouet"
+    },
+    {
+      "id": "marchande-piece-1",
+      "type": "marchande",
+      "value": 1,
+      "label": "pièce de 1 €",
+      "group": "argent"
+    },
+    {
+      "id": "marchande-piece-2",
+      "type": "marchande",
+      "value": 2,
+      "label": "pièce de 2 €",
+      "group": "argent"
+    },
+    {
+      "id": "marchande-billet-5",
+      "type": "marchande",
+      "value": 5,
+      "label": "billet de 5 €",
+      "group": "argent"
+    },
+    {
+      "id": "marchande-billet-10",
+      "type": "marchande",
+      "value": 10,
+      "label": "billet de 10 €",
+      "group": "argent"
+    },
+    {
+      "id": "marchande-billet-20",
+      "type": "marchande",
+      "value": 20,
+      "label": "billet de 20 €",
+      "group": "argent"
+    },
+    {
+      "id": "deguisement-personnage-zoe",
+      "type": "deguisement",
+      "value": "zoe",
+      "label": "Zoé",
+      "group": "personnage"
+    },
+    {
+      "id": "deguisement-personnage-malo",
+      "type": "deguisement",
+      "value": "malo",
+      "label": "Malo",
+      "group": "personnage"
+    },
+    {
+      "id": "deguisement-personnage-leon",
+      "type": "deguisement",
+      "value": "leon",
+      "label": "Léon le lion",
+      "group": "personnage"
+    },
+    {
+      "id": "deguisement-personnage-bip",
+      "type": "deguisement",
+      "value": "bip",
+      "label": "Bip le robot",
+      "group": "personnage"
+    },
+    {
+      "id": "deguisement-coiffure-courte",
+      "type": "deguisement",
+      "value": "courte",
+      "label": "coiffure courte",
+      "group": "coiffure"
+    },
+    {
+      "id": "deguisement-coiffure-longue",
+      "type": "deguisement",
+      "value": "longue",
+      "label": "coiffure longue",
+      "group": "coiffure"
+    },
+    {
+      "id": "deguisement-coiffure-couettes",
+      "type": "deguisement",
+      "value": "couettes",
+      "label": "couettes",
+      "group": "coiffure"
+    },
+    {
+      "id": "deguisement-coiffure-boucles",
+      "type": "deguisement",
+      "value": "boucles",
+      "label": "boucles",
+      "group": "coiffure"
+    },
+    {
+      "id": "deguisement-coiffure-crete",
+      "type": "deguisement",
+      "value": "crete",
+      "label": "crête",
+      "group": "coiffure"
+    },
+    {
+      "id": "deguisement-peinture-chat",
+      "type": "deguisement",
+      "value": "chat",
+      "label": "peinture chat",
+      "group": "peinture"
+    },
+    {
+      "id": "deguisement-peinture-tigre",
+      "type": "deguisement",
+      "value": "tigre",
+      "label": "peinture tigre",
+      "group": "peinture"
+    },
+    {
+      "id": "deguisement-peinture-heros",
+      "type": "deguisement",
+      "value": "heros",
+      "label": "masque de héros",
+      "group": "peinture"
+    },
+    {
+      "id": "deguisement-peinture-etoiles",
+      "type": "deguisement",
+      "value": "etoiles",
+      "label": "étoiles",
+      "group": "peinture"
+    },
+    {
+      "id": "deguisement-tenue-pirate",
+      "type": "deguisement",
+      "value": "pirate",
+      "label": "tenue de pirate",
+      "group": "tenue"
+    },
+    {
+      "id": "deguisement-tenue-astronaute",
+      "type": "deguisement",
+      "value": "astronaute",
+      "label": "astronaute",
+      "group": "tenue"
+    },
+    {
+      "id": "deguisement-tenue-pompier",
+      "type": "deguisement",
+      "value": "pompier",
+      "label": "pompier·ère",
+      "group": "tenue"
+    },
+    {
+      "id": "deguisement-tenue-chevalier",
+      "type": "deguisement",
+      "value": "chevalier",
+      "label": "chevalier·ère",
+      "group": "tenue"
+    },
+    {
+      "id": "deguisement-tenue-magicien",
+      "type": "deguisement",
+      "value": "magicien",
+      "label": "magicien·ne",
+      "group": "tenue"
+    },
+    {
+      "id": "deguisement-accessoire-chapeau",
+      "type": "deguisement",
+      "value": "chapeau",
+      "label": "chapeau de pirate",
+      "group": "accessoire"
+    },
+    {
+      "id": "deguisement-accessoire-couronne",
+      "type": "deguisement",
+      "value": "couronne",
+      "label": "couronne",
+      "group": "accessoire"
+    },
+    {
+      "id": "deguisement-accessoire-lunettes",
+      "type": "deguisement",
+      "value": "lunettes",
+      "label": "lunettes",
+      "group": "accessoire"
+    },
+    {
+      "id": "deguisement-accessoire-casquette",
+      "type": "deguisement",
+      "value": "casquette",
+      "label": "casquette",
+      "group": "accessoire"
+    },
+    {
+      "id": "cuisine-farine",
+      "type": "cuisine",
+      "value": "farine",
+      "label": "farine",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-oeufs",
+      "type": "cuisine",
+      "value": "oeufs",
+      "label": "œufs",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-lait",
+      "type": "cuisine",
+      "value": "lait",
+      "label": "lait",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-sucre",
+      "type": "cuisine",
+      "value": "sucre",
+      "label": "sucre",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-beurre",
+      "type": "cuisine",
+      "value": "beurre",
+      "label": "beurre",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-chocolat",
+      "type": "cuisine",
+      "value": "chocolat",
+      "label": "chocolat",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-fruits",
+      "type": "cuisine",
+      "value": "fruits",
+      "label": "fruits de saison",
+      "group": "ingredient"
+    },
+    {
+      "id": "cuisine-four",
+      "type": "cuisine",
+      "value": "four",
+      "label": "four",
+      "group": "ustensile"
+    },
+    {
+      "id": "cuisine-casserole",
+      "type": "cuisine",
+      "value": "casserole",
+      "label": "casserole",
+      "group": "ustensile"
     }
   ]
 }

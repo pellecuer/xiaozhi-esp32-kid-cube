@@ -20,7 +20,7 @@ from .store import Child
 EVENING_FROM = 18  # hour from which Histoire tells a story instead of a joke
 DEFAULT_NAME = "Sam"
 
-FEMININE = {"girafe", "tortue", "abeille"}
+FEMININE = {"girafe", "grenouille", "abeille"}
 ELIDED = {"elephant", "ours", "abeille"}  # "l'éléphant"; "le hibou" keeps its article
 
 
