@@ -12,6 +12,8 @@
 #include <memory>
 #include <functional>
 #include <cstdint>
+#include <utility>
+#include <vector>
 #include <vector>
 
 #include "protocol.h"
@@ -109,6 +111,13 @@ public:
      * Sends MAIN_EVENT_STOP_LISTENING to be handled in Run()
      */
     void StopListening();
+
+    /**
+     * Send a device event (a button or a card) to the server without opening the microphone.
+     * From idle it opens the audio channel if needed and returns to idle; the server's TTS reply
+     * then moves the device to speaking and back. Ignored while listening. Safe from any task.
+     */
+    void SendDeviceEvent(std::string type, std::vector<std::pair<std::string, std::string>> fields);
 
     void Reboot();
     void WakeWordInvoke(const std::string& wake_word);

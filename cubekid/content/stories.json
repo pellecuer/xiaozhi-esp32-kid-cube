@@ -1,0 +1,60 @@
+{
+  "_comment": "Histoires et blagues originales de CubeKid. {prenom} et {doudou} viennent du profil saisi par le parent. Une histoire sensitive n'est racontée qu'après validation dans l'app parent. Les comptines (rhymes) sont traditionnelles, du domaine public.",
+  "stories": [
+    {
+      "id": "phare",
+      "title": "Le gardien du phare",
+      "sensitive": false,
+      "animal": null,
+      "text": "Ce soir-là, {prenom} reçut une lettre glissée sous la porte. Elle venait du gardien du phare, tout au bout de la jetée. La lumière du phare clignotait de travers, et les bateaux ne savaient plus où passer. {prenom} prit {doudou} sous le bras et suivit le chemin des rochers. En haut des cent marches, le gardien comptait ses ampoules sans s'en sortir. Il en avait trois rouges, quatre vertes et cinq blanches, mais il fallait les ranger pour que le phare dise : ici, c'est le port. {prenom} réfléchit, aligna les ampoules par couleur, puis les compta à voix haute. Le phare se remit à tourner, bien droit, et les bateaux rentrèrent un par un. Le gardien offrit un coquillage pour la peine. {doudou} décida que ce coquillage serait son oreiller pour la nuit."
+    },
+    {
+      "id": "jardin",
+      "title": "Le jardin qui poussait la nuit",
+      "sensitive": false,
+      "animal": null,
+      "text": "Dans le jardin {de_prenom}, il y avait une graine que personne n'avait plantée. Chaque nuit, elle grandissait d'une feuille. Le premier soir, une feuille. Le deuxième soir, deux feuilles. Le troisième soir, {doudou} compta quatre feuilles et se demanda si la plante savait vraiment compter. {prenom} posa une petite lampe à côté pour la surveiller. Vers minuit, la plante ouvrit une fleur ronde comme une lune et chuchota qu'elle avait juste besoin qu'on la regarde pousser. Depuis, {prenom} lui dit bonsoir avant de dormir, et chaque matin, il y a une feuille de plus."
+    },
+    {
+      "id": "animal",
+      "title": "Le voyage de l'animal",
+      "sensitive": false,
+      "animal": "any",
+      "text": "Il était une fois {un_animal} qui voulait voir la mer. {Il} n'avait ni carte ni boussole, seulement une idée fixe et un sac trop grand. En chemin, {il} croisa {prenom} et {doudou}, qui pique-niquaient au bord d'un champ. Ils lui expliquèrent que la mer se trouve toujours là où le vent sent le sel. Alors {l_animal} leva le nez, renifla à gauche, renifla à droite, et partit dans la bonne direction. Trois jours plus tard, une carte postale arriva, avec une empreinte de patte et une seule phrase : la mer est encore plus grande que mon sac."
+    },
+    {
+      "id": "robot",
+      "title": "Le robot qui avait le hoquet",
+      "sensitive": false,
+      "animal": null,
+      "text": "Le robot de la cuisine avait le hoquet. À chaque hic, il lançait une crêpe au plafond. {prenom} essaya de lui faire peur, mais un robot n'a peur de rien. {doudou} proposa de lui faire boire un verre d'eau la tête en bas, mais les robots détestent l'eau. Alors {prenom} eut une idée : compter à rebours depuis dix, très lentement. Dix, neuf, huit… Arrivé à zéro, le robot avait oublié son hoquet, et il restait une pile de crêpes pour tout le monde."
+    },
+    {
+      "id": "noir",
+      "title": "Le noir qui avait peur",
+      "sensitive": true,
+      "theme": "peur du noir",
+      "animal": null,
+      "text": "Le soir, quand la lumière s'éteint, le noir arrive dans la chambre {de_prenom}. Mais ce soir, le noir restait dans un coin, tout timide. {doudou} lui demanda ce qui n'allait pas. Le noir avoua qu'il avait peur des enfants, parce qu'ils fermaient les yeux très fort quand il arrivait. {prenom} rit doucement et expliqua qu'on ferme les yeux pour dormir, pas pour le chasser. Le noir se sentit mieux. Il s'installa comme une couverture douce sur la chambre, et veilla sur {prenom} et {doudou} jusqu'au matin."
+    }
+  ],
+  "jokes": [
+    "Pourquoi les poissons détestent l'ordinateur ? Parce qu'ils ont peur du filet.",
+    "Quel est le comble pour un crayon ? Avoir mauvaise mine.",
+    "Pourquoi la vache ferme les yeux pour traire ? Pour faire du lait concentré.",
+    "Que dit un escargot sur le dos d'une tortue ? Youpi, je fais du toboggan !",
+    "Quel animal a le plus de dents ? La petite souris, elle les collectionne toutes.",
+    "Pourquoi le livre de maths est triste ? Parce qu'il a trop de problèmes.",
+    "Que fait un chien sur la plage ? Il pose sa niche à l'ombre.",
+    "Comment appelle-t-on un chat tombé dans un pot de peinture le jour de Noël ? Un chat-peint de Noël.",
+    "Pourquoi les girafes ont un long cou ? Parce que leurs pieds sentent mauvais.",
+    "Quel est le sport préféré des insectes ? Le cricket."
+  ],
+  "rhymes": [
+    "Une comptine. Un, deux, trois, nous irons au bois. Quatre, cinq, six, cueillir des cerises. Sept, huit, neuf, dans mon panier neuf. Dix, onze, douze, elles seront toutes rouges.",
+    "Une comptine. Une souris verte, qui courait dans l'herbe. Je l'attrape par la queue, je la montre à ces messieurs. Ces messieurs me disent : trempez-la dans l'huile, trempez-la dans l'eau, ça fera un escargot tout chaud.",
+    "Une comptine. Pomme de reinette et pomme d'api, tapis, tapis rouge. Pomme de reinette et pomme d'api, tapis, tapis gris.",
+    "Une comptine. Petit escargot porte sur son dos sa maisonnette. Aussitôt qu'il pleut, il est tout heureux, il sort sa tête.",
+    "Une comptine pour choisir qui commence. Am stram gram, pic et pic et colégram, bour et bour et ratatam, am stram gram, pic dame !"
+  ]
+}

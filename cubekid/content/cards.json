@@ -1,0 +1,185 @@
+{
+  "_comment": "Les 30 cartes de la V1. Les UID NFC sont associés aux cartes dans l'app parent (table card_uid), pas ici.",
+  "cards": [
+    {
+      "id": "nombre-1",
+      "type": "nombre",
+      "value": 1,
+      "label": "1"
+    },
+    {
+      "id": "nombre-2",
+      "type": "nombre",
+      "value": 2,
+      "label": "2"
+    },
+    {
+      "id": "nombre-3",
+      "type": "nombre",
+      "value": 3,
+      "label": "3"
+    },
+    {
+      "id": "nombre-4",
+      "type": "nombre",
+      "value": 4,
+      "label": "4"
+    },
+    {
+      "id": "nombre-5",
+      "type": "nombre",
+      "value": 5,
+      "label": "5"
+    },
+    {
+      "id": "nombre-6",
+      "type": "nombre",
+      "value": 6,
+      "label": "6"
+    },
+    {
+      "id": "nombre-7",
+      "type": "nombre",
+      "value": 7,
+      "label": "7"
+    },
+    {
+      "id": "nombre-8",
+      "type": "nombre",
+      "value": 8,
+      "label": "8"
+    },
+    {
+      "id": "nombre-9",
+      "type": "nombre",
+      "value": 9,
+      "label": "9"
+    },
+    {
+      "id": "nombre-10",
+      "type": "nombre",
+      "value": 10,
+      "label": "10"
+    },
+    {
+      "id": "operation-plus",
+      "type": "operation",
+      "value": "+",
+      "label": "plus"
+    },
+    {
+      "id": "operation-moins",
+      "type": "operation",
+      "value": "-",
+      "label": "moins"
+    },
+    {
+      "id": "operation-fois",
+      "type": "operation",
+      "value": "x",
+      "label": "fois"
+    },
+    {
+      "id": "saison-printemps",
+      "type": "saison",
+      "value": "printemps",
+      "label": "printemps"
+    },
+    {
+      "id": "saison-ete",
+      "type": "saison",
+      "value": "ete",
+      "label": "été"
+    },
+    {
+      "id": "saison-automne",
+      "type": "saison",
+      "value": "automne",
+      "label": "automne"
+    },
+    {
+      "id": "saison-hiver",
+      "type": "saison",
+      "value": "hiver",
+      "label": "hiver"
+    },
+    {
+      "id": "animal-lion",
+      "type": "animal",
+      "value": "lion",
+      "label": "lion"
+    },
+    {
+      "id": "animal-elephant",
+      "type": "animal",
+      "value": "elephant",
+      "label": "éléphant"
+    },
+    {
+      "id": "animal-girafe",
+      "type": "animal",
+      "value": "girafe",
+      "label": "girafe"
+    },
+    {
+      "id": "animal-chat",
+      "type": "animal",
+      "value": "chat",
+      "label": "chat"
+    },
+    {
+      "id": "animal-chien",
+      "type": "animal",
+      "value": "chien",
+      "label": "chien"
+    },
+    {
+      "id": "animal-lapin",
+      "type": "animal",
+      "value": "lapin",
+      "label": "lapin"
+    },
+    {
+      "id": "animal-renard",
+      "type": "animal",
+      "value": "renard",
+      "label": "renard"
+    },
+    {
+      "id": "animal-hibou",
+      "type": "animal",
+      "value": "hibou",
+      "label": "hibou"
+    },
+    {
+      "id": "animal-tortue",
+      "type": "animal",
+      "value": "tortue",
+      "label": "tortue"
+    },
+    {
+      "id": "animal-poisson",
+      "type": "animal",
+      "value": "poisson",
+      "label": "poisson"
+    },
+    {
+      "id": "animal-cheval",
+      "type": "animal",
+      "value": "cheval",
+      "label": "cheval"
+    },
+    {
+      "id": "animal-ours",
+      "type": "animal",
+      "value": "ours",
+      "label": "ours"
+    },
+    {
+      "id": "animal-abeille",
+      "type": "animal",
+      "value": "abeille",
+      "label": "abeille"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>CubeKid · Espace parent</h1>
+<p class="sub">Première visite : choisis un code parent. Il protège ces réglages.</p>
+{% if error %}<p class="msg error">{{ error }}</p>{% endif %}
+<section>
+  <form method="post" action="/parent/setup">
+    <label for="pin">Code parent (4 à 8 chiffres)</label>
+    <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" required>
+    <label for="pin2">Le même code, encore une fois</label>
+    <input id="pin2" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required>
+    <div><button>Enregistrer</button></div>
+  </form>
+</section>
+{% endblock %}

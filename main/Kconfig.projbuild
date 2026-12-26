@@ -370,6 +370,9 @@ choice BOARD_TYPE
     config BOARD_TYPE_M5STACK_CORE_S3
         bool "M5Stack CoreS3"
         depends on IDF_TARGET_ESP32S3
+    config BOARD_TYPE_M5STACK_CUBEKID
+        bool "M5Stack CubeKid (CoreS3 play companion for children, no camera)"
+        depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_STACKCHAN
         bool "M5Stack StackChan (CoreS3 + Feetech SCS servo neck)"
         depends on IDF_TARGET_ESP32S3

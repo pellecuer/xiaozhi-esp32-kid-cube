@@ -5,6 +5,7 @@
 #include <chrono>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct AudioStreamPacket {
@@ -71,6 +72,10 @@ public:
     virtual void SendStopListening();
     virtual void SendAbortSpeaking(AbortReason reason);
     virtual void SendMcpMessage(const std::string& message);
+    // Sends {"session_id":..., "type": type, <fields>} as text. Opens no microphone: boards use it
+    // for physical inputs (buttons, cards) that the server handles without speech.
+    virtual void SendDeviceEvent(const std::string& type,
+                                 const std::vector<std::pair<std::string, std::string>>& fields);
 
 protected:
     std::function<void(const cJSON* root)> on_incoming_json_;

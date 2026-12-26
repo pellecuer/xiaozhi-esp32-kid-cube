@@ -32,13 +32,15 @@ Si une demande les contredit, signale-le avant d'écrire le code.
    entourage, peurs). Rien n'est déduit de ce que dit l'enfant : pas de module mémoire, pas d'extraction
    d'informations depuis les transcriptions.
 4. **Micro actif seulement pendant l'appui sur le bouton « Parle ».** Pas de mot d'éveil, pas d'écoute
-   permanente, pas de mode « realtime ». La caméra n'est pas utilisée.
+   permanente, pas de mode « realtime ». La caméra ne sert qu'au jeu du caméléon (couleur de l'objet montré) :
+   allumée seulement pendant ce jeu, image analysée dans la boîte puis effacée, rien n'est envoyé.
 5. **Aucune donnée de l'enfant vers un serveur tiers par défaut.** La boîte ne parle qu'au serveur de la
    maison, jamais au serveur public XiaoZhi (`api.tenclass.net`). Aucun audio conservé, transcriptions
    effacées après la réponse. Le fournisseur d'IA cloud doit s'engager à ne pas entraîner sur les données.
 6. **Pas de look « bébé »** : visuels sobres, voix naturelle, ton d'égal à égal avec une enfant de 8 ans.
 7. **Manipulation d'abord** : boutons, cartes NFC et papier sont l'interface principale ; la voix est un bonus.
-   L'écran n'affiche qu'une émotion (6 au total) et le prénom.
+   L'écran n'affiche qu'une émotion (6 au total) et le prénom, plus le dessin d'une carte NFC
+   pendant 2 secondes quand elle est posée (cartes magiques, choix du parent le 19 décembre).
 8. **Sécurité** : volume plafonné, impressions limitées par jour et par plage horaire (réglables par le parent),
    histoires sensibles (peur, deuil, séparation) validées par le parent avant d'être racontées,
    chansons originales ou du domaine public uniquement.
@@ -50,7 +52,13 @@ Si une demande les contredit, signale-le avant d'écrire le code.
 - Une seule matière : les **maths en 3 niveaux** (CP, CE1, CE2).
 - Impression de PDF A4 sur l'imprimante Wi-Fi de la maison.
 - App parent : profil enfant, niveau, cartes, quotas.
-- Hors V1 : caméra, dessin → BD, musique générée, mode copains, autres matières.
+- Fin de parcours (étapes 11 à 30 du plan) : le caméléon (caméra), la boîte qu'on secoue, la bille qui roule, le ciel magique,
+  la peinture lumineuse, le perroquet rigolo, la boussole au trésor, le souffle magique, la batterie, l'aquarium, la toupie,
+  les couleurs en écho, le feu d'artifice, la marchande (à retravailler), le nombre mystère,
+  un indicateur de batterie discret (étape 26), le kaléidoscope musical (étape 27),
+  le piano lumineux (étape 28), le dessin magique et le jeu Calculer (étape 29)
+  et les cartes « Appeler papa » et « J'ai besoin de toi » par SMS (étape 30).
+- Hors V1 : autre usage de la caméra, dessin → BD, musique générée, mode copains, autres matières.
 
 Si une tâche sort de ce périmètre, dis-le et propose de la noter pour « plus tard » plutôt que de la coder.
 
