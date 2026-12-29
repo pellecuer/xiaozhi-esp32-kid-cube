@@ -403,13 +403,13 @@ function per_pt(s, o = 0) = let(R = R_OUT, a = PI * (R + o) / 2, l1 = W - 2 * R,
     s < e[5] ? let(t = 90 + (s - e[4]) / a * 90) [R + (R + o) * cos(t), D - R + (R + o) * sin(t), t] :
     s < e[6] ? [-o, D - R - (s - e[5]), 180] :
     let(t = 180 + (s - e[6]) / a * 90) [R + (R + o) * cos(t), R + (R + o) * sin(t), t];
-module sleeve_striae(o = SLV_W) {
+module sleeve_striae(o = SLV_W, z0 = STRIA[3]) {
     n = floor(per_len(o) / STRIA[0]);
     for (k = [0 : n - 1]) let(q = per_pt((k + 0.5) * per_len(o) / n, o))
         if (q[1] > 0.5 - o && !((q[0] < 1 - o || q[0] > W - 1 + o) && q[1] > POCKET_Y[0] - 2 && q[1] < POCKET_Y[1] + 2))
             translate([q[0] + cos(q[2]) * (STRIA[1] / 2 - STRIA[2]), q[1] + sin(q[2]) * (STRIA[1] / 2 - STRIA[2]), 0])
                 difference() {
-                    hull() for (z = [STRIA[3] + STRIA[1] / 2, STRIA[4] - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
+                    hull() for (z = [z0 + STRIA[1] / 2, STRIA[4] - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
                     trap_zone();
                 }
 }
@@ -666,18 +666,31 @@ module bumper() {
 // TPU souple (85A de préférence) enfilé sur le socle, coins renforcés, lèvre sous le fond.
 // Remplace le pare-chocs. Le liseré et le capot restent dégagés.
 SLV_T = 2; SLV_W = 3; SLV_LIP = 7;   // fond 2 mm, paroi 3 mm (stries de 0,9 mm) ; W + 6 = 179 mm : tient sur un plateau de 180
-module sleeve() {
+// long = true : housse longue qui descend aussi sur le socle-tiroir (lèvre sous le socle-tiroir),
+// ouverte devant le tiroir et sa prise, avec une fenêtre sur chaque pince et sur chaque passant de sangle
+module sleeve(long = false) {
+    z0 = long ? -PL_H : 0;
     difference() {
-        translate([0, 0, -SLV_T]) linear_extrude(TRAY_H + SLV_T) offset(SLV_W) outline();
-        linear_extrude(TRAY_H + 1) offset(0.2) outline();
-        translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
+        translate([0, 0, z0 - SLV_T]) linear_extrude(TRAY_H - z0 + SLV_T) offset(SLV_W) outline();
+        translate([0, 0, z0]) linear_extrude(TRAY_H - z0 + 1) offset(0.2) outline();
+        translate([0, 0, z0 - SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
         side_grips(0);
         // frise de thème
         translate([PLATE[0] - 2, -10, PLATE[2] - 2]) cube([PLATE[1] - PLATE[0] + 4, 14, TRAY_H]);
-        sleeve_striae();
+        sleeve_striae(z0 = long ? z0 + 3 : STRIA[3]);
         grip_pockets();
         // fenêtre du cache de la trappe : les 2 vis restent accessibles
         translate([TRAP[0], D + 10, TRAP[5]]) rotate([90, 0, 0]) linear_extrude(12) rrect_c(TRAP[3] + 1, TRAP[4] + 1, 3.5);
+        if (long) translate([0, 0, -PL_H]) {
+            // façade du tiroir et prise
+            translate([-SLV_W - 1, -SLV_W - 1, PL_FLOOR]) cube([W + 2 * SLV_W + 2, DR_FRONT + 1.5 + SLV_W + 1, PL_H - PL_FLOOR - PL_TOP]);
+            dr_pull(0.5);
+            // pinces : visibles et accessibles pour déclipser
+            for (sx = [0, 1]) mirror_x(sx) translate([-SLV_W - 1, CLIP[0] - CLIP[1] / 2 - 1, PL_H - CLIP[2] - 5])
+                cube([SLV_W + 3.5, CLIP[1] + 2, CLIP[2] + CLIP[3] + 6]);
+            // entrées des sangles
+            for (sx = [0, 1]) mirror_x(sx) translate([-SLV_W - 1, (STRAP[0] + STRAP[1]) / 2 - STRAP[2] / 2 - 0.5, 7.5]) cube([SLV_W + 2, STRAP[2] + 1, 5]);
+        }
     }
 }
 
@@ -894,6 +907,8 @@ else if (part == "facade") rotate([-TILT, 0, 0]) translate([0, -SH, -ZS]) facade
 else if (part == "diffuser") translate([0, 0, -TRAY_H]) diffuser();
 else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
+else if (part == "housse_tiroir") translate([0, 0, PL_H + SLV_T]) sleeve(true);
+else if (part == "housse_tiroir_asm") sleeve(true);
 else if (part == "socle_tiroir") plinth();
 else if (part == "nid_doublure") translate([0, 0, -(ZT - NEST[4] + 0.2)]) nest_liner();
 else if (part == "nest_liner_asm") nest_liner();
