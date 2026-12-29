@@ -212,6 +212,7 @@ module socle() {
             for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = Z_CAP);
             hub_cradle(HUB_POS, HUB_DIM, false);
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
+            trap_bosses();
             intersection() { side_grips(2.5, 10); translate([0, 0, FLOOR - 0.01]) linear_extrude(TRAY_H) outline(0.5); }
         }
         for (p = POSTS) translate([p[0], p[1], -1]) {
@@ -224,6 +225,7 @@ module socle() {
         plate_pocket(0);
         groove_cuts();
         side_grips(0);
+        trap_cut();
     }
 }
 module led_shelf_and_rail() {
@@ -293,6 +295,7 @@ module capot() {
         card_zone();
         spk_grille();
         back_vents();
+        sticker_frame();
         // trait gravé sous la poignée : « on porte ici »
         translate([(GRIP[0] + GRIP[1]) / 2, D - 0.6, GRIP[2] - 6]) rotate([-90, 0, 0]) linear_extrude(1) slot2d(40, 2);
     }
@@ -378,8 +381,71 @@ module spk_ring() {
     translate([W - WALL + 0.01, SPK_POS[0], SPK_POS[1]]) rotate([0, -90, 0])
         difference() { cylinder(d = SPK_D + 0.6 + 2.4, h = 2); translate([0, 0, -1]) cylinder(d = SPK_D + 0.6, h = 4); }
 }
-module back_vents() {   // derrière le module
-    for (z = [66 : 6 : 108]) translate([42, D + 1, z]) rotate([90, 0, 0]) linear_extrude(WALL + 2) slot2d(40, 2.4);
+module back_vents() {   // derrière le module : nid d'abeille de trous de 2,5 mm (un doigt n'y passe pas)
+    translate([0, D + 1, 0]) rotate([90, 0, 0]) linear_extrude(WALL + 2) intersection() {
+        translate([40, 56]) rrect(GRIP[0] - 4 - 40, 54, 9);   // à gauche du creux de la poignée (x < 72)
+        for (i = [0 : 10], j = [0 : 17]) translate([38 + i * 3.6 + (j % 2) * 1.8, 54 + j * 3.4]) circle(d = 2.5, $fn = 16);
+    }
+}
+/* ---------- Décor : stries du socle, galets des prises, cadre à autocollants ---------- */
+STRIA = [4, 2.6, 0.9, 4, TRAY_H - 3];    // pas, largeur, creux, z bas, z haut (sur la coque souple)
+POCKET_Y = [SIDE_GRIP[0] - 9, SIDE_GRIP[1] + 9];   // galet lisse autour de chaque prise latérale
+DECO_D = 0.8;                                      // creux des galets et du cadre
+STICK = [92, 152, 58, 86, 7];                      // cadre à autocollants au dos : x0, x1, z0, z1, rayon
+function per_len(o = 0) = 2 * (W - 2 * R_OUT) + 2 * (D - 2 * R_OUT) + 2 * PI * (R_OUT + o);
+function per_pt(s, o = 0) = let(R = R_OUT, a = PI * (R + o) / 2, l1 = W - 2 * R, l2 = D - 2 * R,
+        e = [l1, l1 + a, l1 + a + l2, l1 + 2 * a + l2, 2 * l1 + 2 * a + l2, 2 * l1 + 3 * a + l2, 2 * l1 + 3 * a + 2 * l2])
+    s < e[0] ? [R + s, -o, -90] :
+    s < e[1] ? let(t = -90 + (s - e[0]) / a * 90) [W - R + (R + o) * cos(t), R + (R + o) * sin(t), t] :
+    s < e[2] ? [W + o, R + s - e[1], 0] :
+    s < e[3] ? let(t = (s - e[2]) / a * 90) [W - R + (R + o) * cos(t), D - R + (R + o) * sin(t), t] :
+    s < e[4] ? [W - R - (s - e[3]), D + o, 90] :
+    s < e[5] ? let(t = 90 + (s - e[4]) / a * 90) [R + (R + o) * cos(t), D - R + (R + o) * sin(t), t] :
+    s < e[6] ? [-o, D - R - (s - e[5]), 180] :
+    let(t = 180 + (s - e[6]) / a * 90) [R + (R + o) * cos(t), R + (R + o) * sin(t), t];
+module sleeve_striae(o = SLV_W) {
+    n = floor(per_len(o) / STRIA[0]);
+    for (k = [0 : n - 1]) let(q = per_pt((k + 0.5) * per_len(o) / n, o))
+        if (q[1] > 0.5 - o && !((q[0] < 1 - o || q[0] > W - 1 + o) && q[1] > POCKET_Y[0] - 2 && q[1] < POCKET_Y[1] + 2))
+            translate([q[0] + cos(q[2]) * (STRIA[1] / 2 - STRIA[2]), q[1] + sin(q[2]) * (STRIA[1] / 2 - STRIA[2]), 0])
+                difference() {
+                    hull() for (z = [STRIA[3] + STRIA[1] / 2, STRIA[4] - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
+                    trap_zone();
+                }
+}
+module grip_pockets(o = SLV_W) {
+    for (x = [-o - 1, W + o - DECO_D]) translate([x, 0, 0]) rotate([90, 0, 90]) linear_extrude(DECO_D + 1)
+        translate([POCKET_Y[0], 4]) rrect(POCKET_Y[1] - POCKET_Y[0], TRAY_H - 4 - 4, 10);
+}
+module sticker_frame() {   // trait gravé de 1,2 mm autour de la zone à décorer (la face du dos est sur le plateau)
+    translate([0, D + 1, 0]) rotate([90, 0, 0]) linear_extrude(0.9 + 1)
+        translate([STICK[0], STICK[2]]) difference() {
+            rrect(STICK[1] - STICK[0], STICK[3] - STICK[2], STICK[4]);
+            translate([1.2, 1.2]) rrect(STICK[1] - STICK[0] - 2.4, STICK[3] - STICK[2] - 2.4, STICK[4] - 1.2);
+        }
+}
+/* ---------- Trappe du dos : un capteur Grove plus tard, sans réimprimer la boîte ---------- */
+TRAP = [W / 2, 30, 16, 56, 22, 24, 22];   // x centre, ouverture l x h, cache l x h, z centre, écart des vis
+TRAP_T = 2;                                 // épaisseur du cache, logé dans une feuillure
+module trap_cut() {
+    translate([TRAP[0], D + 1, TRAP[5]]) rotate([90, 0, 0]) {
+        linear_extrude(1 + TRAP_T) rrect_c(TRAP[3] + 0.4, TRAP[4] + 0.4, 3);
+        linear_extrude(WALL + 3) rrect_c(TRAP[1], TRAP[2], 2);
+    }
+    for (sx = [-1, 1]) translate([TRAP[0] + sx * TRAP[6], D - WALL - 7, TRAP[5]]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 10, $fn = 24);   // vis M3 x 8 autotaraudeuses
+}
+module trap_bosses() {
+    for (sx = [-1, 1]) translate([TRAP[0] + sx * TRAP[6], D - WALL - 7, TRAP[5]]) rotate([-90, 0, 0]) cylinder(d = 7, h = 7.5, $fn = 32);
+}
+module trap_zone(g = 0) {   // zone lisse, sans stries
+    translate([TRAP[0] - TRAP[3] / 2 - 3 - g, D - 5, TRAP[5] - TRAP[4] / 2 - 3 - g]) cube([TRAP[3] + 6 + 2 * g, 15, TRAP[4] + 6 + 2 * g]);
+}
+module trap_cover(grove = false) {   // à plat sur le plateau, face extérieure dessous
+    difference() {
+        linear_extrude(TRAP_T) rrect_c(TRAP[3], TRAP[4], 3);
+        for (sx = [-1, 1]) translate([sx * TRAP[6], 0, -1]) { cylinder(d = 3.4, h = 5, $fn = 24); cylinder(d1 = 6.6, d2 = 3.4, h = 1 + 1.6, $fn = 24); }
+        if (grove) translate([0, -TRAP[2] / 2 + 2.5, -1]) linear_extrude(5) rrect_c(9, 5, 1.5);   // passage d'un câble Grove
+    }
 }
 // Nervures en croix sous la tablette : elles passent entre les écrous des boutons
 // (1 mm de jeu de chaque côté) et la raidissent quand on tape fort.
@@ -599,22 +665,19 @@ module bumper() {
 /* ================= Coque souple (option) ================= */
 // TPU souple (85A de préférence) enfilé sur le socle, coins renforcés, lèvre sous le fond.
 // Remplace le pare-chocs. Le liseré et le capot restent dégagés.
-SLV_T = 2; SLV_CORNER = 3; SLV_LIP = 7;   // W + 6 = 179 mm : tient sur un plateau de 180
+SLV_T = 2; SLV_W = 3; SLV_LIP = 7;   // fond 2 mm, paroi 3 mm (stries de 0,9 mm) ; W + 6 = 179 mm : tient sur un plateau de 180
 module sleeve() {
     difference() {
-        union() {
-            translate([0, 0, -SLV_T]) linear_extrude(TRAY_H + SLV_T) offset(SLV_T) outline();
-            for (c = [[R_OUT, R_OUT, -1, -1], [W - R_OUT, R_OUT, 1, -1], [R_OUT, D - R_OUT, -1, 1], [W - R_OUT, D - R_OUT, 1, 1]])
-                translate([c[0], c[1], -SLV_T]) intersection() {
-                    cylinder(r = R_OUT + SLV_CORNER, h = TRAY_H + SLV_T, $fn = 96);
-                    translate([c[2] < 0 ? -50 : 0, c[3] < 0 ? -50 : 0, 0]) cube([50, 50, TRAY_H + SLV_T]);
-                }
-        }
+        translate([0, 0, -SLV_T]) linear_extrude(TRAY_H + SLV_T) offset(SLV_W) outline();
         linear_extrude(TRAY_H + 1) offset(0.2) outline();
         translate([0, 0, -SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
         side_grips(0);
-        // frise de thème, tiroir du Pi
+        // frise de thème
         translate([PLATE[0] - 2, -10, PLATE[2] - 2]) cube([PLATE[1] - PLATE[0] + 4, 14, TRAY_H]);
+        sleeve_striae();
+        grip_pockets();
+        // fenêtre du cache de la trappe : les 2 vis restent accessibles
+        translate([TRAP[0], D + 10, TRAP[5]]) rotate([90, 0, 0]) linear_extrude(12) rrect_c(TRAP[3] + 1, TRAP[4] + 1, 3.5);
     }
 }
 
@@ -834,6 +897,9 @@ else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "socle_tiroir") plinth();
 else if (part == "nid_doublure") translate([0, 0, -(ZT - NEST[4] + 0.2)]) nest_liner();
 else if (part == "nest_liner_asm") nest_liner();
+else if (part == "trappe") trap_cover(false);
+else if (part == "trappe_grove") trap_cover(true);
+else if (part == "trappe_asm") translate([TRAP[0], D, TRAP[5]]) rotate([90, 0, 0]) trap_cover(false);
 else if (part == "tiroir") translate([0, 0, -DR_Z[0]]) drawer();
 else if (part == "clamp") rotate([90, 0, 0]) translate([0, -(MOD_BACK + FOAM), 0]) clamp();
 else if (part == "plunger") rotate([0, -90, 0]) translate([1, -PWR_C[0], -PWR_C[1]]) plunger();
