@@ -226,8 +226,11 @@ module socle() {
         groove_cuts();
         side_grips(0);
         trap_cut();
-        snap_groove();
-        snap_groove(SNAP_Z2);
+        if (SNAP_ON) { snap_groove(); snap_groove(SNAP_Z2); }
+        // décor : stries et galets lisses autour des prises ; fentes des bumps
+        difference() { sleeve_striae(o = 0, z0 = STRIA_SOCLE[0], z1 = STRIA_SOCLE[1]); bump_zones(); }
+        grip_pockets(o = 0);
+        for (b = BUMPS) bump_tf(b) bump_slot();
     }
 }
 module led_shelf_and_rail() {
@@ -405,13 +408,13 @@ function per_pt(s, o = 0) = let(R = R_OUT, a = PI * (R + o) / 2, l1 = W - 2 * R,
     s < e[5] ? let(t = 90 + (s - e[4]) / a * 90) [R + (R + o) * cos(t), D - R + (R + o) * sin(t), t] :
     s < e[6] ? [-o, D - R - (s - e[5]), 180] :
     let(t = 180 + (s - e[6]) / a * 90) [R + (R + o) * cos(t), R + (R + o) * sin(t), t];
-module sleeve_striae(o = SLV_W, z0 = STRIA[3]) {
+module sleeve_striae(o = SLV_W, z0 = STRIA[3], z1 = STRIA[4]) {
     n = floor(per_len(o) / STRIA[0]);
     for (k = [0 : n - 1]) let(q = per_pt((k + 0.5) * per_len(o) / n, o))
         if (q[1] > 0.5 - o && !((q[0] < 1 - o || q[0] > W - 1 + o) && q[1] > POCKET_Y[0] - 2 && q[1] < POCKET_Y[1] + 2))
             translate([q[0] + cos(q[2]) * (STRIA[1] / 2 - STRIA[2]), q[1] + sin(q[2]) * (STRIA[1] / 2 - STRIA[2]), 0])
                 difference() {
-                    hull() for (z = [z0 + STRIA[1] / 2, STRIA[4] - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
+                    hull() for (z = [z0 + STRIA[1] / 2, z1 - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
                     trap_zone();
                 }
 }
@@ -671,6 +674,32 @@ SLV_T = 2; SLV_W = 3; SLV_LIP = 7; SLV_WIN = [10, 36];   // fond 2 mm, paroi 3 m
 // fond 2 mm, paroi 3 mm (stries de 0,9 mm) ; W + 6 = 179 mm : tient sur un plateau de 180
 // Maintien de la housse : un bourrelet intérieur en haut de la housse s'enclenche dans une rainure
 // faite tout autour du socle, juste sous le liseré (sauf devant la frise). La lèvre tient le bas.
+SNAP_ON = false;             // housse abandonnée (29 décembre) : pas de rainures sur le socle
+STRIA_SOCLE = [10, 36];      // stries du socle : au-dessus du pare-chocs, sous le liseré
+/* ---------- Bumps : 4 tampons TPU clipsés dans le socle, près des coins ---------- */
+// Chaque tampon passe par une fente de la paroi : sa tige fendue en flèche s'écarte derrière la paroi
+// (posé de l'extérieur, d'un coup de pouce ; on ne peut l'enlever qu'en pinçant la flèche de l'intérieur).
+BUMP = [16, 22, 2.5, 22];          // largeur, hauteur, saillie, z du centre
+BUMP_SLOT = [4.2, 12.4];           // fente dans la paroi (largeur, hauteur)
+BUMPS = [[0, 30, 180], [W, 30, 0], [34, D, 90], [W - 36, D, 90]];   // x, y sur la paroi, direction de la normale
+module bump_tf(b) { translate([b[0], b[1], BUMP[3]]) rotate(b[2]) translate([0.05, 0, 0]) children(); }   // x local = vers l'extérieur
+module bump_slot() { translate([-WALL - 1, -BUMP_SLOT[0] / 2, -BUMP_SLOT[1] / 2]) cube([WALL + 2, BUMP_SLOT[0], BUMP_SLOT[1]]); }
+module bump_zones() { for (b = BUMPS) bump_tf(b) translate([-5, -BUMP[0] / 2 - 3, -BUMP[1] / 2 - 3]) cube([10, BUMP[0] + 6, BUMP[1] + 6]); }
+module bump() {   // repère local : face de la paroi en x = 0, extérieur vers +x
+    hull() {
+        translate([0, 0, 0]) cube([0.01, BUMP[0], BUMP[1]], center = true);
+        translate([BUMP[2], 0, 0]) cube([0.01, BUMP[0] - 4, BUMP[1] - 4], center = true);   // flancs à 39° : imprimable face extérieure sur le plateau
+    }
+    difference() {
+        union() {
+            translate([-WALL - 0.25, -(BUMP_SLOT[0] - 0.3) / 2, -(BUMP_SLOT[1] - 0.4) / 2]) cube([WALL + 0.26, BUMP_SLOT[0] - 0.3, BUMP_SLOT[1] - 0.4]);
+            // flèche : dos plat contre la face intérieure, pointe à 4 mm
+            translate([0, 0, -(BUMP_SLOT[1] - 0.4) / 2]) linear_extrude(BUMP_SLOT[1] - 0.4)
+                polygon([[-WALL - 0.2, -3.4], [-WALL - 0.2, 3.4], [-WALL - 4, 1], [-WALL - 4, -1]]);
+        }
+        translate([-WALL - 5, -0.5, -10]) cube([WALL + 4, 1, 20]);   // fente : les deux moitiés se pincent pour passer
+    }
+}
 SNAP_Z = 37.3;               // milieu de la rainure du haut
 SNAP_Z2 = 10.5;              // rainure du bas (housse du socle-tiroir, sans lèvre)
 SNAP = [0.8, 1.0, 2.2];      // saillie du bourrelet, hauteur du bourrelet, hauteur de la rainure
@@ -703,8 +732,7 @@ module sleeve(long = false, nolip = false) {
                 translate([0, 0, zb]) linear_extrude(TRAY_H - zb) offset(SLV_W) outline();
                 translate([0, 0, z0 - (nolip ? 1 : 0)]) linear_extrude(TRAY_H - z0 + 2) offset(0.2) outline();
             }
-            snap_bead();
-            if (nolip) snap_bead(SNAP_Z2);
+            if (SNAP_ON) { snap_bead(); if (nolip) snap_bead(SNAP_Z2); }
         }
         if (!nolip) translate([0, 0, z0 - SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
         // fenêtres des pinces du socle-tiroir (on appuie dessus pour déclipser)
@@ -954,6 +982,8 @@ else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "housse_tiroir") translate([0, 0, PL_H + SLV_T]) sleeve(true);
 else if (part == "housse_tiroir_asm") sleeve(true);
 else if (part == "housse_socle") sleeve(false, true);
+else if (part == "bump") translate([0, 0, BUMP[2]]) rotate([0, 90, 0]) bump();
+else if (part == "bumps_asm") for (b = BUMPS) bump_tf(b) bump();
 else if (part == "housse_socle_asm") sleeve(false, true);
 else if (part == "essai_socle_bord") translate([0, 0, -26]) intersection() { socle(); translate([-5, D - 60, 26]) cube([55, 70, 15]); }
 else if (part == "essai_housse_bord") translate([0, 0, -26]) intersection() { sleeve(); translate([-5, D - 60, 26]) cube([55, 70, 15]); }
