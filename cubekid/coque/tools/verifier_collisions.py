@@ -17,7 +17,7 @@ import trimesh
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAD = os.path.join(HERE, "cubekid_coque.scad")
 PARTS = ["socle", "capot_asm", "diffuser_asm", "theme_plate_asm", "bumper_asm", "sleeve_asm", "clamp_asm",
-         "plunger_asm", "pwr_clip_asm", "facade_asm", "nest_liner_asm", "trappe_asm", "bumps_asm", "plinth_asm", "drawer_asm", "units_ref"]
+         "plunger_asm", "pwr_clip_asm", "facade_asm", "nest_liner_asm", "trappe_asm", "plinth_asm", "drawer_asm", "units_ref"]
 
 # doivent suivre cubekid_coque.scad
 WALL, YF, MXC, MZC = 3.0, 11.2, 44.0, 33.0
@@ -87,7 +87,7 @@ for i, n1 in enumerate(names):
     for n2 in names[i + 1:]:
         if {n1, n2} == {"bumper_asm", "sleeve_asm"}:   # deux variantes, l'une ou l'autre
             continue
-        if {n1, n2} == {"sleeve_asm", "bumps_asm"}:   # deux options qui s'excluent
+        if {n1, n2} == {"sleeve_asm"}:   # deux options qui s'excluent
             continue
         if {n1, n2} & {"plinth_asm", "drawer_asm"} and {n1, n2} & {"bumper_asm", "sleeve_asm"}:
             continue   # avec le socle-tiroir, le pare-chocs passe dessous et la coque souple ne sert pas
