@@ -212,7 +212,7 @@ module socle() {
             for (p = POSTS) translate([p[0], p[1], 0]) cylinder(r = 5.5, h = Z_CAP);
             hub_cradle(HUB_POS, HUB_DIM, false);
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
-            trap_bosses();
+            if (TRAP_ON) trap_bosses();
             intersection() { side_grips(2.5, 10); translate([0, 0, FLOOR - 0.01]) linear_extrude(TRAY_H) outline(0.5); }
         }
         for (p = POSTS) translate([p[0], p[1], -1]) {
@@ -225,7 +225,7 @@ module socle() {
         plate_pocket(0);
         groove_cuts();
         side_grips(0);
-        trap_cut();
+        if (TRAP_ON) trap_cut();
         if (SNAP_ON) { snap_groove(); snap_groove(SNAP_Z2); }
         // décor : stries et galets lisses autour des prises ; fentes des bumps
         difference() { sleeve_striae(o = 0, z0 = STRIA_SOCLE[0], z1 = STRIA_SOCLE[1]); bump_zones(); }
@@ -415,7 +415,7 @@ module sleeve_striae(o = SLV_W, z0 = STRIA[3], z1 = STRIA[4]) {
             translate([q[0] + cos(q[2]) * (STRIA[1] / 2 - STRIA[2]), q[1] + sin(q[2]) * (STRIA[1] / 2 - STRIA[2]), 0])
                 difference() {
                     hull() for (z = [z0 + STRIA[1] / 2, z1 - STRIA[1] / 2]) translate([0, 0, z]) sphere(d = STRIA[1], $fn = 16);
-                    trap_zone();
+                    if (TRAP_ON) trap_zone();
                 }
 }
 module grip_pockets(o = SLV_W) {
@@ -430,6 +430,7 @@ module sticker_frame() {   // trait gravé de 1,2 mm autour de la zone à décor
         }
 }
 /* ---------- Trappe du dos : un capteur Grove plus tard, sans réimprimer la boîte ---------- */
+TRAP_ON = false;   // trappe du dos abandonnée le 29 décembre (la boîte s'ouvre par les 4 vis du dessous)
 TRAP = [W / 2, 30, 16, 56, 22, 24, 22];   // x centre, ouverture l x h, cache l x h, z centre, écart des vis
 TRAP_T = 2;                                 // épaisseur du cache, logé dans une feuillure
 module trap_cut() {
