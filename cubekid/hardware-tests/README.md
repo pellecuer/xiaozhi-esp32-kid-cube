@@ -55,6 +55,7 @@ si le câblage marche, en une soirée.
 | [`piano_lumineux/`](piano_lumineux/piano_lumineux.ino) | Le piano lumineux : 8 touches à l'écran (do à do), une couleur et un nom par note, la bande LED s'allume dans la couleur jouée ; mode « chanson lumineuse » (Au clair de la lune, Ah ! vous dirai-je, maman, Frère Jacques, Ode à la joie, Jingle Bells, Berceuse de Brahms : domaine public) où la note suivante brille, au rythme de l'enfant, sans score |
 | [`dessin_magique/`](dessin_magique/dessin_magique.ino) | Le dessin magique, sans IA : l'enfant dessine ce qu'elle veut sur tout l'écran, puis touche une image et son propre dessin s'anime (il bat comme un cœur, nage, tourne ou scintille), LEDs assorties ; rien n'est deviné |
 | [`calculer/`](calculer/calculer.ino) | Calculer, sans IA : la boîte affiche « 3 + 4 = ? » selon le niveau CP, CE1 ou CE2 ; l'enfant tape sa réponse sur un pavé de grosses touches ; vert et mélodie si c'est juste, sinon lueur orange et ronds pour recompter, sans note ; elle ne donne jamais le résultat |
+| [`regard_vivant/`](regard_vivant/regard_vivant.ino) | Donner vie à la boîte : des yeux qui regardent la carte, les boutons ou l'enfant, clignent et s'endorment ; la bande LED respire et suit les sons de la boîte ; trois petits sons (surprise, réflexion, « c'est parti »). Sans caméra, micro ni Wi-Fi. Voir la section 6 |
 | [`boite_a_jeux/`](boite_a_jeux/boite_a_jeux.ino) | La boîte à jeux : les 14 jeux gardés au tri du 20 décembre (les jeux « À supprimer » restent dans leurs dossiers, hors du menu), plus « Appeler papa » et « Messages » (Wi-Fi et PC), derrière un menu en cartes : une grande carte par jeu sur tout l'écran, avec une vignette dessinée pour les enfants qui ne lisent pas encore ; garder le doigt sur la carte pour jouer (un anneau se remplit), toucher deux fois vite pour le jeu suivant (la page tourne en 3D). Dans un jeu, toucher la maison en haut à gauche ouvre une question plein écran : « Jeu suivant » (double flèche, revient au menu sur la carte du jeu d'après) ou « Reprendre » (simple flèche) ; sans réponse en 6 s, le jeu reprend. Retour au menu : appui court sur le bouton d'allumage. Les jeux sont copiés par `generer.py` depuis leurs dossiers ; à compiler avec `--board-options PartitionScheme=custom` (le `partitions.csv` du dossier : 6 Mo pour le programme, réglages gardés). Le plus simple : `cubekid/demo.sh`, qui charge la démo choisie dans une liste |
 
 ## 1. Ce qu'il faut acheter
@@ -168,3 +169,44 @@ Ces sketchs ont seulement été vérifiés à la syntaxe, sans carte branchée. 
   ISO 14443-3 du MFRC522, mais n'a pas encore tourné sur le WS1850S) ;
 - la distance de lecture à travers l'épaisseur prévue pour la coque ;
 - l'alimentation 5 V des ports sur batterie seule, câble USB débranché.
+
+## 6. Le regard vivant (`regard_vivant/`)
+
+L'essai marche avec la CoreS3 seule. Il utilise aussi la bande LED (port B), le lecteur RFID2 et le PbHub (port A)
+s'ils sont branchés au démarrage. Sans eux, on touche l'écran :
+
+| Ce qui se passe | Les yeux | Sans la pièce, toucher |
+|---|---|---|
+| Une carte est posée sur le lecteur | à droite, vers la carte | le bord droit |
+| Histoire, Jeu ou Créer | vers le bas, puis la boîte réfléchit | le bord bas |
+| Parle est tenu | droit devant, pupilles plus grandes | le milieu, en gardant le doigt |
+| Une courte chanson (pour essayer la stéréo) | sourient et se balancent | le bord haut |
+
+Après 20 secondes sans rien, les yeux se ferment et la bande s'éteint. « Parle » n'ouvre pas le micro dans cet essai.
+Si le PbHub est branché sans boutons, ses entrées peuvent flotter et faire réagir la boîte toute seule.
+
+### Deux haut-parleurs (stéréo)
+
+Les sons et la chanson sont déjà calculés en stéréo. Avec le haut-parleur intégré, les deux côtés sont mélangés.
+
+L'ampli DFR0954 (MAX98357A) n'a qu'une sortie. Il y a donc deux montages :
+
+- **Un ampli, deux haut-parleurs 8 Ω en parallèle** (4 Ω, admis par l'ampli) : plus de son, mais pas de stéréo.
+- **Deux amplis, un haut-parleur chacun** : vraie stéréo. Les deux amplis partagent les trois mêmes fils de signal.
+
+| Broche des deux amplis | CoreS3 |
+|---|---|
+| BCLK | G17 (port C, jaune) |
+| LRC | G18 (port C, blanc) |
+| DIN | G8 (port B, le fil que la bande LED n'utilise pas) |
+| VCC, GND | 5 V, GND |
+| SD, ampli gauche | relié à VCC |
+| SD, ampli droit | relié à VCC par une résistance de 680 kΩ |
+
+La résistance suppose celle de 680 kΩ déjà présente sur la carte (page DFRobot) : à vérifier au montage. Si l'ampli droit
+joue le même côté que le gauche ou reste muet, c'est elle qu'il faut revoir.
+Ensuite, mettre `kTwoSpeakers` à `true` dans `regard_vivant.ino`. Si la bande reste éteinte, échanger `kLedPin` et `kDinPin`.
+Le port B doit être partagé entre la bande et les amplis (second répartiteur Grove, ou fils Dupont).
+
+À tester sur la vraie boîte : le câblage stéréo n'a jamais tourné ; l'alimentation sur batterie, déjà juste avec la bande
+LED seule ; l'effet réel, car avec environ 15 cm entre les haut-parleurs la gauche et la droite restent proches à l'oreille.

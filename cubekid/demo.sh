@@ -37,6 +37,7 @@ DEMOS=(
   "cartes_magiques|Cartes magiques (lecteur RFID2)"
   "etat_batterie|Niveau de la batterie"
   "animations_leds|Ambiances de la bande LED"
+  "regard_vivant|Regard vivant : les yeux, la bande LED et trois petits sons"
   "leds_voix|La bande LED suit la voix"
   "test_rfid|Test du lecteur de cartes"
   "test_leds|Test de la bande LED"
