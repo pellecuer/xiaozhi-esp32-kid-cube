@@ -227,6 +227,7 @@ module socle() {
         side_grips(0);
         trap_cut();
         snap_groove();
+        snap_groove(SNAP_Z2);
     }
 }
 module led_shelf_and_rail() {
@@ -670,19 +671,20 @@ SLV_T = 2; SLV_W = 3; SLV_LIP = 7; SLV_WIN = [10, 36];   // fond 2 mm, paroi 3 m
 // fond 2 mm, paroi 3 mm (stries de 0,9 mm) ; W + 6 = 179 mm : tient sur un plateau de 180
 // Maintien de la housse : un bourrelet intérieur en haut de la housse s'enclenche dans une rainure
 // faite tout autour du socle, juste sous le liseré (sauf devant la frise). La lèvre tient le bas.
-SNAP_Z = 37.3;               // milieu de la rainure
+SNAP_Z = 37.3;               // milieu de la rainure du haut
+SNAP_Z2 = 10.5;              // rainure du bas (housse du socle-tiroir, sans lèvre)
 SNAP = [0.8, 1.0, 2.2];      // saillie du bourrelet, hauteur du bourrelet, hauteur de la rainure
 module snap_skip() { translate([PLATE[0] - 4, -10, 0]) cube([PLATE[1] - PLATE[0] + 8, 14, TRAY_H + 5]); }
-module snap_groove() {   // dans le socle : creux de 1 mm, haut chanfreiné (imprimable sans support)
+module snap_groove(zc = SNAP_Z) {   // dans le socle : creux de 1 mm, haut chanfreiné (imprimable sans support)
     difference() {
-        for (k = [0 : 4]) let(z = SNAP_Z - SNAP[2] / 2 + k * SNAP[2] / 5, i = k < 3 ? 1.0 : 1.0 - (k - 2) * 0.33)
+        for (k = [0 : 4]) let(z = zc - SNAP[2] / 2 + k * SNAP[2] / 5, i = k < 3 ? 1.0 : 1.0 - (k - 2) * 0.33)
             translate([0, 0, z]) linear_extrude(SNAP[2] / 5 + 0.01) ring2d(-1, i);
         snap_skip();
     }
 }
-module snap_bead() {     // dans la housse : bourrelet de 0,8 mm, arrondi en haut et en bas
+module snap_bead(zc = SNAP_Z) {     // dans la housse : bourrelet de 0,8 mm, arrondi en haut et en bas
     difference() {
-        for (k = [0 : 2]) let(z = SNAP_Z - SNAP[1] / 2 - 0.3 + k * (SNAP[1] + 0.6) / 3, i = k == 1 ? SNAP[0] - 0.2 : 0.3)
+        for (k = [0 : 2]) let(z = zc - SNAP[1] / 2 - 0.3 + k * (SNAP[1] + 0.6) / 3, i = k == 1 ? SNAP[0] - 0.2 : 0.3)
             translate([0, 0, z]) linear_extrude((SNAP[1] + 0.6) / 3 + 0.01) difference() { offset(0.3) outline(); outline(i); }
         snap_skip();
     }
@@ -690,17 +692,23 @@ module snap_bead() {     // dans la housse : bourrelet de 0,8 mm, arrondi en hau
 
 // long = true : housse longue qui descend aussi sur le socle-tiroir (lèvre sous le socle-tiroir),
 // ouverte devant le tiroir et sa prise, avec une fenêtre sur chaque pince et sur chaque passant de sangle
-module sleeve(long = false) {
+// nolip = true : housse du socle seul, pour la boîte posée sur le socle-tiroir : pas de lèvre,
+// tenue par deux bourrelets (haut et bas) ; on retire le socle-tiroir sans l'enlever
+module sleeve(long = false, nolip = false) {
     z0 = long ? -PL_H : 0;
+    zb = nolip ? 0 : z0 - SLV_T;
     difference() {
         union() {
             difference() {
-                translate([0, 0, z0 - SLV_T]) linear_extrude(TRAY_H - z0 + SLV_T) offset(SLV_W) outline();
-                translate([0, 0, z0]) linear_extrude(TRAY_H - z0 + 1) offset(0.2) outline();
+                translate([0, 0, zb]) linear_extrude(TRAY_H - zb) offset(SLV_W) outline();
+                translate([0, 0, z0 - (nolip ? 1 : 0)]) linear_extrude(TRAY_H - z0 + 2) offset(0.2) outline();
             }
             snap_bead();
+            if (nolip) snap_bead(SNAP_Z2);
         }
-        translate([0, 0, z0 - SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
+        if (!nolip) translate([0, 0, z0 - SLV_T - 1]) linear_extrude(SLV_T + 2) outline(SLV_LIP);
+        // fenêtres des pinces du socle-tiroir (on appuie dessus pour déclipser)
+        if (nolip) for (sx = [0, 1]) mirror_x(sx) translate([-SLV_W - 1, CLIP[0] - CLIP[1] / 2 - 1, -1]) cube([SLV_W + 1.5, CLIP[1] + 2, CLIP[3] + 4]);
         side_grips(0);
         // dégagement intérieur devant la plaque (son relief dépasse de 0,8 mm)
         translate([PLATE[0] - 1, -1.2, PLATE[2] - 1]) cube([PLATE[1] - PLATE[0] + 2, 2, TRAY_H]);
@@ -716,8 +724,9 @@ module sleeve(long = false) {
         translate([TRAP[0], D + 10, TRAP[5]]) rotate([90, 0, 0]) linear_extrude(12) rrect_c(TRAP[3] + 1, TRAP[4] + 1, 3.5);
         if (long) translate([0, 0, -PL_H]) {
             // façade du tiroir et prise
-            translate([-SLV_W - 1, -SLV_W - 1, PL_FLOOR]) cube([W + 2 * SLV_W + 2, DR_FRONT + 1.5 + SLV_W + 1, PL_H - PL_FLOOR - PL_TOP]);
-            intersection() { dr_pull(0.5); translate([0, -20, 0]) cube([W, 40, PL_H + 3]); }   // prise, jusqu'à 3 mm au-dessus du socle-tiroir
+            // 1,5 mm de marge au-dessus et au-dessous du tiroir : le TPU ne touche jamais le tiroir
+            translate([-SLV_W - 1, -SLV_W - 1, 0.4]) cube([W + 2 * SLV_W + 2, DR_FRONT + 1.5 + SLV_W + 1, PL_H - PL_TOP + 1.5 - 0.4]);
+            intersection() { dr_pull(2); translate([0, -20, 0]) cube([W, 40, PL_H + 4]); }   // prise, avec 2 mm de marge
             // pinces : visibles et accessibles pour déclipser
             for (sx = [0, 1]) mirror_x(sx) translate([-SLV_W - 1, CLIP[0] - CLIP[1] / 2 - 1, PL_H - CLIP[2] - 5])
                 cube([SLV_W + 3.5, CLIP[1] + 2, CLIP[2] + CLIP[3] + 6]);
@@ -944,6 +953,8 @@ else if (part == "bumper") translate([0, 0, SOCK_T]) bumper();
 else if (part == "sleeve") translate([0, 0, SLV_T]) sleeve();
 else if (part == "housse_tiroir") translate([0, 0, PL_H + SLV_T]) sleeve(true);
 else if (part == "housse_tiroir_asm") sleeve(true);
+else if (part == "housse_socle") sleeve(false, true);
+else if (part == "housse_socle_asm") sleeve(false, true);
 else if (part == "essai_socle_bord") translate([0, 0, -26]) intersection() { socle(); translate([-5, D - 60, 26]) cube([55, 70, 15]); }
 else if (part == "essai_housse_bord") translate([0, 0, -26]) intersection() { sleeve(); translate([-5, D - 60, 26]) cube([55, 70, 15]); }
 else if (part == "socle_tiroir") plinth();
