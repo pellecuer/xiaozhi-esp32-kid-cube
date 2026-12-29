@@ -778,14 +778,14 @@ CARD_SZ  = [54, 85.6];                 // carte ISO, petit côté en travers
 PL_H     = 18;                         // hauteur du socle-tiroir
 PL_WALL  = 2;  PL_FLOOR = 1.6;  PL_TOP = 0;   // ouvert en haut : le fond du socle sert de plafond (pas de pont à imprimer)
 DR_RAIL  = [2, 0.4];                   // patins de glissement sur le fond : largeur, hauteur
-DR_B     = 1.6;                        // fond du tiroir
+DR_B     = 2.8;                        // fond du tiroir : garde 1,2 mm au-dessus de la rainure du verrou
 // verrou « soulève et tire » : une butée sur le fond du socle-tiroir, au milieu, juste derrière l'avant ;
 // tiroir fermé, elle est dans une poche du fond du tiroir, devant une barrette. Pour ouvrir,
 // on soulève la façade de 1,5 mm (les doigts dans l'encoche le font tout seuls) et on tire.
-LATCH    = [8, 5.4, 8.6, 1.4];         // largeur, y début de rampe, y face d'arrêt, hauteur au-dessus du fond
+LATCH    = [8, 5.4, 8.6, 1.8];         // largeur, y début de rampe, y face d'arrêt, hauteur au-dessus du fond
 LATCH_CH = 11;                         // largeur de la rainure et de la poche dans le fond du tiroir
 DR_OPEN  = 70;                         // ouverture tenue par le second cran (butée douce)
-DR_Z     = [PL_FLOOR + DR_RAIL[1], PL_H - 1.8];   // bas et haut du tiroir (1,8 mm sous le socle : de quoi soulever)
+DR_Z     = [PL_FLOOR + DR_RAIL[1], PL_H - 2];   // bas et haut du tiroir (2 mm sous le socle : de quoi soulever)
 DR_T     = 1.2;                        // parois du tiroir
 DR_FRONT = 20;                         // façade : suit l'arrondi de la boîte jusqu'ici
 DR_X     = [PL_WALL + 0.5, W - PL_WALL - 0.5];
@@ -845,10 +845,11 @@ module latch_stop() {   // profil en y-z : rampe côté avant, face d'arrêt ver
         polygon([[LATCH[1], 0], [LATCH[2] - 1, LATCH[3]], [LATCH[2], LATCH[3]], [LATCH[2], 0]]);
 }
 module latch_cuts() {   // dans le fond du tiroir : poche, barrette (laissée pleine), rainure jusqu'au dos
-    translate([W / 2 - LATCH_CH / 2, LATCH[1] - 1.6, DR_Z[0] - 1]) cube([LATCH_CH, LATCH[2] - LATCH[1] + 2, DR_B + 0.6]);
-    translate([W / 2 - LATCH_CH / 2, LATCH[2] + 0.4 + 3.6, DR_Z[0] - 1]) cube([LATCH_CH, DR_Y1, DR_B + 0.6]);
+    hc = PL_FLOOR + LATCH[3] + 0.2 - DR_Z[0] + 1;   // creux : 0,2 mm au-dessus de la butée
+    translate([W / 2 - LATCH_CH / 2, LATCH[1] - 1.6, DR_Z[0] - 1]) cube([LATCH_CH, LATCH[2] - LATCH[1] + 2, hc]);
+    translate([W / 2 - LATCH_CH / 2, LATCH[2] + 0.4 + 3.6, DR_Z[0] - 1]) cube([LATCH_CH, DR_Y1, hc]);
     // chanfrein de la barrette côté arrière : la butée la franchit en fermant
-    translate([W / 2 - LATCH_CH / 2, LATCH[2] + 4, DR_Z[0]]) rotate([-45, 0, 0]) translate([0, -1, -1]) cube([LATCH_CH, 2, 2]);
+    translate([W / 2 - LATCH_CH / 2, LATCH[2] + 4, DR_Z[0]]) rotate([-45, 0, 0]) translate([0, -1.3, -1.3]) cube([LATCH_CH, 2.6, 2.6]);
 }
 module mirror_x(m) { if (m == 1) translate([W, 0, 0]) mirror([1, 0, 0]) children(); else children(); }
 module clip_tab() {   // pince souple à l'extérieur du flanc gauche, crochet vers l'intérieur
