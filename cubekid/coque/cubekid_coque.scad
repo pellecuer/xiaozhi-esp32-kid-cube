@@ -227,6 +227,7 @@ module socle() {
         side_grips(0);
         if (TRAP_ON) trap_cut();
         for (p = PL_SCREWS) translate([p[0], p[1], -1]) cylinder(d = INSERT_D, h = INSERT_L + 1);   // inserts posés par-dessous
+        for (sx = [0, 1]) mirror_x(sx) pl_hook_cut();
         if (SNAP_ON) { snap_groove(); snap_groove(SNAP_Z2); }
         // décor : stries et galets lisses autour des prises ; fentes des bumps
         difference() { sleeve_striae(o = 0, z0 = STRIA_SOCLE[0], z1 = STRIA_SOCLE[1]); bump_zones(); }
@@ -778,6 +779,9 @@ module sleeve(long = false, nolip = false) {
 // Deux passants de sangle à scratch (25 mm) à l'arrière des flancs : pour serrer la boîte sur une tablette de voiture.
 CARD_SZ  = [54, 85.6];                 // carte ISO, petit côté en travers
 PL_SCREWS = [[W / 2 - 30, 156], [W / 2 + 30, 156]];   // 2 vis M3 x 8 par-dessous, derrière le tiroir (inserts dans le fond du socle)
+// crochets fixes à l'avant des flancs : on pose le socle-tiroir PL_HOOK[3] mm en avant, on le soulève,
+// on le pousse vers l'arrière (les doigts passent sous le rebord du socle), puis on visse à l'arrière.
+PL_HOOK = [26, 8, 3, 3.5];   // y du crochet, longueur de la tige, longueur du doigt, course de montage
 PL_H     = 18;                         // hauteur du socle-tiroir
 PL_WALL  = 2;  PL_FLOOR = 1.6;  PL_TOP = 0;   // ouvert en haut : le fond du socle sert de plafond (pas de pont à imprimer)
 DR_RAIL  = [2, 0.4];                   // patins de glissement sur le fond : largeur, hauteur
@@ -828,6 +832,7 @@ module plinth() {
                 translate([0, -STRAP[0], 0]) linear_extrude(PL_H) plinth_outline();
             }
             for (p = PL_SCREWS) translate([p[0], p[1], 0]) cylinder(d = 11, h = PL_H);   // colonnes des vis
+            for (sx = [0, 1]) mirror_x(sx) pl_hook();
         }
         for (p = PADS) translate([p[0], p[1], PL_H - PAD_BOSS]) cylinder(d = PAD[0] + 0.6, h = PAD_BOSS + 1);
         // passants : la sangle entre par le flanc et ressort par-dessous
@@ -855,6 +860,17 @@ module latch_cuts() {   // dans le fond du tiroir : poche, barrette (laissée pl
     translate([W / 2 - LATCH_CH / 2, LATCH[2] + 0.4 + 3.6, DR_Z[0] - 1]) cube([LATCH_CH, DR_Y1, hc]);
     // chanfrein de la barrette côté arrière : la butée la franchit en fermant
     translate([W / 2 - LATCH_CH / 2, LATCH[2] + 4, DR_Z[0]]) rotate([-45, 0, 0]) translate([0, -1.3, -1.3]) cube([LATCH_CH, 2.6, 2.6]);
+}
+module pl_hook() {   // flanc gauche, sur la paroi ; la peau extérieure du socle (1 mm) reste intacte
+    translate([1.2, PL_HOOK[0], PL_H - 0.01]) {
+        cube([1.2, PL_HOOK[1], 2.91]);                                                 // tige
+        translate([0, PL_HOOK[1] - 0.01, 1.6]) cube([1.2, PL_HOOK[2] + 0.01, 1.31]);   // doigt vers l'arrière
+    }
+}
+module pl_hook_cut() {   // dans la paroi du socle : entrée, puis logement du doigt sous un rebord de 1,5 mm
+    y0 = PL_HOOK[0] - PL_HOOK[3] - 0.3;
+    translate([1.0, y0, -1]) cube([1.6, PL_HOOK[3] + PL_HOOK[1] + 0.6, 4]);
+    translate([1.0, y0, 1.5]) cube([1.6, PL_HOOK[3] + PL_HOOK[1] + PL_HOOK[2] + 0.6, 1.6]);
 }
 module mirror_x(m) { if (m == 1) translate([W, 0, 0]) mirror([1, 0, 0]) children(); else children(); }
 module clip_tab() {   // pince souple à l'extérieur du flanc gauche, crochet vers l'intérieur
