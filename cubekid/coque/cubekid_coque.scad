@@ -213,6 +213,7 @@ module socle() {
             hub_cradle(HUB_POS, HUB_DIM, false);
             hub_cradle(PBHUB_POS, PBHUB_DIM, true);
             if (TRAP_ON) trap_bosses();
+            for (p = PL_SCREWS) translate([p[0], p[1], 0]) cylinder(d = 8, h = FLOOR + INSERT_L);   // bossages des vis du socle-tiroir
             intersection() { side_grips(2.5, 10); translate([0, 0, FLOOR - 0.01]) linear_extrude(TRAY_H) outline(0.5); }
         }
         for (p = POSTS) translate([p[0], p[1], -1]) {
@@ -223,9 +224,9 @@ module socle() {
         for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // logements des patins
         rail_notch();
         plate_pocket(0);
-        groove_cuts();
         side_grips(0);
         if (TRAP_ON) trap_cut();
+        for (p = PL_SCREWS) translate([p[0], p[1], -1]) cylinder(d = INSERT_D, h = INSERT_L + 1);   // inserts posés par-dessous
         if (SNAP_ON) { snap_groove(); snap_groove(SNAP_Z2); }
         // décor : stries et galets lisses autour des prises ; fentes des bumps
         difference() { sleeve_striae(o = 0, z0 = STRIA_SOCLE[0], z1 = STRIA_SOCLE[1]); bump_zones(); }
@@ -776,6 +777,7 @@ module sleeve(long = false, nolip = false) {
 // Le pare-chocs se met alors sous le socle-tiroir ; la coque souple ne s'utilise pas avec lui.
 // Deux passants de sangle à scratch (25 mm) à l'arrière des flancs : pour serrer la boîte sur une tablette de voiture.
 CARD_SZ  = [54, 85.6];                 // carte ISO, petit côté en travers
+PL_SCREWS = [[W / 2 - 30, 156], [W / 2 + 30, 156]];   // 2 vis M3 x 8 par-dessous, derrière le tiroir (inserts dans le fond du socle)
 PL_H     = 18;                         // hauteur du socle-tiroir
 PL_WALL  = 2;  PL_FLOOR = 1.6;  PL_TOP = 0;   // ouvert en haut : le fond du socle sert de plafond (pas de pont à imprimer)
 DR_RAIL  = [2, 0.4];                   // patins de glissement sur le fond : largeur, hauteur
@@ -825,7 +827,7 @@ module plinth() {
                 cube([14, STRAP[1] - STRAP[0], PL_H]);
                 translate([0, -STRAP[0], 0]) linear_extrude(PL_H) plinth_outline();
             }
-            for (sx = [0, 1]) mirror_x(sx) clip_tab();
+            for (p = PL_SCREWS) translate([p[0], p[1], 0]) cylinder(d = 11, h = PL_H);   // colonnes des vis
         }
         for (p = PADS) translate([p[0], p[1], PL_H - PAD_BOSS]) cylinder(d = PAD[0] + 0.6, h = PAD_BOSS + 1);
         // passants : la sangle entre par le flanc et ressort par-dessous
@@ -837,6 +839,8 @@ module plinth() {
         // allègement du fond (air des aérations du socle)
         translate([30, DR_Y1 + 6, -1]) linear_extrude(PL_FLOOR + 2) rrect(W - 60, 26, 6);
         for (p = PADS) translate([p[0], p[1], -1]) cylinder(d = PAD[0], h = PAD[1] + 1);   // mêmes patins que sous le socle
+        // vis : passage de 3,4 mm et lamage par-dessous (tête noyée, 3 mm de colonne serrés)
+        for (p = PL_SCREWS) translate([p[0], p[1], -1]) { cylinder(d = M3_CLR, h = PL_H + 2); cylinder(d = 6.6, h = 1 + PL_H - 3); }
         // creux des crans du tiroir (tiroir fermé)
         for (x = [PL_WALL - 0.8, W - PL_WALL], dy = [0, DR_OPEN]) translate([x, DR_Y1 - 12.5 - dy, DR_MID - 2]) cube([0.8, 4, 4]);   // fermé, puis ouvert
     }
